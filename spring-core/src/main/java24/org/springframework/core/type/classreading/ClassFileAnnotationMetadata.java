@@ -288,8 +288,9 @@ final class ClassFileAnnotationMetadata implements AnnotationMetadata {
 		}
 
 		void method(MethodModel method) {
-			// Skip synthetic methods and constructors before parsing them
-			if (!method.flags().has(AccessFlag.SYNTHETIC) && !method.methodName().equalsString("<init>")) {
+			// Skip synthetic methods, constructors and static initializers before parsing them
+			if (!method.flags().has(AccessFlag.SYNTHETIC) && !method.methodName().equalsString("<init>") &&
+					!method.methodName().equalsString("<clinit>")) {
 				this.declaredMethods.add(ClassFileMethodMetadata.of(method, this.className, this.classLoader));
 			}
 		}
