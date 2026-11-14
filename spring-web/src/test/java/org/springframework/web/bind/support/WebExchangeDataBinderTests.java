@@ -224,6 +224,55 @@ class WebExchangeDataBinderTests {
 		assertThat(bean.getNullablePart()).isNull(); // gh-31778
 	}
 
+	@Test
+	void dataClassWithFieldMarker() {
+		MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+		formData.add("_newsletter", "visible");
+		formData.add("newsletter", "on");
+		assertThat(constructDataClass(BooleanDataClass.class, formData).newsletter()).isTrue();
+
+		formData.remove("newsletter");
+		assertThat(constructDataClass(BooleanDataClass.class, formData).newsletter()).isFalse();
+	}
+
+	@Test
+	void dataClassWithFieldDefault() {
+		MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+		formData.add("!name", "anonymous");
+		formData.add("name", "Scott");
+		assertThat(constructDataClass(DataClass.class, formData).name()).isEqualTo("Scott");
+
+		formData.remove("name");
+		assertThat(constructDataClass(DataClass.class, formData).name()).isEqualTo("anonymous");
+	}
+
+	@Test
+	void dataClassWithFieldDefaultPreemptsFieldMarker() {
+		MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+		formData.add("!newsletter", "on");
+		formData.add("_newsletter", "visible");
+		assertThat(constructDataClass(DataClass.class, formData).newsletter()).isTrue();
+
+		formData.remove("!newsletter");
+		assertThat(constructDataClass(DataClass.class, formData).newsletter()).isFalse();
+
+		formData.remove("_newsletter");
+		assertThat(constructDataClass(DataClass.class, formData).newsletter()).isNull();
+	}
+
+	@Test
+	void dataClassWithCustomFieldMarkerPrefix() {
+		MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+		formData.add("__tags", "visible");
+		formData.add("_newsletter", "visible");
+		WebExchangeDataBinder binder = new WebExchangeDataBinder(null);
+		binder.setFieldMarkerPrefix("__");
+
+		DataClass dataClass = constructDataClass(binder, DataClass.class, formData);
+		assertThat(dataClass.tags()).isEmpty();
+		assertThat(dataClass.newsletter()).isNull();
+	}
+
 
 	private ServerWebExchange exchange(MultiValueMap<String, String> formData) {
 
@@ -252,6 +301,19 @@ class WebExchangeDataBinderTests {
 				.body(request.getBody());
 
 		return MockServerWebExchange.from(serverRequest);
+	}
+
+	private <T> T constructDataClass(Class<T> type, MultiValueMap<String, String> formData) {
+		return constructDataClass(new WebExchangeDataBinder(null), type, formData);
+	}
+
+	private <T> T constructDataClass(
+			WebExchangeDataBinder binder, Class<T> type, MultiValueMap<String, String> formData) {
+
+		binder.setTargetType(ResolvableType.forClass(type));
+		binder.construct(exchange(formData)).block(Duration.ofMillis(5000));
+		assertThat(binder.getBindingResult().getAllErrors()).isEmpty();
+		return type.cast(binder.getTarget());
 	}
 
 
@@ -337,6 +399,14 @@ class WebExchangeDataBinderTests {
 		public @Nullable FilePart getNullablePart() {
 			return nullablePart;
 		}
+	}
+
+
+	private record BooleanDataClass(boolean newsletter) {
+	}
+
+
+	private record DataClass(@Nullable String name, @Nullable Boolean newsletter, @Nullable List<String> tags) {
 	}
 
 }
