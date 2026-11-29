@@ -144,7 +144,12 @@ public class ScheduledAnnotationBeanPostProcessor
 
 	private final Map<Object, List<Runnable>> reactiveSubscriptions = new IdentityHashMap<>(16);
 
-	private final Set<Object> manualCancellationOnContextClose = Collections.newSetFromMap(new IdentityHashMap<>(16));
+	private final Object manualCancellationOnContextCloseMonitor = new Object();
+
+	private final Set<Object> manualCancellationOnContextClose =
+			Collections.newSetFromMap(new IdentityHashMap<>(16));
+
+	private boolean contextClosed;
 
 
 	/**
@@ -301,7 +306,16 @@ public class ScheduledAnnotationBeanPostProcessor
 						(this.beanFactory instanceof SingletonBeanRegistry sbr && sbr.containsSingleton(beanName)))) {
 					// Either a prototype/scoped bean or a FactoryBean with a pre-existing managed singleton
 					// -> trigger manual cancellation when ContextClosedEvent comes in
-					this.manualCancellationOnContextClose.add(bean);
+					boolean cancelImmediately;
+					synchronized (this.manualCancellationOnContextCloseMonitor) {
+						cancelImmediately = this.contextClosed;
+						if (!cancelImmediately) {
+							this.manualCancellationOnContextClose.add(bean);
+						}
+					}
+					if (cancelImmediately) {
+						cancelScheduledTasks(bean);
+					}
 				}
 			}
 		}
@@ -574,7 +588,9 @@ public class ScheduledAnnotationBeanPostProcessor
 	@Override
 	public void postProcessBeforeDestruction(Object bean, String beanName) {
 		cancelScheduledTasks(bean);
-		this.manualCancellationOnContextClose.remove(bean);
+		synchronized (this.manualCancellationOnContextCloseMonitor) {
+			this.manualCancellationOnContextClose.remove(bean);
+		}
 	}
 
 	@Override
@@ -609,6 +625,10 @@ public class ScheduledAnnotationBeanPostProcessor
 
 	@Override
 	public void destroy() {
+		synchronized (this.manualCancellationOnContextCloseMonitor) {
+			this.contextClosed = true;
+			this.manualCancellationOnContextClose.clear();
+		}
 		synchronized (this.scheduledTasks) {
 			Collection<Set<ScheduledTask>> allTasks = this.scheduledTasks.values();
 			for (Set<ScheduledTask> tasks : allTasks) {
@@ -624,7 +644,6 @@ public class ScheduledAnnotationBeanPostProcessor
 				}
 			}
 			this.reactiveSubscriptions.clear();
-			this.manualCancellationOnContextClose.clear();
 		}
 
 		this.registrar.destroy();
@@ -649,10 +668,15 @@ public class ScheduledAnnotationBeanPostProcessor
 				finishRegistration();
 			}
 			else if (event instanceof ContextClosedEvent) {
-				for (Object bean : this.manualCancellationOnContextClose) {
+				List<Object> beansToCancel;
+				synchronized (this.manualCancellationOnContextCloseMonitor) {
+					this.contextClosed = true;
+					beansToCancel = new ArrayList<>(this.manualCancellationOnContextClose);
+					this.manualCancellationOnContextClose.clear();
+				}
+				for (Object bean : beansToCancel) {
 					cancelScheduledTasks(bean);
 				}
-				this.manualCancellationOnContextClose.clear();
 			}
 		}
 	}

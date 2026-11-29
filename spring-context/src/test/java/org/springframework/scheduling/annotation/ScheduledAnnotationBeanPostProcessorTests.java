@@ -14,11 +14,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import org.assertj.core.api.AbstractAssert;
@@ -40,6 +45,7 @@ import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.annotation.AnnotatedBeanDefinitionReader;
 import org.springframework.context.annotation.Scope;
 import org.springframework.context.annotation.ScopedProxyMode;
+import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 import org.springframework.context.support.StaticApplicationContext;
 import org.springframework.core.annotation.AliasFor;
@@ -75,6 +81,72 @@ class ScheduledAnnotationBeanPostProcessorTests {
 
 	@AutoClose
 	private final StaticApplicationContext context = new StaticApplicationContext();
+
+
+	@Test
+	void concurrentPrototypeBeanCreationDuringContextClose() throws Exception {
+		BeanDefinition processorDefinition = new RootBeanDefinition(ScheduledAnnotationBeanPostProcessor.class);
+		RootBeanDefinition targetDefinition = new RootBeanDefinition(FixedDelay.class);
+		targetDefinition.setScope(BeanDefinition.SCOPE_PROTOTYPE);
+		context.registerBeanDefinition("postProcessor", processorDefinition);
+		context.registerBeanDefinition("target", targetDefinition);
+		context.refresh();
+
+		ScheduledAnnotationBeanPostProcessor postProcessor =
+				context.getBean("postProcessor", ScheduledAnnotationBeanPostProcessor.class);
+
+		ExecutorService executor = Executors.newFixedThreadPool(8);
+		CountDownLatch start = new CountDownLatch(1);
+		List<Future<?>> futures = new ArrayList<>();
+		try {
+			for (int i = 0; i < 100; i++) {
+				futures.add(executor.submit(() -> {
+					start.await();
+					postProcessor.postProcessAfterInitialization(new FixedDelay(), "target");
+					return null;
+				}));
+			}
+			Future<?> closeEvent = executor.submit(() -> {
+				start.await();
+				postProcessor.onApplicationEvent(new ContextClosedEvent(context));
+				return null;
+			});
+
+			start.countDown();
+			for (Future<?> future : futures) {
+				future.get(10, TimeUnit.SECONDS);
+			}
+			closeEvent.get(10, TimeUnit.SECONDS);
+
+			@SuppressWarnings("unchecked")
+			Map<?, ?> scheduledTasks = (Map<?, ?>)
+					new DirectFieldAccessor(postProcessor).getPropertyValue("scheduledTasks");
+			assertThat(scheduledTasks).isEmpty();
+		}
+		finally {
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void prototypeBeanCreatedAfterContextClosedEventGetsCancelled() {
+		BeanDefinition processorDefinition = new RootBeanDefinition(ScheduledAnnotationBeanPostProcessor.class);
+		RootBeanDefinition targetDefinition = new RootBeanDefinition(FixedDelay.class);
+		targetDefinition.setScope(BeanDefinition.SCOPE_PROTOTYPE);
+		context.registerBeanDefinition("postProcessor", processorDefinition);
+		context.registerBeanDefinition("target", targetDefinition);
+		context.refresh();
+
+		ScheduledAnnotationBeanPostProcessor postProcessor =
+				context.getBean("postProcessor", ScheduledAnnotationBeanPostProcessor.class);
+		postProcessor.onApplicationEvent(new ContextClosedEvent(context));
+		postProcessor.postProcessAfterInitialization(new FixedDelay(), "target");
+
+		@SuppressWarnings("unchecked")
+		Map<?, ?> scheduledTasks = (Map<?, ?>)
+				new DirectFieldAccessor(postProcessor).getPropertyValue("scheduledTasks");
+		assertThat(scheduledTasks).isEmpty();
+	}
 
 
 	@ParameterizedTest
