@@ -72,13 +72,13 @@ class RSocketBufferLeakTests {
 		server = RSocketServer.create(responder)
 				.payloadDecoder(PayloadDecoder.ZERO_COPY)
 				.interceptors(registry -> registry.forResponder(payloadInterceptor)) // intercept responding
-				.bind(TcpServerTransport.create("localhost", 7000))
+				.bind(TcpServerTransport.create("localhost", 0))
 				.block();
 
 		requester = RSocketRequester.builder()
 				.rsocketConnector(conn -> conn.interceptors(registry -> registry.forRequester(payloadInterceptor)))
 				.rsocketStrategies(context.getBean(RSocketStrategies.class))
-				.tcp("localhost", 7000);
+				.tcp("localhost", server.address().getPort());
 	}
 
 	@AfterAll
