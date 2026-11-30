@@ -231,17 +231,14 @@ public abstract class AopUtils {
 			return false;
 		}
 
-		MethodMatcher methodMatcher = pc.getMethodMatcher();
+		MethodMatcher methodMatcher = MethodMatchers.forTargetClass(pc.getMethodMatcher(), targetClass);
 		if (methodMatcher == MethodMatcher.TRUE) {
 			// No need to iterate the methods if we're matching any method anyway...
 			return true;
 		}
-		methodMatcher = MethodMatchers.forTargetClass(methodMatcher, targetClass);
 		if (methodMatcher == null) {
+			// No applicable MethodMatcher for the given target class.
 			return false;
-		}
-		if (methodMatcher == MethodMatcher.TRUE) {
-			return true;
 		}
 
 		IntroductionAwareMethodMatcher introductionAwareMethodMatcher = null;
