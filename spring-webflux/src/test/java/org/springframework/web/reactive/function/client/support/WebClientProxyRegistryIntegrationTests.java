@@ -42,7 +42,7 @@ class WebClientProxyRegistryIntegrationTests {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		this.server.start(9090);
+		this.server.start();
 	}
 
 	@AfterEach
@@ -57,7 +57,10 @@ class WebClientProxyRegistryIntegrationTests {
 	})
 	void basic(Class<?> configClass) throws InterruptedException {
 
-		AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(configClass);
+		AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
+		context.getBeanFactory().registerSingleton("mockWebServer", this.server);
+		context.register(configClass);
+		context.refresh();
 
 		EchoA echoA = context.getBean(EchoA.class);
 		EchoB echoB = context.getBean(EchoB.class);
@@ -104,9 +107,10 @@ class WebClientProxyRegistryIntegrationTests {
 	private static class BaseEchoConfig {
 
 		@Bean
-		public WebClientHttpServiceGroupConfigurer groupConfigurer() {
+		public WebClientHttpServiceGroupConfigurer groupConfigurer(MockWebServer server) {
+			String baseUrl = "http://localhost:" + server.getPort();
 			return groups -> groups.filterByName("echo", "greeting")
-					.forEachClient((group, builder) -> builder.baseUrl("http://localhost:9090"));
+					.forEachClient((group, builder) -> builder.baseUrl(baseUrl));
 		}
 	}
 

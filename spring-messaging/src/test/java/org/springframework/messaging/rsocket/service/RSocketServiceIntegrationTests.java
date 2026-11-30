@@ -56,13 +56,13 @@ class RSocketServiceIntegrationTests {
 		SocketAcceptor responder = messageHandler.responder();
 
 		server = RSocketServer.create(responder)
-				.bind(TcpServerTransport.create("localhost", 7000))
+				.bind(TcpServerTransport.create("localhost", 0))
 				.block();
 
 		requester = RSocketRequester.builder()
 				.metadataMimeType(metadataMimeType)
 				.rsocketStrategies(context.getBean(RSocketStrategies.class))
-				.tcp("localhost", 7000);
+				.tcp("localhost", server.address().getPort());
 
 		RSocketServiceProxyFactory proxyFactory = RSocketServiceProxyFactory.builder(requester).build();
 		serviceProxy = proxyFactory.createClient(Service.class);

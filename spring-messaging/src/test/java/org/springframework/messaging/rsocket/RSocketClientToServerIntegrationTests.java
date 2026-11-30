@@ -75,13 +75,13 @@ class RSocketClientToServerIntegrationTests {
 		server = RSocketServer.create(responder)
 				.interceptors(registry -> registry.forResponder(interceptor))
 				.payloadDecoder(PayloadDecoder.ZERO_COPY)
-				.bind(TcpServerTransport.create("localhost", 7000))
+				.bind(TcpServerTransport.create("localhost", 0))
 				.block();
 
 		requester = RSocketRequester.builder()
 				.metadataMimeType(metadataMimeType)
 				.rsocketStrategies(context.getBean(RSocketStrategies.class))
-				.tcp("localhost", 7000);
+				.tcp("localhost", server.address().getPort());
 	}
 
 	@AfterAll

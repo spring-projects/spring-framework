@@ -44,7 +44,7 @@ class RestClientProxyRegistryIntegrationTests {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		this.server.start(9090);
+		this.server.start();
 	}
 
 	@AfterEach
@@ -59,7 +59,10 @@ class RestClientProxyRegistryIntegrationTests {
 	})
 	void basic(Class<?> configClass) throws InterruptedException {
 
-		AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(configClass);
+		AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
+		context.getBeanFactory().registerSingleton("mockWebServer", this.server);
+		context.register(configClass);
+		context.refresh();
 
 		EchoA echoA = context.getBean(EchoA.class);
 		EchoB echoB = context.getBean(EchoB.class);
@@ -114,6 +117,7 @@ class RestClientProxyRegistryIntegrationTests {
 
 		AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
 		context.setClassLoader(beanClassLoader);
+		context.getBeanFactory().registerSingleton("mockWebServer", this.server);
 		context.register(ClassUtils.resolveClassName(ListingConfig.class.getName(), beanClassLoader));
 		context.refresh();
 
@@ -124,9 +128,10 @@ class RestClientProxyRegistryIntegrationTests {
 	private static class ClientConfig {
 
 		@Bean
-		public RestClientHttpServiceGroupConfigurer groupConfigurer() {
+		public RestClientHttpServiceGroupConfigurer groupConfigurer(MockWebServer server) {
+			String baseUrl = "http://localhost:" + server.getPort();
 			return groups -> groups.filterByName("echo", "greeting")
-					.forEachClient((group, builder) -> builder.baseUrl("http://localhost:9090"));
+					.forEachClient((group, builder) -> builder.baseUrl(baseUrl));
 		}
 	}
 
