@@ -410,7 +410,7 @@ final class DefaultEntityResponseBuilder<T> implements EntityResponse.Builder<T>
 		protected @Nullable ModelAndView writeToInternal(HttpServletRequest servletRequest, HttpServletResponse servletResponse,
 				Context context) throws ServletException, IOException {
 
-			DeferredResult<?> deferredResult = new DeferredResult<>();
+			DeferredResult<ServerResponse> deferredResult = new DeferredResult<>();
 			DefaultAsyncServerResponse.writeAsync(servletRequest, servletResponse, deferredResult);
 
 			entity().subscribe(new DeferredResultSubscriber(servletRequest, servletResponse, context, deferredResult));
@@ -426,14 +426,14 @@ final class DefaultEntityResponseBuilder<T> implements EntityResponse.Builder<T>
 
 			private final Context context;
 
-			private final DeferredResult<?> deferredResult;
+			private final DeferredResult<ServerResponse> deferredResult;
 
 			private @Nullable Subscription subscription;
 
 
 			public DeferredResultSubscriber(HttpServletRequest servletRequest,
 					HttpServletResponse servletResponse, Context context,
-					DeferredResult<?> deferredResult) {
+					DeferredResult<ServerResponse> deferredResult) {
 
 				this.servletRequest = servletRequest;
 				this.servletResponse = new NoContentLengthResponseWrapper(servletResponse);
@@ -468,12 +468,15 @@ final class DefaultEntityResponseBuilder<T> implements EntityResponse.Builder<T>
 
 			@Override
 			public void onError(Throwable t) {
+				ServerResponse errorResponse;
 				try {
-					handleError(t, this.servletRequest, this.servletResponse, this.context);
+					errorResponse = errorResponseOrThrow(t, this.servletRequest);
 				}
-				catch (ServletException | IOException handlingThrowable) {
+				catch (Throwable handlingThrowable) {
 					this.deferredResult.setErrorResult(handlingThrowable);
+					return;
 				}
+				this.deferredResult.setResult(errorResponse);
 			}
 
 			@Override

@@ -7,17 +7,22 @@ package org.springframework.web.servlet.function.support;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Sinks;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.context.request.async.StandardServletAsyncWebRequest;
 import org.springframework.web.context.request.async.WebAsyncManager;
 import org.springframework.web.context.request.async.WebAsyncUtils;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.function.HandlerFilterFunction;
 import org.springframework.web.servlet.function.HandlerFunction;
 import org.springframework.web.servlet.function.RouterFunctions;
 import org.springframework.web.servlet.function.ServerRequest;
@@ -26,6 +31,7 @@ import org.springframework.web.testfixture.servlet.MockAsyncContext;
 import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
 import org.springframework.web.testfixture.servlet.MockHttpServletResponse;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -50,6 +56,46 @@ class HandlerFunctionAdapterTests {
 				ServerRequest.create(this.servletRequest, List.of(new StringHttpMessageConverter())));
 	}
 
+
+	@Test
+	void publisherErrorRendersFallbackViewOnDispatch() throws Exception {
+		this.servletRequest.setAsyncSupported(true);
+		Sinks.One<String> body = Sinks.one();
+		HandlerFunction<ServerResponse> handler = HandlerFilterFunction.ofErrorHandler(
+				IllegalArgumentException.class::isInstance,
+				(error, request) -> ServerResponse.badRequest().render("error", Map.of("reason", error.getMessage())))
+				.apply(request -> ServerResponse.ok().body(body.asMono()));
+
+		assertThat(this.adapter.handle(this.servletRequest, this.servletResponse, handler)).isNull();
+		body.emitError(new IllegalArgumentException("invalid input"), Sinks.EmitFailureHandler.FAIL_FAST);
+		MockAsyncContext asyncContext = (MockAsyncContext) this.servletRequest.getAsyncContext();
+		assertThat(asyncContext.getDispatchedPath()).isEqualTo("/");
+
+		ModelAndView result = this.adapter.handle(this.servletRequest, this.servletResponse, handler);
+		assertThat(result).isNotNull();
+		assertThat(result.getViewName()).isEqualTo("error");
+		assertThat(result.getModel()).containsEntry("reason", "invalid input");
+		assertThat(this.servletResponse.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+	}
+
+	@Test
+	void publisherErrorDispatchesErrorHandlerFailure() throws Exception {
+		this.servletRequest.setAsyncSupported(true);
+		Sinks.One<String> body = Sinks.one();
+		IllegalStateException failure = new IllegalStateException("error handler failed");
+		HandlerFunction<ServerResponse> handler = HandlerFilterFunction.<ServerResponse>ofErrorHandler(
+				IllegalArgumentException.class::isInstance, (error, request) -> {
+					throw failure;
+				})
+				.apply(request -> ServerResponse.ok().body(body.asMono()));
+
+		this.adapter.handle(this.servletRequest, this.servletResponse, handler);
+		body.emitError(new IllegalArgumentException(), Sinks.EmitFailureHandler.FAIL_FAST);
+		MockAsyncContext asyncContext = (MockAsyncContext) this.servletRequest.getAsyncContext();
+		assertThat(asyncContext.getDispatchedPath()).isEqualTo("/");
+		assertThatThrownBy(() -> this.adapter.handle(this.servletRequest, this.servletResponse, handler))
+				.isSameAs(failure);
+	}
 
 	@Test
 	void asyncRequestNotUsable() throws Exception {
