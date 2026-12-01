@@ -863,7 +863,7 @@ Kotlin::
 [source,kotlin,indent=0,subs="verbatim,quotes"]
 ----
 	@Configuration
-	class WebConfig : DelegatingWebFluxConfiguration {
+	class WebConfig : DelegatingWebFluxConfiguration() {
 
 		// ...
 	}
@@ -871,5 +871,5 @@ Kotlin::
 ======
 
 You can keep existing methods in `WebConfig`, but you can now also override bean declarations
-from the base class and still have any number of other `WebMvcConfigurer` implementations on
+from the base class and still have any number of other `WebFluxConfigurer` implementations on
 the classpath.
