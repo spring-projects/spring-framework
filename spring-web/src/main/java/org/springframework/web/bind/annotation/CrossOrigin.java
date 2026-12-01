@@ -95,6 +95,7 @@ public @interface CrossOrigin {
 	 * Whether the browser should send credentials, such as cookies along with
 	 * cross domain requests, to the annotated endpoint. Please, see
 	 * {@link CorsConfiguration#setAllowCredentials(Boolean)} for details.
+	 * <p>Acceptable values are {@code "true"} and {@code "false"}.
 	 * <p><strong>NOTE:</strong> Be aware that this option establishes a high
 	 * level of trust with the configured domains and also increases the surface
 	 * attack of the web application by exposing sensitive user-specific
@@ -108,6 +109,7 @@ public @interface CrossOrigin {
 	/**
 	 * Whether private network access is supported. Please, see
 	 * {@link CorsConfiguration#setAllowPrivateNetwork(Boolean)} for details.
+	 * <p>Acceptable values are {@code "true"} and {@code "false"}.
 	 * <p>By default this is not set (i.e. private network access is not supported).
 	 * @since 5.3.32
 	 */

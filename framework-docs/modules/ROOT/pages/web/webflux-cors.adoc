@@ -160,9 +160,9 @@ By default, `@CrossOrigin` allows:
 
 `allowCredentials` is not enabled by default, since that establishes a trust level
 that exposes sensitive user-specific information (such as cookies and CSRF tokens) and
-should be used only where appropriate. When it is enabled either `allowedOrigins` must be
+should be used only where appropriate. When it is enabled either `origins` must be
 set to one or more specific domain (but not the special value `"*"`) or alternatively
-the `allowedOriginPatterns` property may be used to match to a dynamic set of origins.
+the `originPatterns` property may be used to match to a dynamic set of origins.
 
 `maxAge` is set to 30 minutes.
 
