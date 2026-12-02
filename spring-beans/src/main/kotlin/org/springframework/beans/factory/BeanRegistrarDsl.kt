@@ -117,6 +117,7 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 	 * @param order the sort order of this bean
 	 * @param primary set whether this bean is a primary autowire candidate
 	 * @param prototype set whether this bean has a prototype scope
+	 * @param scope set a custom scope for this bean
 	 */
 	inline fun <reified T : Any> registerBean(name: String,
 											  autowirable: Boolean = true,
@@ -127,7 +128,8 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 											  lazyInit: Boolean = false,
 											  order: Int? = null,
 											  primary: Boolean = false,
-											  prototype: Boolean = false) {
+											  prototype: Boolean = false,
+											  scope: String? = null) {
 
 		val customizer: (BeanRegistry.Spec<T>) -> Unit = {
 			if (!autowirable) {
@@ -156,6 +158,9 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 			}
 			if (prototype) {
 				it.prototype()
+			}
+			if (scope != null) {
+				it.scope(scope)
 			}
 		}
 		registry.registerBean(name, object: ParameterizedTypeReference<T>() {}, customizer)
@@ -179,6 +184,7 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 	 * @param order the sort order of this bean
 	 * @param primary set whether this bean is a primary autowire candidate
 	 * @param prototype set whether this bean has a prototype scope
+	 * @param scope set a custom scope for this bean
 	 * @return the generated bean name
 	 */
 	inline fun <reified T : Any> registerBean(autowirable: Boolean = true,
@@ -189,7 +195,8 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 											  lazyInit: Boolean = false,
 											  order: Int? = null,
 											  primary: Boolean = false,
-											  prototype: Boolean = false): String {
+											  prototype: Boolean = false,
+											  scope: String? = null): String {
 
 		val customizer: (BeanRegistry.Spec<T>) -> Unit = {
 			if (!autowirable) {
@@ -219,6 +226,9 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 			if (prototype) {
 				it.prototype()
 			}
+			if (scope != null) {
+				it.scope(scope)
+			}
 		}
 		return registry.registerBean(object: ParameterizedTypeReference<T>() {}, customizer)
 	}
@@ -240,6 +250,7 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 	 * @param order the sort order of this bean
 	 * @param primary set whether this bean is a primary autowire candidate
 	 * @param prototype set whether this bean has a prototype scope
+	 * @param scope set a custom scope for this bean
 	 * @param supplier the supplier to construct a bean instance
 	 */
 	inline fun <reified T : Any> registerBean(name: String,
@@ -252,6 +263,7 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 											  order: Int? = null,
 											  primary: Boolean = false,
 											  prototype: Boolean = false,
+											  scope: String? = null,
 											  crossinline supplier: (SupplierContextDsl<T>.() -> T)) {
 
 		val customizer: (BeanRegistry.Spec<T>) -> Unit = {
@@ -282,6 +294,9 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 			if (prototype) {
 				it.prototype()
 			}
+			if (scope != null) {
+				it.scope(scope)
+			}
 			it.supplier {
 				SupplierContextDsl<T>(it, env).supplier()
 			}
@@ -305,6 +320,7 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 	 * @param order the sort order of this bean
 	 * @param primary set whether this bean is a primary autowire candidate
 	 * @param prototype set whether this bean has a prototype scope
+	 * @param scope set a custom scope for this bean
 	 * @param supplier the supplier to construct a bean instance
 	 */
 	inline fun <reified T : Any> registerBean(autowirable: Boolean = true,
@@ -316,6 +332,7 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 											  order: Int? = null,
 											  primary: Boolean = false,
 											  prototype: Boolean = false,
+											  scope: String? = null,
 											  crossinline supplier: (SupplierContextDsl<T>.() -> T)): String {
 
 		val customizer: (BeanRegistry.Spec<T>) -> Unit = {
@@ -345,6 +362,9 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 			}
 			if (prototype) {
 				it.prototype()
+			}
+			if (scope != null) {
+				it.scope(scope)
 			}
 			it.supplier {
 				SupplierContextDsl<T>(it, env).supplier()
