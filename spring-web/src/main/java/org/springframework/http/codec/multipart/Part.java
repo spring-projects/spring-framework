@@ -20,6 +20,13 @@ import org.springframework.http.HttpHeaders;
  * <p>Multipart requests may also be used outside a browser for data of any
  * content type (for example, JSON, PDF, etc).
  *
+ * <p>The storage of parts obtained through
+ * {@link org.springframework.web.server.ServerWebExchange#getMultipartData()}
+ * is cleaned up automatically at the end of the request. Parts read in any
+ * other way, for example directly through an
+ * {@link org.springframework.http.codec.HttpMessageReader}, are owned by the
+ * caller, which must release their storage via {@link #delete()}.
+ *
  * @author Sebastien Deleuze
  * @author Rossen Stoyanchev
  * @since 5.0

@@ -539,6 +539,9 @@ places, `ServerWebExchange` provides a dedicated `getMultipartData()` method tha
 the content through `MultipartHttpMessageReader` and then caches the result for repeated access.
 See <<webflux-multipart,Multipart Data>> in the
 <<webflux-web-handler-api,`WebHandler` API>> section.
+Parts obtained through `getMultipartData()` are cleaned up at the end of the request, whereas
+parts read directly through the reader, for example with `@RequestBody`, must be deleted by
+the application through `Part#delete()`.
 
 Once `getMultipartData()` is used, the original raw content can no longer be read from the
 request body. For this reason applications have to consistently use `getMultipartData()`

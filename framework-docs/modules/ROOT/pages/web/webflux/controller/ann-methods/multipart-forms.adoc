@@ -210,6 +210,11 @@ Kotlin::
 ======
 --
 
+NOTE: Parts obtained through `@RequestPart` or data binding are cleaned up automatically
+at the end of the request. Parts read with `@RequestBody`, as a `MultiValueMap<String, Part>`
+or as a `Flux<Part>`, are owned by the application, which must release their storage, such
+as temporary files, through `Part#delete()`.
+
 
 [[partevent]]
 == `PartEvent`

@@ -136,7 +136,11 @@ public interface ServerWebExchange {
 	Mono<MultiValueMap<String, Part>> getMultipartData();
 
 	/**
-	 * Cleans up any storage used for multipart handling.
+	 * Clean up any storage used for multipart handling.
+	 * <p>This only covers parts obtained through {@link #getMultipartData()}.
+	 * Parts read directly through a codec, for example with a
+	 * {@code @RequestBody} controller method parameter, are owned by the
+	 * application, which must delete them via {@link Part#delete()}.
 	 * @since 6.0.10
 	 * @see Part#delete()
 	 */

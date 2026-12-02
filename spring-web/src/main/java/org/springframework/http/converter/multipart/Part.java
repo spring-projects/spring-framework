@@ -20,6 +20,11 @@ import org.springframework.http.HttpHeaders;
  * <p>Multipart requests may also be used outside a browser for data of any
  * content type (for example, JSON, PDF, etc).
  *
+ * <p>Parts read by the {@link MultipartHttpMessageConverter}, for example for
+ * a {@code @RequestBody MultiValueMap<String, Part>} controller method
+ * parameter or a multipart response, are owned by the caller, which must
+ * release their storage via {@link #delete()}.
+ *
  * @author Brian Clozel
  * @author Sebastien Deleuze
  * @author Rossen Stoyanchev

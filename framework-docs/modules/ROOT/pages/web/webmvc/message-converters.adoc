@@ -34,6 +34,8 @@ When writing, non-`String` values are converted using `String.valueOf(Object)`.
 `MultiValueMap<String, Object>` can be written to multipart messages, converting each part independently using
 the configured message converters. Multipart messages can be read into `MultiValueMap<String, Part>`, each value
 being a `Part` or one of its subtypes (`FormFieldPart` and `FilePart`).
+Parts read this way are not deleted automatically: the application must release their storage,
+such as temporary files, through `Part#delete()`.
 By default, `multipart/form-data` is supported. Additional multipart subtypes can be supported for writing form data.
 
 | `ByteArrayHttpMessageConverter`

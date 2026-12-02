@@ -383,6 +383,8 @@ message converter is used.
 To decode a multipart response body, use a `ParameterizedTypeReference<MultiValueMap<String, Part>>`.
 The decoded map contains `Part` instances where `FormFieldPart` represents form field values
 and `FilePart` represents file parts with a `filename()` and a `transferTo()` method.
+The application owns the decoded parts and must release their storage, such as temporary files,
+through `Part#delete()` once it is done with them.
 
 include-code::./../restmessageconversion/RestClientMessageConversion[tag=multipartresponse,indent=0]
 
