@@ -192,6 +192,12 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	/** Cache of singleton-only bean names, keyed by dependency type. */
 	private final Map<Object, String[]> singletonBeanNamesByType = new ConcurrentReferenceHashMap<>(64);
 
+	/**
+	 * Map of predicted types for primary singleton beans not instantiated yet, keyed by
+	 * bean name, with {@code Void.class} for a primary bean whose type is not cached.
+	 */
+	private final Map<String, Class<?>> primaryPredictedTypes = new ConcurrentHashMap<>(16);
+
 	/** List of bean definition names, in registration order. */
 	private volatile List<String> beanDefinitionNames = new ArrayList<>(256);
 
@@ -1456,6 +1462,13 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	}
 
 	@Override
+	protected void afterSingletonCreation(String beanName) {
+		super.afterSingletonCreation(beanName);
+		// The predicted type of a primary bean may have changed during its creation
+		this.primaryPredictedTypes.remove(beanName);
+	}
+
+	@Override
 	protected void addSingleton(String beanName, Object singletonObject) {
 		super.addSingleton(beanName, singletonObject);
 
@@ -1532,6 +1545,7 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	private void clearByTypeCache() {
 		this.allBeanNamesByType.clear();
 		this.singletonBeanNamesByType.clear();
+		this.primaryPredictedTypes.clear();
 	}
 
 
@@ -2270,12 +2284,67 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 			Class<?> candidateType = candidate.getValue();
 			if (!candidateName.equals(beanName) && (candidateType != Void.class ?
 					dependencyType.isAssignableFrom(candidateType) :  // cached singleton class for primary bean
-					isTypeMatch(candidateName, dependencyType))) {  // not instantiated yet or not a singleton
+					isPrimaryTypeMatch(candidateName, dependencyType))) {  // not instantiated yet or not a singleton
 				return true;
 			}
 		}
 		return (getParentBeanFactory() instanceof DefaultListableBeanFactory parent &&
 				parent.hasPrimaryConflict(beanName, dependencyType));
+	}
+
+	/**
+	 * Determine whether the given primary bean, which is not instantiated yet or not
+	 * a singleton, matches the given dependency type.
+	 * <p>Uses the predicted type of the bean if it may be cached (see
+	 * {@link #getPrimaryPredictedType}), instead of {@link #isTypeMatch} which
+	 * predicts the type again on every call.
+	 */
+	private boolean isPrimaryTypeMatch(String beanName, Class<?> dependencyType) {
+		Class<?> predictedType = getPrimaryPredictedType(beanName);
+		return (predictedType != null ? ClassUtils.isAssignable(dependencyType, predictedType) :
+				isTypeMatch(beanName, dependencyType));
+	}
+
+	/**
+	 * Return the predicted type of the given primary bean, if it may be cached until
+	 * the bean is instantiated (at which point its type is registered in
+	 * {@link #primaryBeanNamesWithType}) or the by-type caches are cleared.
+	 * <p>This is the case with a frozen configuration and no temporary class loader,
+	 * for a singleton bean which is not a FactoryBean (whose object type may only
+	 * become known later), has no singleton instance registered (to be matched
+	 * instead), and is not currently in creation (where its predicted type may change,
+	 * for example once its target type is resolved). Since such a change may outlast
+	 * the creation, the predicted type is also discarded after each creation (see
+	 * {@link #afterSingletonCreation}). Prototype and other scoped beans are excluded
+	 * since their predicted type may change once an instance has been created.
+	 * <p>For such a bean, matching a dependency type against the returned type is
+	 * equivalent to {@link #isTypeMatch}.
+	 * @param beanName the name of the primary bean
+	 * @return the predicted type, or {@code null} if not cached
+	 */
+	private @Nullable Class<?> getPrimaryPredictedType(String beanName) {
+		if (!isConfigurationFrozen() || getTempClassLoader() != null ||
+				containsSingleton(beanName) || isSingletonCurrentlyInCreation(beanName)) {
+			return null;
+		}
+		Class<?> predictedType = this.primaryPredictedTypes.get(beanName);
+		if (predictedType == null) {
+			try {
+				RootBeanDefinition mbd = getMergedLocalBeanDefinition(beanName);
+				if (mbd.isSingleton() && !isFactoryBean(beanName, mbd)) {
+					predictedType = predictBeanType(beanName, mbd, FactoryBean.class, Object.class);
+				}
+			}
+			catch (BeansException ex) {
+				// Not cached: let isTypeMatch handle it as usual
+				return null;
+			}
+			if (predictedType == null) {
+				predictedType = Void.class;
+			}
+			this.primaryPredictedTypes.put(beanName, predictedType);
+		}
+		return (predictedType != Void.class ? predictedType : null);
 	}
 
 	/**
