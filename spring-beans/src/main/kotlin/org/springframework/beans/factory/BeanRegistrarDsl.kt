@@ -289,6 +289,24 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 		registry.registerBean(name, object: ParameterizedTypeReference<T>() {}, customizer)
 	}
 
+	/**
+	 * Register a bean of type [T] which will be instantiated using the
+	 * provided [supplier].
+	 * @param T the bean type
+	 * @param autowirable set whether this bean is a candidate for getting
+	 * autowired into some other bean
+	 * @param backgroundInit set whether this bean allows for instantiation
+	 * on a background thread
+	 * @param description a human-readable description of this bean
+	 * @param fallback set whether this bean is a fallback autowire candidate
+	 * @param infrastructure set whether this bean has an infrastructure role,
+	 * meaning it has no relevance to the end-user
+	 * @param lazyInit set whether this bean is lazily initialized
+	 * @param order the sort order of this bean
+	 * @param primary set whether this bean is a primary autowire candidate
+	 * @param prototype set whether this bean has a prototype scope
+	 * @param supplier the supplier to construct a bean instance
+	 */
 	inline fun <reified T : Any> registerBean(autowirable: Boolean = true,
 											  backgroundInit: Boolean = false,
 											  description: String? = null,
@@ -299,24 +317,6 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 											  primary: Boolean = false,
 											  prototype: Boolean = false,
 											  crossinline supplier: (SupplierContextDsl<T>.() -> T)): String {
-		/**
-		 * Register a bean of type [T] which will be instantiated using the
-		 * provided [supplier].
-		 * @param T the bean type
-		 * @param autowirable set whether this bean is a candidate for getting
-		 * autowired into some other bean
-		 * @param backgroundInit set whether this bean allows for instantiation
-		 * on a background thread
-		 * @param description a human-readable description of this bean
-		 * @param fallback set whether this bean is a fallback autowire candidate
-		 * @param infrastructure set whether this bean has an infrastructure role,
-		 * meaning it has no relevance to the end-user
-		 * @param lazyInit set whether this bean is lazily initialized
-		 * @param order the sort order of this bean
-		 * @param primary set whether this bean is a primary autowire candidate
-		 * @param prototype set whether this bean has a prototype scope
-		 * @param supplier the supplier to construct a bean instance
-		 */
 
 		val customizer: (BeanRegistry.Spec<T>) -> Unit = {
 			if (!autowirable) {
