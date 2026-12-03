@@ -171,8 +171,8 @@ public class ProblemDetail implements Serializable {
 
 	/**
 	 * Setter for the {@link #getInstance() problem instance}.
-	 * <p>By default, when {@code ProblemDetail} is returned from an
-	 * {@code @ExceptionHandler} method, this is initialized to the request path.
+	 * <p>By default, this is not set. Applications can set it directly or
+	 * centrally through an {@link org.springframework.web.ErrorResponse.Interceptor}.
 	 * @param instance the problem instance
 	 */
 	public void setInstance(@Nullable URI instance) {
