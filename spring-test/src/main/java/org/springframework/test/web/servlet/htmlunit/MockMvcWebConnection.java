@@ -21,8 +21,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.RequestBuilder;
-import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.util.Assert;
 
 /**
@@ -138,15 +139,16 @@ public final class MockMvcWebConnection implements WebConnection {
 	}
 
 	private MockHttpServletResponse getResponse(RequestBuilder requestBuilder) throws IOException {
-		ResultActions resultActions;
 		try {
-			resultActions = this.mockMvc.perform(requestBuilder);
+			MvcResult result = this.mockMvc.perform(requestBuilder).andReturn();
+			while (result.getRequest().isAsyncStarted()) {
+				result = this.mockMvc.perform(MockMvcRequestBuilders.asyncDispatch(result)).andReturn();
+			}
+			return result.getResponse();
 		}
 		catch (Exception ex) {
 			throw new IOException(ex);
 		}
-
-		return resultActions.andReturn().getResponse();
 	}
 
 	private void storeCookies(WebRequest webRequest, jakarta.servlet.http.Cookie[] cookies) {
