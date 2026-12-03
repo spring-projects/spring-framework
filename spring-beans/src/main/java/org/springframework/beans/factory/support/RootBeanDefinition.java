@@ -10,10 +10,13 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -109,6 +112,10 @@ public class RootBeanDefinition extends AbstractBeanDefinition {
 	private @Nullable Set<String> externallyManagedInitMethods;
 
 	private @Nullable Set<String> externallyManagedDestroyMethods;
+
+	private List<String> aotInitMethodNames = List.of();
+
+	private List<String> aotDestroyMethodNames = List.of();
 
 
 	/**
@@ -239,6 +246,8 @@ public class RootBeanDefinition extends AbstractBeanDefinition {
 		this.isFactoryMethodUnique = original.isFactoryMethodUnique;
 		this.targetType = original.targetType;
 		this.factoryMethodToIntrospect = original.factoryMethodToIntrospect;
+		this.aotInitMethodNames = original.aotInitMethodNames;
+		this.aotDestroyMethodNames = original.aotDestroyMethodNames;
 	}
 
 	/**
@@ -543,12 +552,43 @@ public class RootBeanDefinition extends AbstractBeanDefinition {
 	}
 
 	/**
+	 * Set the annotated initializer methods discovered during AOT processing.
+	 * <p>Eligible methods are invoked before any remaining initializer callbacks.
+	 * @param methodNames the method names in invocation order
+	 * @since 7.1
+	 */
+	public void setAotInitMethodNames(String... methodNames) {
+		this.aotInitMethodNames = List.copyOf(new LinkedHashSet<>(List.of(methodNames)));
+	}
+
+	/**
+	 * Return the annotated initializer method names discovered during AOT processing.
+	 * @since 7.1
+	 */
+	public List<String> getAotInitMethodNames() {
+		return this.aotInitMethodNames;
+	}
+
+	/**
 	 * Resolve the inferred destroy method if necessary.
 	 * @since 6.0
 	 */
 	public void resolveDestroyMethodIfNecessary() {
-		setDestroyMethodNames(DisposableBeanAdapter
-				.inferDestroyMethodsIfNecessary(getResolvableType().toClass(), this));
+		Class<?> beanClass = getResolvableType().toClass();
+		String[] destroyMethodNames;
+		if (!this.aotDestroyMethodNames.isEmpty()) {
+			// Include any methods discovered by earlier AOT processors when resolving the destroy method.
+			String[] mergedNames = mergeAotMethodNames(this.aotDestroyMethodNames, getDestroyMethodNames());
+			destroyMethodNames = DisposableBeanAdapter.inferAotDestroyMethodsIfNecessary(beanClass, this, mergedNames);
+			if (Arrays.equals(mergedNames, destroyMethodNames)) {
+				return;
+			}
+			this.aotDestroyMethodNames = List.of();
+		}
+		else {
+			destroyMethodNames = DisposableBeanAdapter.inferDestroyMethodsIfNecessary(beanClass, this);
+		}
+		setDestroyMethodNames(destroyMethodNames);
 	}
 
 	/**
@@ -630,6 +670,32 @@ public class RootBeanDefinition extends AbstractBeanDefinition {
 					Collections.unmodifiableSet(new LinkedHashSet<>(this.externallyManagedDestroyMethods)) :
 					Collections.emptySet());
 		}
+	}
+
+	/**
+	 * Set the annotated destroy methods discovered during AOT processing.
+	 * <p>Eligible methods are invoked before any remaining destroy callbacks.
+	 * @param methodNames the method names in invocation order
+	 * @since 7.1
+	 */
+	public void setAotDestroyMethodNames(String... methodNames) {
+		this.aotDestroyMethodNames = List.copyOf(new LinkedHashSet<>(List.of(methodNames)));
+	}
+
+	/**
+	 * Return the annotated destroy method names discovered during AOT processing.
+	 * @since 7.1
+	 */
+	public List<String> getAotDestroyMethodNames() {
+		return this.aotDestroyMethodNames;
+	}
+
+	// Reconstruct the annotated prefix of the AOT candidate list and deduplicate exact identifiers.
+	static String[] mergeAotMethodNames(List<String> annotatedNames, String @Nullable [] configuredNames) {
+		if (configuredNames == null || (configuredNames.length == 1 && "".equals(configuredNames[0]))) {
+			return annotatedNames.toArray(String[]::new);
+		}
+		return Stream.concat(annotatedNames.stream(), Arrays.stream(configuredNames)).distinct().toArray(String[]::new);
 	}
 
 

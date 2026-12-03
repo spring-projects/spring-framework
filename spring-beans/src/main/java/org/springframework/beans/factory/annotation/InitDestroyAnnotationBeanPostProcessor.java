@@ -176,12 +176,12 @@ public class InitDestroyAnnotationBeanPostProcessor implements DestructionAwareB
 		beanDefinition.resolveDestroyMethodIfNecessary();
 		LifecycleMetadata metadata = findLifecycleMetadata(beanDefinition, registeredBean.getBeanClass());
 		if (!CollectionUtils.isEmpty(metadata.initMethods)) {
-			String[] initMethodNames = safeMerge(beanDefinition.getInitMethodNames(), metadata.initMethods);
-			beanDefinition.setInitMethodNames(initMethodNames);
+			beanDefinition.setAotInitMethodNames(mergeMethodNames(beanDefinition.getAotInitMethodNames(),
+					metadata.initMethods));
 		}
 		if (!CollectionUtils.isEmpty(metadata.destroyMethods)) {
-			String[] destroyMethodNames = safeMerge(beanDefinition.getDestroyMethodNames(), metadata.destroyMethods);
-			beanDefinition.setDestroyMethodNames(destroyMethodNames);
+			beanDefinition.setAotDestroyMethodNames(mergeMethodNames(beanDefinition.getAotDestroyMethodNames(),
+					metadata.destroyMethods));
 		}
 		return null;
 	}
@@ -192,11 +192,9 @@ public class InitDestroyAnnotationBeanPostProcessor implements DestructionAwareB
 		return metadata;
 	}
 
-	private static String[] safeMerge(String @Nullable [] existingNames, Collection<LifecycleMethod> detectedMethods) {
-		Stream<String> detectedNames = detectedMethods.stream().map(LifecycleMethod::getIdentifier);
-		Stream<String> mergedNames = (existingNames != null ?
-				Stream.concat(detectedNames, Stream.of(existingNames)) : detectedNames);
-		return mergedNames.distinct().toArray(String[]::new);
+	private static String[] mergeMethodNames(List<String> existingNames, Collection<LifecycleMethod> detectedMethods) {
+		return Stream.concat(detectedMethods.stream().map(LifecycleMethod::getIdentifier), existingNames.stream())
+				.toArray(String[]::new);
 	}
 
 	@Override
