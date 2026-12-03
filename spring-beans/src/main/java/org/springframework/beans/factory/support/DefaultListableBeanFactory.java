@@ -31,6 +31,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -197,6 +198,12 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	 * bean name, with {@code Void.class} for a primary bean whose type is not cached.
 	 */
 	private final Map<String, Class<?>> primaryPredictedTypes = new ConcurrentHashMap<>(16);
+
+	/**
+	 * Incremented before cached predicted types of primary beans are discarded, so
+	 * that a prediction computed concurrently is not cached afterwards.
+	 */
+	private final AtomicLong primaryPredictionGeneration = new AtomicLong();
 
 	/** List of bean definition names, in registration order. */
 	private volatile List<String> beanDefinitionNames = new ArrayList<>(256);
@@ -1465,7 +1472,10 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	protected void afterSingletonCreation(String beanName) {
 		super.afterSingletonCreation(beanName);
 		// The predicted type of a primary bean may have changed during its creation
-		this.primaryPredictedTypes.remove(beanName);
+		if (this.primaryBeanNamesWithType.containsKey(beanName)) {
+			this.primaryPredictionGeneration.incrementAndGet();
+			this.primaryPredictedTypes.remove(beanName);
+		}
 	}
 
 	@Override
@@ -1545,6 +1555,7 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	private void clearByTypeCache() {
 		this.allBeanNamesByType.clear();
 		this.singletonBeanNamesByType.clear();
+		this.primaryPredictionGeneration.incrementAndGet();
 		this.primaryPredictedTypes.clear();
 	}
 
@@ -2323,6 +2334,7 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	 * @return the predicted type, or {@code null} if not cached
 	 */
 	private @Nullable Class<?> getPrimaryPredictedType(String beanName) {
+		long generation = this.primaryPredictionGeneration.get();
 		if (!isConfigurationFrozen() || getTempClassLoader() != null ||
 				containsSingleton(beanName) || isSingletonCurrentlyInCreation(beanName)) {
 			return null;
@@ -2343,6 +2355,10 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 				predictedType = Void.class;
 			}
 			this.primaryPredictedTypes.put(beanName, predictedType);
+			if (this.primaryPredictionGeneration.get() != generation) {
+				// Overlapped a creation of the bean or a cache reset: may be stale afterwards
+				this.primaryPredictedTypes.remove(beanName, predictedType);
+			}
 		}
 		return (predictedType != Void.class ? predictedType : null);
 	}

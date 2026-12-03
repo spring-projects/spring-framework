@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -27,6 +28,7 @@ import org.springframework.core.OverridingClassLoader;
 import org.springframework.util.ReflectionUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
  * Tests for primary bean detection when a dependency is resolved by name in
@@ -232,6 +234,55 @@ class PrimaryConflictResolutionTests {
 		assertThat(resolveAuditable(bf)).isEqualTo("serviceImpl");
 	}
 
+
+	@Test
+	@Timeout(60)
+	void primaryPredictionOverlappingFailedCreationIsNotCached() throws Exception {
+		DefaultListableBeanFactory bf = new DefaultListableBeanFactory();
+		CountDownLatch predicted = new CountDownLatch(1);
+		CountDownLatch creationFailed = new CountDownLatch(1);
+		AtomicInteger initAttempts = new AtomicInteger();
+		AtomicInteger resolverPredictions = new AtomicInteger();
+		bf.addBeanPostProcessor(new SmartInstantiationAwareBeanPostProcessor() {
+			@Override
+			public @Nullable Class<?> predictBeanType(Class<?> beanClass, String beanName) {
+				// Pause the resolver in its second prediction (the first one is the FactoryBean
+				// check), once it has predicted the type to cache, before it caches it
+				if (beanName.equals("primaryService") && Thread.currentThread().getName().equals("resolver") &&
+						resolverPredictions.incrementAndGet() == 2) {
+					predicted.countDown();
+					awaitQuietly(creationFailed);
+				}
+				return null;
+			}
+			@Override
+			public Object postProcessBeforeInitialization(Object bean, String beanName) {
+				if (beanName.equals("primaryService") && initAttempts.getAndIncrement() == 0) {
+					throw new IllegalStateException("first creation fails");
+				}
+				return bean;
+			}
+		});
+		registerAuditor(bf);
+		bf.registerBeanDefinition("primaryService", servicePrimary(BeanDefinition.SCOPE_SINGLETON));
+		bf.freezeConfiguration();
+
+		FutureTask<String> resolution = new FutureTask<>(() -> resolveAuditable(bf));
+		Thread resolver = new Thread(resolution, "resolver");
+		try {
+			resolver.start();
+			assertThat(predicted.await(STEP_SECONDS, TimeUnit.SECONDS)).isTrue();
+			// Resolves the target type of the primary bean, then fails
+			assertThatExceptionOfType(BeanCreationException.class).isThrownBy(() -> bf.getBean("primaryService"));
+		}
+		finally {
+			creationFailed.countDown();
+		}
+		// Predicted from the declared factory method return type before the creation
+		assertThat(resolution.get(STEP_SECONDS, TimeUnit.SECONDS)).isEqualTo("auditor");
+		// Predicted again, from the resolved target type
+		assertThat(resolveAuditable(bf)).isEqualTo("serviceImpl");
+	}
 
 	private static RootBeanDefinition primary(RootBeanDefinition rbd) {
 		rbd.setPrimary(true);
