@@ -316,9 +316,9 @@ final class PartGenerator implements MultipartParser.PartListener {
 						"the disk usage limit of " + PartGenerator.this.maxDiskUsagePerPart + " bytes");
 			}
 			FileState fileState = new FileState(this.headers, PartGenerator.this.fileStorageDirectory);
+			PartGenerator.this.state = fileState;
 			this.content.forEach(buffer -> fileState.onBody(buffer, false));
 			fileState.onBody(current, last);
-			PartGenerator.this.state = fileState;
 		}
 
 		private void emitMemoryPart() {
