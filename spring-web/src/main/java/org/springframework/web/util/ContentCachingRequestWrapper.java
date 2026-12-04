@@ -96,7 +96,7 @@ public class ContentCachingRequestWrapper extends HttpServletRequestWrapper {
 	}
 
 	@Override
-	public String getParameter(String name) {
+	public @Nullable String getParameter(String name) {
 		if (this.cachedContent.size() == 0 && isFormPost()) {
 			writeRequestParametersToCachedContent();
 		}
@@ -120,7 +120,7 @@ public class ContentCachingRequestWrapper extends HttpServletRequestWrapper {
 	}
 
 	@Override
-	public String[] getParameterValues(String name) {
+	public @Nullable String[] getParameterValues(String name) {
 		if (this.cachedContent.size() == 0 && isFormPost()) {
 			writeRequestParametersToCachedContent();
 		}

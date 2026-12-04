@@ -493,7 +493,7 @@ public class UrlPathHelper {
 	 * @param request current HTTP request
 	 * @return the query string
 	 */
-	public String getOriginatingQueryString(HttpServletRequest request) {
+	public @Nullable String getOriginatingQueryString(HttpServletRequest request) {
 		if ((request.getAttribute(WebUtils.FORWARD_REQUEST_URI_ATTRIBUTE) != null) ||
 				(request.getAttribute(WebUtils.ERROR_REQUEST_URI_ATTRIBUTE) != null)) {
 			return (String) request.getAttribute(WebUtils.FORWARD_QUERY_STRING_ATTRIBUTE);
