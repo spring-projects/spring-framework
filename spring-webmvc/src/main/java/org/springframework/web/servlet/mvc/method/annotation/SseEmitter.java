@@ -13,10 +13,11 @@ import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
 
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.core.log.LogMessage;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.ServerHttpResponse;
@@ -38,7 +39,7 @@ import org.springframework.web.util.SseUtils;
  */
 public class SseEmitter extends ResponseBodyEmitter {
 
-	private static final Logger LOGGER = LoggerFactory.getLogger(SseEmitter.class);
+	private static final Log logger = LogFactory.getLog(SseEmitter.class);
 
 	private static final MediaType TEXT_PLAIN = new MediaType("text", "plain", StandardCharsets.UTF_8);
 
@@ -135,20 +136,21 @@ public class SseEmitter extends ResponseBodyEmitter {
 	}
 
 	void notifyOfHeartbeatTick(Duration heartbeatPeriod) {
-		boolean skip = Optional.ofNullable(lastEmissionNanoTime)
+		boolean skip = Optional.ofNullable(this.lastEmissionNanoTime)
 				.map(lastEmissionNanoTime -> System.nanoTime() - lastEmissionNanoTime)
 				.map(nanoTimeElapsedSinceLastEmission -> nanoTimeElapsedSinceLastEmission < heartbeatPeriod.toNanos())
 				.orElse(false);
 		if (skip) {
 			return;
 		}
-		LOGGER.trace("Sending heartbeat to {}", this);
+		logger.trace(LogMessage.format("Sending heartbeat to %s", this));
 		SseEmitter.SseEventBuilder eventBuilder = SseEmitter.event().name("ping").data("ping", MediaType.TEXT_PLAIN);
 		try {
 			send(eventBuilder);
-		} catch (IOException | RuntimeException e) {
+		}
+		catch (IOException | RuntimeException ex) {
 			// According to SseEmitter's Javadoc, the container itself will call SseEmitter#completeWithError
-			LOGGER.debug(e.getMessage());
+			logger.debug(ex.getMessage());
 		}
 	}
 

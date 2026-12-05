@@ -255,7 +255,7 @@ public class ResponseBodyEmitterReturnValueHandler implements HandlerMethodRetur
 
 		emitter.initialize(emitterHandler);
 		if (emitter instanceof SseEmitter sseEmitter) {
-			Optional.ofNullable(sseEmitterHeartbeatExecutor).ifPresent(handler -> handler.register(sseEmitter));
+			Optional.ofNullable(this.sseEmitterHeartbeatExecutor).ifPresent(handler -> handler.register(sseEmitter));
 		}
 	}
 

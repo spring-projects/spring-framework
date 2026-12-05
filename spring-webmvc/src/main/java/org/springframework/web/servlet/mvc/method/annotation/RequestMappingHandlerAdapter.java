@@ -526,14 +526,14 @@ public class RequestMappingHandlerAdapter extends AbstractHandlerMethodAdapter
 	}
 
 	/**
-	 * Set the {@link TaskScheduler}
+	 * Set the {@link TaskScheduler} that sends the SSE heartbeats.
 	 */
 	public void setTaskScheduler(TaskScheduler taskScheduler) {
 		this.taskScheduler = taskScheduler;
 	}
 
 	/**
-	 * Sets the heartbeat period that will be used to periodically prob the SSE connection health
+	 * Sets the heartbeat period that will be used to periodically probe the SSE connection health.
 	 */
 	public void setSseHeartbeatPeriod(@Nullable Duration sseHeartbeatPeriod) {
 		this.sseHeartbeatPeriod = sseHeartbeatPeriod;
@@ -745,8 +745,8 @@ public class RequestMappingHandlerAdapter extends AbstractHandlerMethodAdapter
 	private List<HandlerMethodReturnValueHandler> getDefaultReturnValueHandlers() {
 		List<HandlerMethodReturnValueHandler> handlers = new ArrayList<>(20);
 
-		SseEmitterHeartbeatExecutor sseEmitterHeartbeatExecutor = Optional.ofNullable(sseHeartbeatPeriod)
-				.map(period -> new SseEmitterHeartbeatExecutor(taskScheduler, period)).orElse(null);
+		SseEmitterHeartbeatExecutor sseEmitterHeartbeatExecutor = Optional.ofNullable(this.sseHeartbeatPeriod)
+				.map(period -> new SseEmitterHeartbeatExecutor(this.taskScheduler, period)).orElse(null);
 		ResponseBodyEmitterReturnValueHandler responseBodyEmitterHandler =
 				new ResponseBodyEmitterReturnValueHandler(getMessageConverters(),
 						this.reactiveAdapterRegistry, this.taskExecutor, this.contentNegotiationManager,

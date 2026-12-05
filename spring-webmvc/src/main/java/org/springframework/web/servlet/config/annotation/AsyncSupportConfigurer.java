@@ -94,7 +94,7 @@ public class AsyncSupportConfigurer {
 
 	/**
 	 * Configure the SSE heartbeat period.
-	 * @param sseHeartbeatPeriod The SSE heartbeat period
+	 * @param sseHeartbeatPeriod the SSE heartbeat period
 	 */
 	public AsyncSupportConfigurer setSseHeartbeatPeriod(Duration sseHeartbeatPeriod) {
 		this.sseHeartbeatPeriod = sseHeartbeatPeriod;
