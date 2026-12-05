@@ -23,21 +23,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Tests for {@link ProtobufJsonDecoder}.
+ *
  * @author Brian Clozel
  */
 class ProtobufJsonDecoderTests extends AbstractDecoderTests<ProtobufJsonDecoder> {
 
-	private Msg msg1 = Msg.newBuilder().setFoo("Foo").setBlah(SecondMsg.newBuilder().setBlah(123).build()).build();
+	private final Msg msg1 = Msg.newBuilder().setFoo("Foo").setBlah(SecondMsg.newBuilder().setBlah(123).build()).build();
+
 
 	public ProtobufJsonDecoderTests() {
 		super(new ProtobufJsonDecoder());
 	}
 
+
 	@Test
 	@Override
 	protected void canDecode() throws Exception {
 		ResolvableType msgType = ResolvableType.forClass(Msg.class);
-		assertThat(this.decoder.canDecode(msgType, null)).isFalse();
+		assertThat(this.decoder.canDecode(msgType, null)).isTrue();
 		assertThat(this.decoder.canDecode(msgType, MediaType.APPLICATION_JSON)).isTrue();
 		assertThat(this.decoder.canDecode(msgType, MediaType.APPLICATION_PROTOBUF)).isFalse();
 		assertThat(this.decoder.canDecode(ResolvableType.forClass(Object.class), MediaType.APPLICATION_JSON)).isFalse();
