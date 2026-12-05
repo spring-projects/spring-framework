@@ -16,6 +16,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.PermissionDeniedDataAccessException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.dao.TransientDataAccessResourceException;
@@ -119,7 +120,10 @@ public class SQLStateSQLExceptionTranslator extends AbstractFallbackSQLException
 			if (logger.isDebugEnabled()) {
 				logger.debug("Extracted SQL state class '" + classCode + "' from value '" + sqlState + "'");
 			}
-			if (BAD_SQL_GRAMMAR_CODES.contains(classCode)) {
+			if (indicatesPermissionDenied(sqlState)) {
+				return new PermissionDeniedDataAccessException(buildMessage(task, sql, sqlEx), ex);
+			}
+			else if (BAD_SQL_GRAMMAR_CODES.contains(classCode)) {
 				return new BadSqlGrammarException(task, (sql != null ? sql : ""), ex);
 			}
 			else if (DATA_INTEGRITY_VIOLATION_CODES.contains(classCode)) {
@@ -186,6 +190,15 @@ public class SQLStateSQLExceptionTranslator extends AbstractFallbackSQLException
 	static boolean indicatesDuplicateKey(@Nullable String sqlState, int errorCode) {
 		return ("23505".equals(sqlState) ||
 				("23000".equals(sqlState) && DUPLICATE_KEY_ERROR_CODES.contains(errorCode)));
+	}
+
+	/**
+	 * Check whether the given SQL state indicates a {@link PermissionDeniedDataAccessException},
+	 * with SQL state 42501 as a specific indication.
+	 * @param sqlState the SQL state value
+	 */
+	static boolean indicatesPermissionDenied(@Nullable String sqlState) {
+		return "42501".equals(sqlState);
 	}
 
 	/**
