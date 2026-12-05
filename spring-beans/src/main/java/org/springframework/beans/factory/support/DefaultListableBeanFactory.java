@@ -31,6 +31,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -191,6 +192,13 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 
 	/** Cache of singleton-only bean names, keyed by dependency type. */
 	private final Map<Object, String[]> singletonBeanNamesByType = new ConcurrentReferenceHashMap<>(64);
+
+	/**
+	 * Incremented before by-type cache entries are evicted for a new singleton or the
+	 * by-type caches are cleared, so that a lookup overlapping such an invalidation
+	 * does not leave a stale result in the cache.
+	 */
+	private final AtomicLong byTypeCacheGeneration = new AtomicLong();
 
 	/** List of bean definition names, in registration order. */
 	private volatile List<String> beanDefinitionNames = new ArrayList<>(256);
@@ -584,7 +592,7 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 			return doGetBeanNamesForType(type, includeNonSingletons, allowEagerInit);
 		}
 		Map<Object, String[]> cache = (includeNonSingletons ? this.allBeanNamesByType : this.singletonBeanNamesByType);
-		return cache.computeIfAbsent(type, key -> doGetBeanNamesForType(type, includeNonSingletons, true));
+		return getCachedBeanNamesForType(cache, type, () -> doGetBeanNamesForType(type, includeNonSingletons, true));
 	}
 
 	@Override
@@ -598,8 +606,27 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 			return doGetBeanNamesForType(ResolvableType.forRawClass(type), includeNonSingletons, allowEagerInit);
 		}
 		Map<Object, String[]> cache = (includeNonSingletons ? this.allBeanNamesByType : this.singletonBeanNamesByType);
-		return cache.computeIfAbsent(type, key ->
+		return getCachedBeanNamesForType(cache, type, () ->
 				doGetBeanNamesForType(ResolvableType.forRawClass(type), includeNonSingletons, true));
+	}
+
+	private String[] getCachedBeanNamesForType(Map<Object, String[]> cache, Object type,
+			Supplier<String[]> lookup) {
+
+		// Deliberately not using computeIfAbsent: type matching may trigger bean creation,
+		// which must not happen while holding a lock on the cache.
+		String[] beanNames = cache.get(type);
+		if (beanNames == null) {
+			long generation = this.byTypeCacheGeneration.get();
+			beanNames = lookup.get();
+			cache.put(type, beanNames);
+			// An invalidation during the lookup (for a singleton published in the meantime)
+			// may have missed the entry above: drop the possibly stale result again.
+			if (this.byTypeCacheGeneration.get() != generation) {
+				cache.remove(type, beanNames);
+			}
+		}
+		return beanNames;
 	}
 
 	private String[] doGetBeanNamesForType(ResolvableType type, boolean includeNonSingletons, boolean allowEagerInit) {
@@ -1458,12 +1485,7 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	@Override
 	protected void addSingleton(String beanName, Object singletonObject) {
 		super.addSingleton(beanName, singletonObject);
-
-		Predicate<Object> filter = (beanType -> beanType != Object.class &&
-				((beanType instanceof Class<?> clazz && clazz.isInstance(singletonObject)) ||
-						(beanType instanceof ResolvableType resolvable && resolvable.isInstance(singletonObject))));
-		this.allBeanNamesByType.keySet().removeIf(filter);
-		this.singletonBeanNamesByType.keySet().removeIf(filter);
+		evictByTypeCacheEntries(singletonObject);
 
 		if (this.primaryBeanNamesWithType.containsKey(beanName) && singletonObject.getClass() != NullBean.class) {
 			Class<?> beanType = (singletonObject instanceof FactoryBean<?> fb ?
@@ -1479,8 +1501,22 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 		super.registerSingleton(beanName, singletonObject);
 
 		updateManualSingletonNames(set -> set.add(beanName), set -> !this.beanDefinitionMap.containsKey(beanName));
+		// Evict again: a lookup since addSingleton may have missed the manual singleton name
+		evictByTypeCacheEntries(singletonObject);
 		this.allBeanNamesByType.remove(Object.class);
 		this.singletonBeanNamesByType.remove(Object.class);
+	}
+
+	/**
+	 * Evict all by-type cache entries that the given new singleton instance matches.
+	 */
+	private void evictByTypeCacheEntries(Object singletonObject) {
+		this.byTypeCacheGeneration.incrementAndGet();
+		Predicate<Object> filter = (beanType -> beanType != Object.class &&
+				((beanType instanceof Class<?> clazz && clazz.isInstance(singletonObject)) ||
+						(beanType instanceof ResolvableType resolvable && resolvable.isInstance(singletonObject))));
+		this.allBeanNamesByType.keySet().removeIf(filter);
+		this.singletonBeanNamesByType.keySet().removeIf(filter);
 	}
 
 	@Override
@@ -1530,6 +1566,7 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	 * Remove any assumptions about by-type mappings.
 	 */
 	private void clearByTypeCache() {
+		this.byTypeCacheGeneration.incrementAndGet();
 		this.allBeanNamesByType.clear();
 		this.singletonBeanNamesByType.clear();
 	}
