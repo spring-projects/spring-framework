@@ -66,7 +66,7 @@ class SseEmitterHeartbeatExecutorTests {
 		taskScheduler.fixedRateTask.run();
 
 		emitter.handler.assertSentObjectCount(3);
-		emitter.handler.assertObject(0, "event:ping\ndata:", TEXT_PLAIN_UTF8);
+		emitter.handler.assertObject(0, "event:ping\ndata: ", TEXT_PLAIN_UTF8);
 		emitter.handler.assertObject(1, "ping", MediaType.TEXT_PLAIN);
 		emitter.handler.assertObject(2, "\n\n", TEXT_PLAIN_UTF8);
 		emitter.handler.assertWriteCount(1);
