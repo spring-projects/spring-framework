@@ -74,7 +74,7 @@ public class WebExchangeDataBinder extends WebDataBinder {
 	 */
 	public Mono<Void> construct(ServerWebExchange exchange) {
 		return getValuesToBind(exchange)
-				.doOnNext(map -> construct(new MapValueResolver(map)))
+				.doOnNext(map -> construct(new MapValueResolver(map, this)))
 				.then();
 	}
 
@@ -152,13 +152,18 @@ public class WebExchangeDataBinder extends WebDataBinder {
 
 
 	/**
-	 * Resolve values from a map.
+	 * Resolve values from a map, including field defaults and field markers.
+	 * @see WebDataBinder#resolvePrefixValue
 	 */
-	private record MapValueResolver(Map<String, Object> map) implements ValueResolver {
+	private record MapValueResolver(Map<String, Object> map, WebExchangeDataBinder binder) implements ValueResolver {
 
 		@Override
 		public @Nullable Object resolveValue(String name, Class<?> type) {
-			return this.map.get(name);
+			Object value = this.map.get(name);
+			if (value == null) {
+				value = this.binder.resolvePrefixValue(name, type, (candidate, paramType) -> this.map.get(candidate));
+			}
+			return value;
 		}
 
 		@Override
