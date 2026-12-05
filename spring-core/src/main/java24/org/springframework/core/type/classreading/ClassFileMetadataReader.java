@@ -24,10 +24,7 @@ import org.springframework.core.type.ClassMetadata;
  */
 final class ClassFileMetadataReader implements MetadataReader {
 
-	private static final ClassFile CLASS_FILE = ClassFile.of(
-			ClassFile.DebugElementsOption.DROP_DEBUG,
-			ClassFile.LineNumbersOption.DROP_LINE_NUMBERS,
-			ClassFile.AttributesProcessingOption.DROP_UNKNOWN_ATTRIBUTES);
+	private static final ClassFile CLASS_FILE = ClassFile.of();
 
 	private final Resource resource;
 

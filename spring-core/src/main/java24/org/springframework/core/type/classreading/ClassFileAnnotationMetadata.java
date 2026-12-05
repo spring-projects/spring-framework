@@ -11,7 +11,6 @@ import java.lang.classfile.ClassModel;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.attribute.InnerClassInfo;
 import java.lang.classfile.attribute.InnerClassesAttribute;
-import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
 import java.lang.classfile.constantpool.ClassEntry;
 import java.lang.constant.ClassDesc;
 import java.lang.reflect.AccessFlag;
@@ -26,7 +25,6 @@ import org.springframework.core.annotation.MergedAnnotations;
 import org.springframework.core.type.AnnotationMetadata;
 import org.springframework.core.type.MethodMetadata;
 import org.springframework.util.ClassUtils;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 /**
@@ -176,78 +174,25 @@ final class ClassFileAnnotationMetadata implements AnnotationMetadata {
 
 
 	static ClassFileAnnotationMetadata of(ClassModel classModel, @Nullable ClassLoader classLoader) {
+		Builder builder = new Builder(classLoader);
 		ClassEntry thisClass = classModel.thisClass();
 		String currentClassName = thisClass.name().stringValue();
-		String className = ClassUtils.convertResourcePathToClassName(currentClassName);
-		AccessFlags accessFlags = classModel.flags();
-		ClassEntry superClassEntry = classModel.superclass().orElse(null);
-		String superClassName = (superClassEntry != null ?
-				ClassUtils.convertResourcePathToClassName(superClassEntry.name().stringValue()) : null);
-
-		List<ClassEntry> interfaces = classModel.interfaces();
-		Set<String> interfaceNames;
-		if (interfaces.isEmpty()) {
-			interfaceNames = Collections.emptySet();
+		builder.classEntry(thisClass);
+		builder.accessFlags(classModel.flags());
+		classModel.superclass().ifPresent(builder::superClass);
+		builder.interfaces(classModel.interfaces());
+		if (classModel.findAttribute(Attributes.nestHost()).isPresent()) {
+			builder.enclosingClassFromNestHost(thisClass);
 		}
-		else {
-			interfaceNames = CollectionUtils.newLinkedHashSet(interfaces.size());
-			for (ClassEntry entry : interfaces) {
-				interfaceNames.add(ClassUtils.convertResourcePathToClassName(entry.name().stringValue()));
-			}
+		classModel.findAttribute(Attributes.innerClasses()).ifPresent(innerClasses ->
+				builder.nestMembers(currentClassName, innerClasses));
+		classModel.findAttribute(Attributes.runtimeVisibleAnnotations()).ifPresent(annotations ->
+				builder.mergedAnnotations(ClassFileAnnotationDelegate.createMergedAnnotations(
+						ClassUtils.convertResourcePathToClassName(currentClassName), annotations, classLoader)));
+		for (MethodModel method : classModel.methods()) {
+			builder.method(method);
 		}
-
-		String enclosingClassName = null;
-		boolean staticInnerClass = false;
-		Set<String> memberClassNames = Collections.emptySet();
-		InnerClassesAttribute innerClasses = classModel.findAttribute(Attributes.innerClasses()).orElse(null);
-		if (innerClasses != null) {
-			for (InnerClassInfo classInfo : innerClasses.classes()) {
-				String innerClassName = classInfo.innerClass().name().stringValue();
-				ClassEntry outerClass = classInfo.outerClass().orElse(null);
-				if (currentClassName.equals(innerClassName)) {
-					// the current class is an inner class
-					staticInnerClass = (classInfo.flagsMask() & AccessFlag.STATIC.mask()) != 0;
-					if (outerClass != null) {
-						enclosingClassName = ClassUtils.convertResourcePathToClassName(outerClass.name().stringValue());
-					}
-				}
-				if (outerClass != null && outerClass.name().stringValue().equals(currentClassName)) {
-					// collecting data about actual inner classes
-					if (memberClassNames.isEmpty()) {
-						memberClassNames = new LinkedHashSet<>(4);
-					}
-					memberClassNames.add(ClassUtils.convertResourcePathToClassName(innerClassName));
-				}
-			}
-		}
-		if (enclosingClassName == null && classModel.findAttribute(Attributes.nestHost()).isPresent()) {
-			int currentClassIndex = currentClassName.lastIndexOf('$');
-			if (currentClassIndex > 0) {
-				enclosingClassName = ClassUtils.convertResourcePathToClassName(
-						currentClassName.substring(0, currentClassIndex));
-			}
-		}
-		boolean independentInnerClass = (enclosingClassName != null && staticInnerClass);
-
-		RuntimeVisibleAnnotationsAttribute annotationsAttribute =
-				classModel.findAttribute(Attributes.runtimeVisibleAnnotations()).orElse(null);
-		MergedAnnotations mergedAnnotations = (annotationsAttribute != null ?
-				ClassFileAnnotationDelegate.createMergedAnnotations(className, annotationsAttribute, classLoader) :
-				MergedAnnotations.of(Collections.emptyList()));
-
-		List<MethodModel> methods = classModel.methods();
-		Set<MethodMetadata> declaredMethods = Collections.emptySet();
-		for (MethodModel method : methods) {
-			if (!method.flags().has(AccessFlag.SYNTHETIC) && !method.methodName().equalsString("<init>")) {
-				if (declaredMethods.isEmpty()) {
-					declaredMethods = CollectionUtils.newLinkedHashSet(methods.size());
-				}
-				declaredMethods.add(ClassFileMethodMetadata.of(method, className, classLoader));
-			}
-		}
-
-		return new ClassFileAnnotationMetadata(className, accessFlags, enclosingClassName, superClassName,
-				independentInnerClass, interfaceNames, memberClassNames, declaredMethods, mergedAnnotations);
+		return builder.build();
 	}
 
 	static String resolveTypeName(ClassDesc type) {
@@ -260,6 +205,102 @@ final class ClassFileAnnotationMetadata implements AnnotationMetadata {
 		}
 		String packageName = effectiveType.packageName();
 		return (packageName.isEmpty() ? type.displayName() : packageName + "." + type.displayName());
+	}
+
+
+	static class Builder {
+
+		private final ClassLoader classLoader;
+
+		private String className;
+
+		private AccessFlags accessFlags;
+
+		private Set<AccessFlag> innerAccessFlags;
+
+		private @Nullable String enclosingClassName;
+
+		private @Nullable String superClassName;
+
+		private Set<String> interfaceNames = new LinkedHashSet<>(4);
+
+		private Set<String> memberClassNames = new LinkedHashSet<>(4);
+
+		private Set<MethodMetadata> declaredMethods = new LinkedHashSet<>(4);
+
+		private MergedAnnotations mergedAnnotations = MergedAnnotations.of(Collections.emptyList());
+
+		public Builder(ClassLoader classLoader) {
+			this.classLoader = classLoader;
+		}
+
+		void classEntry(ClassEntry classEntry) {
+			this.className = ClassUtils.convertResourcePathToClassName(classEntry.name().stringValue());
+		}
+
+		void accessFlags(AccessFlags accessFlags) {
+			this.accessFlags = accessFlags;
+		}
+
+		void enclosingClassFromNestHost(ClassEntry thisClass) {
+			if (this.enclosingClassName != null) {
+				return;
+			}
+			String thisClassName = thisClass.name().stringValue();
+			int currentClassIndex = thisClassName.lastIndexOf('$');
+			if (currentClassIndex > 0) {
+				this.enclosingClassName = ClassUtils.convertResourcePathToClassName(
+						thisClassName.substring(0, currentClassIndex));
+			}
+		}
+
+		void superClass(ClassEntry superClass) {
+			this.superClassName = ClassUtils.convertResourcePathToClassName(
+					superClass.name().stringValue());
+		}
+
+		void interfaces(List<ClassEntry> interfaces) {
+			for (ClassEntry entry : interfaces) {
+				this.interfaceNames.add(ClassUtils.convertResourcePathToClassName(entry.name().stringValue()));
+			}
+		}
+
+		void nestMembers(String currentClassName, InnerClassesAttribute innerClasses) {
+			for (InnerClassInfo classInfo : innerClasses.classes()) {
+				String innerClassName = classInfo.innerClass().name().stringValue();
+				if (currentClassName.equals(innerClassName)) {
+					// the current class is an inner class
+					this.innerAccessFlags = classInfo.flags();
+					classInfo.outerClass().ifPresent(outerClass ->
+							this.enclosingClassName = ClassUtils.convertResourcePathToClassName(outerClass.name().stringValue()));
+				}
+				classInfo.outerClass().ifPresent(outerClass -> {
+					if (outerClass.name().stringValue().equals(currentClassName)) {
+						// collecting data about actual inner classes
+						this.memberClassNames.add(ClassUtils.convertResourcePathToClassName(innerClassName));
+					}
+				});
+			}
+		}
+
+		void mergedAnnotations(MergedAnnotations mergedAnnotations) {
+			this.mergedAnnotations = mergedAnnotations;
+		}
+
+		void method(MethodModel method) {
+			// Skip synthetic methods and constructors before parsing them
+			if (!method.flags().has(AccessFlag.SYNTHETIC) && !method.methodName().equalsString("<init>")) {
+				this.declaredMethods.add(ClassFileMethodMetadata.of(method, this.className, this.classLoader));
+			}
+		}
+
+		ClassFileAnnotationMetadata build() {
+			boolean independentInnerClass = (this.enclosingClassName != null) &&
+					this.innerAccessFlags.contains(AccessFlag.STATIC);
+			return new ClassFileAnnotationMetadata(this.className, this.accessFlags, this.enclosingClassName,
+					this.superClassName, independentInnerClass, this.interfaceNames, this.memberClassNames,
+					this.declaredMethods, this.mergedAnnotations);
+		}
 	}
 
 }
