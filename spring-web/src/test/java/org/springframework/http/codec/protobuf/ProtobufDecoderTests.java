@@ -45,6 +45,7 @@ class ProtobufDecoderTests extends AbstractDecoderTests<ProtobufDecoder> {
 
 	private final Msg testMsg2 = Msg.newBuilder().setFoo("Bar").setBlah(secondMsg2).build();
 
+
 	public ProtobufDecoderTests() {
 		super(new ProtobufDecoder());
 	}

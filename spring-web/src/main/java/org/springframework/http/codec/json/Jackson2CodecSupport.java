@@ -67,7 +67,7 @@ public abstract class Jackson2CodecSupport {
 	private static final String JSON_VIEW_HINT_ERROR =
 			"@JsonView only supported for write hints with exactly 1 class argument: ";
 
-	private static final List<MimeType> defaultMimeTypes = List.of(
+	private static final List<MimeType> DEFAULT_JSON_MIME_TYPES = List.of(
 			MediaType.APPLICATION_JSON,
 			new MediaType("application", "*+json"),
 			MediaType.APPLICATION_NDJSON,
@@ -89,7 +89,7 @@ public abstract class Jackson2CodecSupport {
 	protected Jackson2CodecSupport(ObjectMapper objectMapper, MimeType... mimeTypes) {
 		Assert.notNull(objectMapper, "ObjectMapper must not be null");
 		this.defaultObjectMapper = objectMapper;
-		this.mimeTypes = (!ObjectUtils.isEmpty(mimeTypes) ? List.of(mimeTypes) : defaultMimeTypes);
+		this.mimeTypes = (!ObjectUtils.isEmpty(mimeTypes) ? List.of(mimeTypes) : DEFAULT_JSON_MIME_TYPES);
 	}
 
 

@@ -45,8 +45,7 @@ public class JacksonJsonDecoder extends AbstractJacksonDecoder<JsonMapper> {
 			MediaType.APPLICATION_JSON,
 			new MediaType("application", "*+json"),
 			MediaType.APPLICATION_NDJSON,
-			MediaType.APPLICATION_JSONL
-	};
+			MediaType.APPLICATION_JSONL};
 
 
 	/**

@@ -477,7 +477,7 @@ public class JpaTransactionManager extends AbstractPlatformTransactionManager
 	 * Called after a transaction begin attempt failed.
 	 * @param txObject the current transaction
 	 */
-	protected void closeEntityManagerAfterFailedBegin(JpaTransactionObject txObject) {
+	private void closeEntityManagerAfterFailedBegin(JpaTransactionObject txObject) {
 		if (txObject.isNewEntityManagerHolder() && txObject.getEntityManagerHolder().hasEntityManager()) {
 			EntityManager em = txObject.getEntityManagerHolder().getEntityManager();
 			try {

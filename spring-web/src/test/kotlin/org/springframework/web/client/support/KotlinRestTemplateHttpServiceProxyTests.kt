@@ -44,7 +44,7 @@ class KotlinRestTemplateHttpServiceProxyTests {
 	private lateinit var anotherServer: MockWebServer
 
 	@BeforeEach
-	fun setUp() {
+	fun setup() {
 		server = MockWebServer()
 		server.start()
 		prepareResponse()

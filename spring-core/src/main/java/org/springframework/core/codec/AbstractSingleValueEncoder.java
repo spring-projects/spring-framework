@@ -27,7 +27,6 @@ import org.springframework.util.MimeType;
  */
 public abstract class AbstractSingleValueEncoder<T> extends AbstractEncoder<T> {
 
-
 	public AbstractSingleValueEncoder(MimeType... supportedMimeTypes) {
 		super(supportedMimeTypes);
 	}

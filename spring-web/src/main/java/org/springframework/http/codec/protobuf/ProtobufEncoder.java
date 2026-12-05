@@ -48,16 +48,16 @@ import org.springframework.util.MimeType;
  */
 public class ProtobufEncoder extends ProtobufCodecSupport implements HttpMessageEncoder<Message> {
 
-	private List<MediaType> mediaTypes = iniMediaTypes(Arrays.asList(MIME_TYPES));
+	private List<MediaType> mediaTypes = initMediaTypes(Arrays.asList(MIME_TYPES));
 
 
 	@Override
 	protected void setMimeTypes(List<MimeType> mimeTypes) {
 		super.setMimeTypes(mimeTypes);
-		this.mediaTypes = iniMediaTypes(mimeTypes);
+		this.mediaTypes = initMediaTypes(mimeTypes);
 	}
 
-	private static List<MediaType> iniMediaTypes(List<MimeType> mimeTypes) {
+	private static List<MediaType> initMediaTypes(List<MimeType> mimeTypes) {
 		return mimeTypes.stream()
 				.map(mimeType -> new MediaType(mimeType.getType(), mimeType.getSubtype(),
 						Collections.singletonMap(DELIMITED_KEY, DELIMITED_VALUE)))
@@ -74,7 +74,6 @@ public class ProtobufEncoder extends ProtobufCodecSupport implements HttpMessage
 	public List<MimeType> getEncodableMimeTypes() {
 		return getMimeTypes();
 	}
-
 
 	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
@@ -112,9 +111,7 @@ public class ProtobufEncoder extends ProtobufCodecSupport implements HttpMessage
 	 * Use write methods on {@link Message} to write to the given {@code OutputStream}.
 	 * @since 7.0
 	 */
-	protected void writeMessage(
-			Message message, boolean delimited, OutputStream outputStream) throws IOException {
-
+	protected void writeMessage(Message message, boolean delimited, OutputStream outputStream) throws IOException {
 		if (delimited) {
 			message.writeDelimitedTo(outputStream);
 		}

@@ -48,12 +48,13 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 			MediaType.APPLICATION_JSON,
 			new MediaType("application", "*+json"),
 			MediaType.APPLICATION_NDJSON,
-			MediaType.APPLICATION_JSONL
-	};
+			MediaType.APPLICATION_JSONL};
+
 
 	private final Gson gson;
 
 	private final List<MediaType> streamingMediaTypes = new ArrayList<>(1);
+
 
 	/**
 	 * Construct a new encoder using a default {@link Gson} instance
@@ -78,6 +79,7 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 		Assert.notNull(gson, "A Gson instance is required");
 		this.gson = gson;
 	}
+
 
 	/**
 	 * Configure "streaming" media types for which flushing should be performed

@@ -49,8 +49,8 @@ public class KotlinSerializationJsonEncoder extends KotlinSerializationStringEnc
 			MediaType.APPLICATION_JSON,
 			new MediaType("application", "*+json"),
 			MediaType.APPLICATION_NDJSON,
-			MediaType.APPLICATION_JSONL
-	};
+			MediaType.APPLICATION_JSONL};
+
 
 	/**
 	 * Construct a new encoder using {@link Json.Default} instance which
@@ -89,6 +89,7 @@ public class KotlinSerializationJsonEncoder extends KotlinSerializationStringEnc
 		super(json, typePredicate, DEFAULT_JSON_MIME_TYPES);
 		setStreamingMediaTypes(List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL));
 	}
+
 
 	@Override
 	public Flux<DataBuffer> encodeNonStream(Publisher<?> inputStream, DataBufferFactory bufferFactory,

@@ -24,7 +24,6 @@ import org.springframework.http.HttpOutputMessage;
 import org.springframework.http.MediaType;
 import org.springframework.util.ConcurrentReferenceHashMap;
 
-
 /**
  * Abstract base class for {@link HttpMessageConverter} implementations that
  * use Kotlin serialization.
@@ -55,7 +54,7 @@ public abstract class AbstractKotlinSerializationHttpMessageConverter<T extends 
 
 
 	/**
-	 * Creates a new instance with the given format and supported mime types
+	 * Create a new instance with the given format and supported mime types
 	 * which only converters types annotated with
 	 * {@link kotlinx.serialization.Serializable @Serializable} at type or
 	 * generics level.
@@ -72,11 +71,14 @@ public abstract class AbstractKotlinSerializationHttpMessageConverter<T extends 
 	 * {@code true}.
 	 * @since 7.0
 	 */
-	protected AbstractKotlinSerializationHttpMessageConverter(T format, Predicate<ResolvableType> typePredicate, MediaType... supportedMediaTypes) {
+	protected AbstractKotlinSerializationHttpMessageConverter(T format, Predicate<ResolvableType> typePredicate,
+			MediaType... supportedMediaTypes) {
+
 		super(supportedMediaTypes);
 		this.typePredicate = typePredicate;
 		this.format = format;
 	}
+
 
 	@Override
 	public List<MediaType> getSupportedMediaTypes(Class<?> clazz) {

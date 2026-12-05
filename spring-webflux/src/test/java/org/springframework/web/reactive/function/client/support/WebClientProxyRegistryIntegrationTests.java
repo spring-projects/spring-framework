@@ -41,7 +41,7 @@ class WebClientProxyRegistryIntegrationTests {
 
 
 	@BeforeEach
-	void setUp() throws Exception {
+	void setup() throws Exception {
 		this.server.start();
 	}
 

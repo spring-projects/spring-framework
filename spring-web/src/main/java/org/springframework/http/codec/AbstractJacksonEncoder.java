@@ -56,7 +56,8 @@ import org.springframework.util.MimeType;
  * @since 7.0
  * @param <T> the type of {@link ObjectMapper}
  */
-public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends JacksonCodecSupport<T> implements HttpMessageEncoder<Object> {
+public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends JacksonCodecSupport<T>
+		implements HttpMessageEncoder<Object> {
 
 	private static final byte[] NEWLINE_SEPARATOR = {'\n'};
 
@@ -91,6 +92,7 @@ public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends Jac
 	protected AbstractJacksonEncoder(T mapper, MimeType... mimeTypes) {
 		super(mapper, mimeTypes);
 	}
+
 
 	/**
 	 * Configure "streaming" media types for which flushing should be performed

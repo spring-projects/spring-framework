@@ -37,10 +37,10 @@ public class GsonDecoder extends AbstractDataBufferDecoder<Object> {
 
 	private static final MimeType[] DEFAULT_JSON_MIME_TYPES = new MimeType[] {
 			MediaType.APPLICATION_JSON,
-			new MediaType("application", "*+json"),
-	};
+			new MediaType("application", "*+json")};
 
 	private final Gson gson;
+
 
 	/**
 	 * Construct a new decoder using a default {@link Gson} instance
