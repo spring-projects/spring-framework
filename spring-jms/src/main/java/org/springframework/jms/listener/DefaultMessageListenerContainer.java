@@ -1217,7 +1217,16 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 		MessageConsumer consumer = null;
 		try {
 			session = createSession(con);
-			consumer = createListenerConsumer(session);
+			if (isPubSubDomain()) {
+				// For a topic (in particular non-durable), just resolve the destination.
+				String destinationName = getDestinationName();
+				if (destinationName != null) {
+					resolveDestinationName(session, destinationName);
+				}
+			}
+			else {
+				consumer = createListenerConsumer(session);
+			}
 		}
 		catch (JMSException ex) {
 			throw new ConnectionValidationException("Failed to create listener for specified destination", ex);
