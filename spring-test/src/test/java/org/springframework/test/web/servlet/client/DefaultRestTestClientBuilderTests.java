@@ -6,6 +6,7 @@
 package org.springframework.test.web.servlet.client;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,4 +30,14 @@ class DefaultRestTestClientBuilderTests {
 		client.mutate().defaultHeaders(headers -> assertThat(headers.containsHeader("foo")).isFalse());
 	}
 
+	@Test
+	void bindToServerWithPreConfiguredRestClientBuilder() {
+		RestClient.Builder restClientBuilder = RestClient.builder()
+				.defaultHeader("foo", "bar");
+
+		RestTestClient client = RestTestClient.bindToServer(restClientBuilder).build();
+
+		client.mutate().defaultHeaders(headers ->
+				assertThat(headers.containsHeader("foo")).isTrue());
+	}
 }

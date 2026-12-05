@@ -181,7 +181,15 @@ public interface RestTestClient {
 		return new DefaultRestTestClientBuilder<>(RestClient.builder().requestFactory(requestFactory));
 	}
 
-
+	/**
+	 * A variant of {@link #bindToServer()} with a pre-configured
+	 * {@link RestClient.Builder}.
+	 * @param restClientBuilder the pre-configured RestClient builder
+	 * @return chained API to customize client config
+	 */
+	static Builder<?> bindToServer(RestClient.Builder restClientBuilder) {
+		return new DefaultRestTestClientBuilder<>(restClientBuilder);
+	}
 	/**
 	 * Steps to customize the underlying {@link RestClient} via {@link RestClient.Builder}.
 	 * @param <B> the type of builder
