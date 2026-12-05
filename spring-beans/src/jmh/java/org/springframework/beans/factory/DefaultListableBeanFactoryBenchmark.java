@@ -14,6 +14,7 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.config.DependencyDescriptor;
 import org.springframework.beans.factory.config.RuntimeBeanReference;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.beans.factory.support.RootBeanDefinition;
@@ -120,6 +121,35 @@ public class DefaultListableBeanFactoryBenchmark {
 	@Benchmark
 	public Object singletLookupByTypeManyBeans(SingletonLookupState state) {
 		return state.beanFactory.getBean(B.class);
+	}
+
+	@State(Scope.Benchmark)
+	public static class PrimaryConflictState extends Shared {
+
+		@Param({"10", "1000"})
+		public int primaryBeans;
+
+		public DependencyDescriptor descriptor;
+
+		@Setup
+		public void setup() throws NoSuchFieldException {
+			this.beanFactory = new DefaultListableBeanFactory();
+			this.beanFactory.registerBeanDefinition("spouse", new RootBeanDefinition(TestBean.class));
+			// Primary singletons of an unrelated type, not instantiated yet
+			for (int i = 0; i < this.primaryBeans; i++) {
+				RootBeanDefinition rbd = new RootBeanDefinition(A.class);
+				rbd.setPrimary(true);
+				this.beanFactory.registerBeanDefinition("primary" + i, rbd);
+			}
+			this.beanFactory.freezeConfiguration();
+			this.descriptor = new DependencyDescriptor(TestBean.class.getDeclaredField("spouse"), true);
+		}
+	}
+
+	// Resolution by dependency name checks each primary bean for a conflict
+	@Benchmark
+	public Object resolveByNameWithPrimaryBeans(PrimaryConflictState state) {
+		return state.beanFactory.resolveDependency(state.descriptor, null);
 	}
 
 	static class A {
