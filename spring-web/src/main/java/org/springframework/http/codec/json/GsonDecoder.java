@@ -26,9 +26,10 @@ import org.springframework.util.MimeType;
 /**
  * {@link Decoder} that reads a byte stream into JSON and converts it to Objects with
  * <a href="https://google.github.io/gson/">Google Gson</a>.
+ *
  * <p>{@code Flux<*>} target types are not available because non-blocking parsing is not supported,
- * so this decoder targets only {@code Mono<*>} types. Attempting to decode to a {@code Flux<*>} will
- * result in a {@link UnsupportedOperationException} being thrown at runtime.
+ * so this decoder targets only {@code Mono<*>} types. Attempting to decode to a {@code Flux<*>}
+ * will result in an {@link UnsupportedOperationException} being thrown at runtime.
  *
  * @author Brian Clozel
  * @since 7.0
@@ -37,10 +38,10 @@ public class GsonDecoder extends AbstractDataBufferDecoder<Object> {
 
 	private static final MimeType[] DEFAULT_JSON_MIME_TYPES = new MimeType[] {
 			MediaType.APPLICATION_JSON,
-			new MediaType("application", "*+json"),
-	};
+			new MediaType("application", "*+json")};
 
 	private final Gson gson;
+
 
 	/**
 	 * Construct a new decoder using a default {@link Gson} instance
@@ -54,7 +55,7 @@ public class GsonDecoder extends AbstractDataBufferDecoder<Object> {
 	/**
 	 * Construct a new decoder using the given {@link Gson} instance
 	 * and the provided MIME types.
-	 * @param gson the gson instance to use
+	 * @param gson the Gson instance to use
 	 * @param mimeTypes the mime types the decoder should support
 	 */
 	public GsonDecoder(Gson gson, MimeType... mimeTypes) {
@@ -70,12 +71,16 @@ public class GsonDecoder extends AbstractDataBufferDecoder<Object> {
 	}
 
 	@Override
-	public Flux<Object> decode(Publisher<DataBuffer> inputStream, ResolvableType elementType, @Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+	public Flux<Object> decode(Publisher<DataBuffer> inputStream, ResolvableType elementType,
+			@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+
 		throw new UnsupportedOperationException("Stream decoding is currently not supported");
 	}
 
 	@Override
-	public @Nullable Object decode(DataBuffer buffer, ResolvableType targetType, @Nullable MimeType mimeType, @Nullable Map<String, Object> hints) throws DecodingException {
+	public @Nullable Object decode(DataBuffer buffer, ResolvableType targetType, @Nullable MimeType mimeType,
+			@Nullable Map<String, Object> hints) throws DecodingException {
+
 		try {
 			return this.gson.fromJson(new InputStreamReader(buffer.asInputStream()), targetType.getType());
 		}

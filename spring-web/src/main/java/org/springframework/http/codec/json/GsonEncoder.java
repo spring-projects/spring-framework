@@ -40,19 +40,20 @@ import org.springframework.util.MimeType;
  */
 public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageEncoder<Object> {
 
+	private static final MimeType[] DEFAULT_JSON_MIME_TYPES = new MimeType[] {
+			MediaType.APPLICATION_JSON,
+			new MediaType("application", "*+json"),
+			MediaType.APPLICATION_NDJSON};
+
 	private static final byte[] NEWLINE_SEPARATOR = {'\n'};
 
 	private static final byte[] EMPTY_BYTES = new byte[0];
 
-	private static final MimeType[] DEFAULT_JSON_MIME_TYPES = new MimeType[] {
-			MediaType.APPLICATION_JSON,
-			new MediaType("application", "*+json"),
-			MediaType.APPLICATION_NDJSON
-	};
 
 	private final Gson gson;
 
 	private final List<MediaType> streamingMediaTypes = new ArrayList<>(1);
+
 
 	/**
 	 * Construct a new encoder using a default {@link Gson} instance
@@ -68,7 +69,7 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 	 * Construct a new encoder using the given {@link Gson} instance
 	 * and the provided MIME types. Use {@link #setStreamingMediaTypes(List)}
 	 * for configuring streaming media types.
-	 * @param gson the gson instance to use
+	 * @param gson the Gson instance to use
 	 * @param mimeTypes the mime types the decoder should support
 	 */
 	public GsonEncoder(Gson gson, MimeType... mimeTypes) {
@@ -76,6 +77,7 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 		Assert.notNull(gson, "A Gson instance is required");
 		this.gson = gson;
 	}
+
 
 	/**
 	 * Configure "streaming" media types for which flushing should be performed
@@ -128,12 +130,12 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 
 	@Override
 	public DataBuffer encodeValue(Object value, DataBufferFactory bufferFactory, ResolvableType valueType,
-					@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+			@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+
 		return encodeValue(value, bufferFactory, EMPTY_BYTES, EMPTY_BYTES);
 	}
 
-	private DataBuffer encodeValue(Object value, DataBufferFactory bufferFactory,
-					byte[] prefix, byte[] suffix) {
+	private DataBuffer encodeValue(Object value, DataBufferFactory bufferFactory, byte[] prefix, byte[] suffix) {
 		try {
 			FastByteArrayOutputStream bos = new FastByteArrayOutputStream();
 			OutputStreamWriter writer = new OutputStreamWriter(bos, StandardCharsets.UTF_8);

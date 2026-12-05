@@ -43,33 +43,36 @@ import org.springframework.util.MimeType;
  */
 public class ProtobufJsonEncoder implements HttpMessageEncoder<Message> {
 
+	private static final List<MimeType> DEFAULT_JSON_MIME_TYPES = List.of(
+			MediaType.APPLICATION_JSON,
+			new MediaType("application", "*+json"),
+			MediaType.APPLICATION_NDJSON);
+
+	private static final ResolvableType MESSAGE_TYPE = ResolvableType.forClass(Message.class);
+
 	private static final byte[] NEWLINE_SEPARATOR = {'\n'};
 
 	private static final byte[] EMPTY_BYTES = new byte[0];
 
-	private static final ResolvableType MESSAGE_TYPE = ResolvableType.forClass(Message.class);
-
-	private static final List<MimeType> defaultMimeTypes = List.of(
-			MediaType.APPLICATION_JSON,
-			new MediaType("application", "*+json"),
-			MediaType.APPLICATION_NDJSON);
 
 	private final JsonFormat.Printer printer;
 
 
 	/**
-	 * Construct a new {@link ProtobufJsonEncoder} using a default {@link JsonFormat.Printer} instance.
+	 * Construct a new {@link ProtobufJsonEncoder} using a default {@link JsonFormat.Printer}.
 	 */
 	public ProtobufJsonEncoder() {
 		this(JsonFormat.printer());
 	}
 
 	/**
-	 * Construct a new {@link ProtobufJsonEncoder} using the given {@link JsonFormat.Printer} instance.
+	 * Construct a new {@link ProtobufJsonEncoder} using the given {@link JsonFormat.Printer}.
+	 * @param printer the {@link JsonFormat.Printer} to use
 	 */
 	public ProtobufJsonEncoder(JsonFormat.Printer printer) {
 		this.printer = printer;
 	}
+
 
 	@Override
 	public List<MediaType> getStreamingMediaTypes() {
@@ -78,7 +81,7 @@ public class ProtobufJsonEncoder implements HttpMessageEncoder<Message> {
 
 	@Override
 	public List<MimeType> getEncodableMimeTypes() {
-		return defaultMimeTypes;
+		return DEFAULT_JSON_MIME_TYPES;
 	}
 
 	@Override
@@ -90,8 +93,8 @@ public class ProtobufJsonEncoder implements HttpMessageEncoder<Message> {
 		if (mimeType == null) {
 			return false;
 		}
-		for (MimeType m : defaultMimeTypes) {
-			if (m.isCompatibleWith(mimeType)) {
+		for (MimeType candidate : DEFAULT_JSON_MIME_TYPES) {
+			if (candidate.isCompatibleWith(mimeType)) {
 				return true;
 			}
 		}

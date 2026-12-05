@@ -25,7 +25,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@link Transactional @Transactional}.
  *
  * @author Juhwan Lee
- * @since 7.1
  */
 class RetryableTransactionTests {
 

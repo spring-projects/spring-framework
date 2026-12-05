@@ -23,15 +23,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Tests for {@link ProtobufJsonDecoder}.
+ *
  * @author Brian Clozel
  */
 class ProtobufJsonDecoderTests extends AbstractDecoderTests<ProtobufJsonDecoder> {
 
-	private Msg msg1 = Msg.newBuilder().setFoo("Foo").setBlah(SecondMsg.newBuilder().setBlah(123).build()).build();
+	private final Msg msg1 = Msg.newBuilder().setFoo("Foo").setBlah(SecondMsg.newBuilder().setBlah(123).build()).build();
+
 
 	public ProtobufJsonDecoderTests() {
 		super(new ProtobufJsonDecoder());
 	}
+
 
 	@Test
 	@Override

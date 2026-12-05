@@ -43,7 +43,7 @@ class RestClientProxyRegistryIntegrationTests {
 
 
 	@BeforeEach
-	void setUp() throws Exception {
+	void setup() throws Exception {
 		this.server.start();
 	}
 
@@ -108,7 +108,6 @@ class RestClientProxyRegistryIntegrationTests {
 	@Test
 	void beansAreCreatedUsingBeanClassLoader() {
 		ClassLoader beanClassLoader = new OverridingClassLoader(getClass().getClassLoader()) {
-
 			@Override
 			protected boolean isEligibleForOverriding(String className) {
 				return className.contains("EchoA");
@@ -124,6 +123,7 @@ class RestClientProxyRegistryIntegrationTests {
 		Class<?> echoClass = ClassUtils.resolveClassName(EchoA.class.getName(), beanClassLoader);
 		assertThat(context.getBean(echoClass).getClass().getClassLoader()).isSameAs(beanClassLoader);
 	}
+
 
 	private static class ClientConfig {
 

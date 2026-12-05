@@ -38,15 +38,13 @@ import org.springframework.util.MimeType;
  */
 public class JacksonJsonEncoder extends AbstractJacksonEncoder<JsonMapper> {
 
-	private static final List<MimeType> problemDetailMimeTypes =
-			Collections.singletonList(MediaType.APPLICATION_PROBLEM_JSON);
-
 	private static final MimeType[] DEFAULT_JSON_MIME_TYPES = new MimeType[] {
 			MediaType.APPLICATION_JSON,
 			new MediaType("application", "*+json"),
-			MediaType.APPLICATION_NDJSON
-	};
+			MediaType.APPLICATION_NDJSON};
 
+	private static final List<MimeType> PROBLEM_DETAIL_MIME_TYPES =
+			Collections.singletonList(MediaType.APPLICATION_PROBLEM_JSON);
 
 	private final @Nullable PrettyPrinter ssePrettyPrinter;
 
@@ -117,7 +115,7 @@ public class JacksonJsonEncoder extends AbstractJacksonEncoder<JsonMapper> {
 
 	@Override
 	protected List<MimeType> getMediaTypesForProblemDetail() {
-		return problemDetailMimeTypes;
+		return PROBLEM_DETAIL_MIME_TYPES;
 	}
 
 	@Override

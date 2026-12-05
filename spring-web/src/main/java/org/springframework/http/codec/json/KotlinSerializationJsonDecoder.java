@@ -56,8 +56,8 @@ public class KotlinSerializationJsonDecoder extends KotlinSerializationStringDec
 	private static final MimeType[] DEFAULT_JSON_MIME_TYPES = new MimeType[] {
 			MediaType.APPLICATION_JSON,
 			new MediaType("application", "*+json"),
-			MediaType.APPLICATION_NDJSON
-	};
+			MediaType.APPLICATION_NDJSON};
+
 
 	/**
 	 * Construct a new decoder using {@link Json.Default} instance which
@@ -95,9 +95,11 @@ public class KotlinSerializationJsonDecoder extends KotlinSerializationStringDec
 		super(json, typePredicate, DEFAULT_JSON_MIME_TYPES);
 	}
 
+
 	@Override
 	public Flux<Object> decode(Publisher<DataBuffer> inputStream, ResolvableType elementType,
 			@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+
 		return Flux.defer(() -> {
 			KSerializer<Object> serializer = serializer(elementType);
 			if (serializer == null) {

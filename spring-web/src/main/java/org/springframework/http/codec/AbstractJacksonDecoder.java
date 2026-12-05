@@ -48,7 +48,8 @@ import org.springframework.util.MimeType;
  * @since 7.0
  * @param <T> the type of {@link ObjectMapper}
  */
-public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends JacksonCodecSupport<T> implements HttpMessageDecoder<Object> {
+public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends JacksonCodecSupport<T>
+		implements HttpMessageDecoder<Object> {
 
 	private int maxInMemorySize = 256 * 1024;
 
@@ -68,6 +69,7 @@ public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends Jac
 	protected AbstractJacksonDecoder(T mapper, MimeType... mimeTypes) {
 		super(mapper, mimeTypes);
 	}
+
 
 	/**
 	 * Set the max number of bytes that can be buffered by this decoder. This

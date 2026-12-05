@@ -242,8 +242,7 @@ public class HibernateJpaDialect extends DefaultJpaDialect {
 			if (this.needsConnectionReset &&
 					this.session.getJdbcCoordinator().getLogicalConnection().isPhysicallyConnected()) {
 				Connection con = this.session.getJdbcCoordinator().getLogicalConnection().getPhysicalConnection();
-				DataSourceUtils.resetConnectionAfterTransaction(
-						con, this.previousIsolationLevel, this.readOnly);
+				DataSourceUtils.resetConnectionAfterTransaction(con, this.previousIsolationLevel, this.readOnly);
 			}
 		}
 	}

@@ -45,6 +45,7 @@ class ProtobufEncoderTests extends AbstractEncoderTests<ProtobufEncoder> {
 		super(new ProtobufEncoder());
 	}
 
+
 	@Override
 	@Test
 	protected void canEncode() {

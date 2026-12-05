@@ -42,6 +42,7 @@ public class KotlinSerializationJsonHttpMessageConverter extends KotlinSerializa
 	private static final MediaType[] DEFAULT_JSON_MIME_TYPES = new MediaType[] {
 			MediaType.APPLICATION_JSON, new MediaType("application", "*+json") };
 
+
 	/**
 	 * Construct a new converter using {@link Json.Default} instance which
 	 * only converts types annotated with {@link kotlinx.serialization.Serializable @Serializable}
@@ -77,4 +78,5 @@ public class KotlinSerializationJsonHttpMessageConverter extends KotlinSerializa
 	public KotlinSerializationJsonHttpMessageConverter(Json json, Predicate<ResolvableType> typePredicate) {
 		super(json, typePredicate, DEFAULT_JSON_MIME_TYPES);
 	}
+
 }

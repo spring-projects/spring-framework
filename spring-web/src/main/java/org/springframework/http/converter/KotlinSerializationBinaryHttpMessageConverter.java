@@ -40,7 +40,7 @@ public abstract class KotlinSerializationBinaryHttpMessageConverter<T extends Bi
 		extends AbstractKotlinSerializationHttpMessageConverter<T> {
 
 	/**
-	 * Creates a new instance with the given format and supported mime types
+	 * Create a new instance with the given format and supported mime types
 	 * which only converters types annotated with
 	 * {@link kotlinx.serialization.Serializable @Serializable} at type or
 	 * generics level.
@@ -50,14 +50,17 @@ public abstract class KotlinSerializationBinaryHttpMessageConverter<T extends Bi
 	}
 
 	/**
-	 * Creates a new instance with the given format and supported mime types
+	 * Create a new instance with the given format and supported mime types
 	 * which only converts types for which the specified predicate returns
 	 * {@code true}.
 	 * @since 7.0
 	 */
-	protected KotlinSerializationBinaryHttpMessageConverter(T format, Predicate<ResolvableType> typePredicate, MediaType... supportedMediaTypes) {
+	protected KotlinSerializationBinaryHttpMessageConverter(T format, Predicate<ResolvableType> typePredicate,
+			MediaType... supportedMediaTypes) {
+
 		super(format, typePredicate, supportedMediaTypes);
 	}
+
 
 	@Override
 	protected Object readInternal(KSerializer<Object> serializer, T format, HttpInputMessage inputMessage)
@@ -85,4 +88,5 @@ public abstract class KotlinSerializationBinaryHttpMessageConverter<T extends Bi
 			throw new HttpMessageNotWritableException("Could not write " + format + ": " + ex.getMessage(), ex);
 		}
 	}
+
 }

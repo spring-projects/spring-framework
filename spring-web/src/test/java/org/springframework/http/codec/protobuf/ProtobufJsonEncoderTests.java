@@ -28,16 +28,17 @@ import static org.springframework.core.ResolvableType.forClass;
 
 /**
  * Tests for {@link ProtobufJsonEncoder}.
+ *
  * @author Brian Clozel
  */
 class ProtobufJsonEncoderTests extends AbstractEncoderTests<ProtobufJsonEncoder> {
 
-	private Msg msg1 = Msg.newBuilder()
+	private final Msg msg1 = Msg.newBuilder()
 			.setFoo("Foo")
 			.setBlah(SecondMsg.newBuilder().setBlah(123).build())
 			.build();
 
-	private Msg msg2 = Msg.newBuilder()
+	private final Msg msg2 = Msg.newBuilder()
 			.setFoo("Bar")
 			.setBlah(SecondMsg.newBuilder().setBlah(456).build())
 			.build();

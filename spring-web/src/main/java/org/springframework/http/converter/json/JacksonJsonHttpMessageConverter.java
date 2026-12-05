@@ -43,12 +43,11 @@ import org.springframework.http.converter.AbstractJacksonHttpMessageConverter;
  */
 public class JacksonJsonHttpMessageConverter extends AbstractJacksonHttpMessageConverter<JsonMapper> {
 
-	private static final List<MediaType> problemDetailMediaTypes =
-			Collections.singletonList(MediaType.APPLICATION_PROBLEM_JSON);
-
 	private static final MediaType[] DEFAULT_JSON_MIME_TYPES = new MediaType[] {
 			MediaType.APPLICATION_JSON, new MediaType("application", "*+json") };
 
+	private static final List<MediaType> problemDetailMediaTypes =
+			Collections.singletonList(MediaType.APPLICATION_PROBLEM_JSON);
 
 	private @Nullable String jsonPrefix;
 

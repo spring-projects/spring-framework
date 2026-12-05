@@ -18,7 +18,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionException;
 
 /**
- * SPI strategy that encapsulates certain functionality that standard JPA 3.0 does
+ * SPI strategy that encapsulates certain functionality that standard JPA 3.2 does
  * not offer, such as access to the underlying JDBC Connection. This strategy is
  * mainly intended for standalone usage of a JPA provider; most of its functionality
  * is not relevant when running with JTA transactions.

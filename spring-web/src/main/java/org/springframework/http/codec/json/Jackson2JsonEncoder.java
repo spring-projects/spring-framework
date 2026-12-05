@@ -39,9 +39,8 @@ import org.springframework.util.MimeType;
 @SuppressWarnings("removal")
 public class Jackson2JsonEncoder extends AbstractJackson2Encoder {
 
-	private static final List<MimeType> problemDetailMimeTypes =
+	private static final List<MimeType> PROBLEM_DETAIL_MIME_TYPES =
 			Collections.singletonList(MediaType.APPLICATION_PROBLEM_JSON);
-
 
 	private final @Nullable PrettyPrinter ssePrettyPrinter;
 
@@ -65,7 +64,7 @@ public class Jackson2JsonEncoder extends AbstractJackson2Encoder {
 
 	@Override
 	protected List<MimeType> getMediaTypesForProblemDetail() {
-		return problemDetailMimeTypes;
+		return PROBLEM_DETAIL_MIME_TYPES;
 	}
 
 	@Override
