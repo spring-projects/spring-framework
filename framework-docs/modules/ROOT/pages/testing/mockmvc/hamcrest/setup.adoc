@@ -49,7 +49,7 @@ Kotlin::
 ======
 
 Or you can also use this setup when testing through the
-xref:testing/webtestclient.adoc#webtestclient-controller-config[WebTestClient] which delegates to the same builder
+xref:testing/webtestclient.adoc#webtestclient.controller-config[WebTestClient] which delegates to the same builder
 as shown above.
 
 To set up MockMvc through Spring configuration, use the following:
@@ -96,5 +96,5 @@ Kotlin::
 ======
 
 Or you can also use this setup when testing through the
-xref:testing/webtestclient.adoc#webtestclient-context-config[WebTestClient]
+xref:testing/webtestclient.adoc#webtestclient.context-config[WebTestClient]
 which delegates to the same builder as shown above.

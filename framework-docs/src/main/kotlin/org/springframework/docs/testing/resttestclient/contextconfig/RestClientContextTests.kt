@@ -6,11 +6,11 @@
 package org.springframework.docs.testing.resttestclient.contextconfig
 
 import org.junit.jupiter.api.BeforeEach
-import org.springframework.test.context.junit.jupiter.SpringJUnitConfig
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig
 import org.springframework.test.web.servlet.client.RestTestClient
 import org.springframework.web.context.WebApplicationContext
 
-@SpringJUnitConfig(WebConfig::class) // Specify the configuration to load
+@SpringJUnitWebConfig(WebConfig::class) // Specify the configuration to load
 class RestClientContextTests {
 
 	lateinit var client: RestTestClient
