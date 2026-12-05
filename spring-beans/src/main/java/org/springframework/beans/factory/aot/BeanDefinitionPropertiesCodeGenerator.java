@@ -124,10 +124,16 @@ class BeanDefinitionPropertiesCodeGenerator {
 				"$L.setSynthetic($L)");
 		addStatementForValue(code, beanDefinition, BeanDefinition::getRole,
 				this::hasRole, "$L.setRole($L)", this::toRole);
+		// For Publisher-based destroy methods
+		this.hints.reflection().registerType(TypeReference.of("org.reactivestreams.Publisher"));
 		addInitDestroyMethods(code, beanDefinition, beanDefinition.getInitMethodNames(),
 				"$L.setInitMethodNames($L)");
 		addInitDestroyMethods(code, beanDefinition, beanDefinition.getDestroyMethodNames(),
 				"$L.setDestroyMethodNames($L)");
+		addInitDestroyMethods(code, beanDefinition, beanDefinition.getAotInitMethodNames().toArray(String[]::new),
+				"$L.setAotInitMethodNames($L)");
+		addInitDestroyMethods(code, beanDefinition, beanDefinition.getAotDestroyMethodNames().toArray(String[]::new),
+				"$L.setAotDestroyMethodNames($L)");
 		if (beanDefinition.getFactoryBeanName() != null) {
 			addStatementForValue(code, beanDefinition, BeanDefinition::getFactoryBeanName,
 					"$L.setFactoryBeanName(\"$L\")");
@@ -143,8 +149,6 @@ class BeanDefinitionPropertiesCodeGenerator {
 	private void addInitDestroyMethods(Builder code, AbstractBeanDefinition beanDefinition,
 			String @Nullable [] methodNames, String format) {
 
-		// For Publisher-based destroy methods
-		this.hints.reflection().registerType(TypeReference.of("org.reactivestreams.Publisher"));
 		if (!ObjectUtils.isEmpty(methodNames)) {
 			Class<?> beanType = ClassUtils.getUserClass(beanDefinition.getResolvableType().toClass());
 			Arrays.stream(methodNames).forEach(methodName -> addInitDestroyHint(beanType, methodName));

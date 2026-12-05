@@ -905,14 +905,16 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 								reflectionHints.registerConstructor(constructor, ExecutableMode.INVOKE);
 							}
 						}
-						if (!ObjectUtils.isEmpty(rootBeanDefinition.getInitMethodNames())) {
-							method.addCode(generateInitDestroyMethods(name, rootBeanDefinition,
-									rootBeanDefinition.getInitMethodNames(), "setInitMethodNames", reflectionHints));
-						}
-						if (!ObjectUtils.isEmpty(rootBeanDefinition.getDestroyMethodNames())) {
-							method.addCode(generateInitDestroyMethods(name, rootBeanDefinition,
-									rootBeanDefinition.getDestroyMethodNames(), "setDestroyMethodNames", reflectionHints));
-						}
+						method.addCode(generateInitDestroyMethods(name, rootBeanDefinition,
+								rootBeanDefinition.getInitMethodNames(), "setInitMethodNames", reflectionHints));
+						method.addCode(generateInitDestroyMethods(name, rootBeanDefinition,
+								rootBeanDefinition.getDestroyMethodNames(), "setDestroyMethodNames", reflectionHints));
+						method.addCode(generateInitDestroyMethods(name, rootBeanDefinition,
+								rootBeanDefinition.getAotInitMethodNames().toArray(String[]::new),
+								"setAotInitMethodNames", reflectionHints));
+						method.addCode(generateInitDestroyMethods(name, rootBeanDefinition,
+								rootBeanDefinition.getAotDestroyMethodNames().toArray(String[]::new),
+								"setAotDestroyMethodNames", reflectionHints));
 						checkUnsupportedFeatures(rootBeanDefinition);
 					}
 				}
@@ -1013,10 +1015,13 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 					ctor.getDeclaringClass().getPackageName().equals(className.packageName())));
 		}
 
-		private CodeBlock generateInitDestroyMethods(String beanName, AbstractBeanDefinition beanDefinition,
-				String[] methodNames, String method, ReflectionHints reflectionHints) {
+		private CodeBlock generateInitDestroyMethods(String beanName, RootBeanDefinition beanDefinition,
+				String @Nullable [] methodNames, String method, ReflectionHints reflectionHints) {
 
 			Builder code = CodeBlock.builder();
+			if (ObjectUtils.isEmpty(methodNames)) {
+				return code.build();
+			}
 			// For Publisher-based destroy methods
 			reflectionHints.registerType(TypeReference.of("org.reactivestreams.Publisher"));
 			Class<?> beanType = ClassUtils.getUserClass(beanDefinition.getResolvableType().toClass());
@@ -1026,7 +1031,7 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 					.collect(CodeBlock.joining(", "));
 
 			code.addStatement("$L.add($S, $L -> (($T)$L).$L($L))", CUSTOMIZER_MAP_VARIABLE, beanName, "bd",
-					AbstractBeanDefinition.class, "bd", method, arguments);
+					RootBeanDefinition.class, "bd", method, arguments);
 			return code.build();
 		}
 
