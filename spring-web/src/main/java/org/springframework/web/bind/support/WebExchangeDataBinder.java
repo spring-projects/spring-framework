@@ -155,13 +155,14 @@ public class WebExchangeDataBinder extends WebDataBinder {
 	 * Resolve values from a map, including field defaults and field markers.
 	 * @see WebDataBinder#resolvePrefixValue
 	 */
-	private record MapValueResolver(Map<String, Object> map, WebExchangeDataBinder binder) implements ValueResolver {
+	private record MapValueResolver(Map<String, Object> map, WebExchangeDataBinder binder)
+			implements ValueResolver {
 
 		@Override
 		public @Nullable Object resolveValue(String name, Class<?> type) {
 			Object value = this.map.get(name);
 			if (value == null) {
-				value = this.binder.resolvePrefixValue(name, type, (candidate, paramType) -> this.map.get(candidate));
+				value = this.binder.resolvePrefixValue(name, type, (key, paramType) -> this.map.get(key));
 			}
 			return value;
 		}

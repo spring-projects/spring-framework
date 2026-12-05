@@ -224,7 +224,7 @@ class WebExchangeDataBinderTests {
 		assertThat(bean.getNullablePart()).isNull(); // gh-31778
 	}
 
-	@Test
+	@Test  // gh-37830
 	void dataClassWithFieldMarker() {
 		MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
 		formData.add("_newsletter", "visible");
@@ -235,7 +235,7 @@ class WebExchangeDataBinderTests {
 		assertThat(constructDataClass(BooleanDataClass.class, formData).newsletter()).isFalse();
 	}
 
-	@Test
+	@Test  // gh-37830
 	void dataClassWithFieldDefault() {
 		MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
 		formData.add("!name", "anonymous");
@@ -246,7 +246,7 @@ class WebExchangeDataBinderTests {
 		assertThat(constructDataClass(DataClass.class, formData).name()).isEqualTo("anonymous");
 	}
 
-	@Test
+	@Test  // gh-37830
 	void dataClassWithFieldDefaultPreemptsFieldMarker() {
 		MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
 		formData.add("!newsletter", "on");
@@ -260,7 +260,17 @@ class WebExchangeDataBinderTests {
 		assertThat(constructDataClass(DataClass.class, formData).newsletter()).isNull();
 	}
 
-	@Test
+	@Test  // gh-37830
+	void dataClassWithFieldMarkerPreemptsIndexedKeys() {
+		MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+		formData.add("tags[0]", "a");
+		assertThat(constructDataClass(DataClass.class, formData).tags()).containsExactly("a");
+
+		formData.add("_tags", "visible");
+		assertThat(constructDataClass(DataClass.class, formData).tags()).isEmpty();
+	}
+
+	@Test  // gh-37830
 	void dataClassWithCustomFieldMarkerPrefix() {
 		MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
 		formData.add("__tags", "visible");
