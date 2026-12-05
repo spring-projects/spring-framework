@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.server;
@@ -52,6 +41,7 @@ import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.accept.ApiVersionHolder;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.cors.reactive.CorsUtils;
 import org.springframework.web.reactive.HandlerMapping;
@@ -892,13 +882,16 @@ public abstract class RequestPredicates {
 				this.parsedVersion = strategy.parseVersion(this.version);
 			}
 
-			Comparable<?> requestVersion =
-					(Comparable<?>) request.attribute(HandlerMapping.API_VERSION_ATTRIBUTE).orElse(null);
+			ApiVersionHolder requestVersionHolder =
+					(ApiVersionHolder) request.attribute(HandlerMapping.API_VERSION_ATTRIBUTE)
+							.orElseThrow(() -> new IllegalStateException("Expect API version attribute"));
 
-			if (requestVersion == null) {
+			if (!requestVersionHolder.hasVersion()) {
 				traceMatch("Version", this.version, null, true);
 				return true;
 			}
+
+			Comparable<?> requestVersion = requestVersionHolder.getVersion();
 
 			int result = compareVersions(this.parsedVersion, requestVersion);
 			boolean match = (this.baselineVersion ? result <= 0 : result == 0);
@@ -1142,7 +1135,7 @@ public abstract class RequestPredicates {
 
 		@Override
 		public String toString() {
-			return "!" + this.delegate.toString();
+			return "!" + this.delegate;
 		}
 	}
 

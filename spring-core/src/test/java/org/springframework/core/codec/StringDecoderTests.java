@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.codec;
@@ -31,6 +20,8 @@ import reactor.test.StepVerifier;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
+import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.core.testfixture.codec.AbstractDecoderTests;
 import org.springframework.util.MimeType;
 import org.springframework.util.MimeTypeUtils;
@@ -80,7 +71,7 @@ class StringDecoderTests extends AbstractDecoderTests<StringDecoder> {
 	}
 
 	@Test // gh-30299
-	public void decodeAndCancelWithPendingChunks() {
+	void decodeAndCancelWithPendingChunks() {
 		Flux<DataBuffer> input = toDataBuffers("abc", 1, UTF_8).concatWith(Flux.never());
 		Flux<String> result = this.decoder.decode(input, TYPE, null, null);
 
@@ -154,6 +145,30 @@ class StringDecoderTests extends AbstractDecoderTests<StringDecoder> {
 	}
 
 	@Test
+	void decodePreservesCharacterBeforeLoneNewlineAfterCarriageReturn() {
+		Flux<DataBuffer> input = Flux.just(stringBuffer("a\rXY\nb"));
+
+		testDecode(input, String.class, step -> step
+				.expectNext("a\rXY")
+				.expectNext("b")
+				.expectComplete()
+				.verify());
+	}
+
+	@Test
+	void decodePreservesCharacterAcrossBuffersAfterCarriageReturn() {
+		Flux<DataBuffer> input = Flux.just(
+				stringBuffer("a\r"),
+				stringBuffer("Xb\n")
+		);
+
+		testDecode(input, String.class, step -> step
+				.expectNext("a\rXb")
+				.expectComplete()
+				.verify());
+	}
+
+	@Test
 	void maxInMemoryLimit() {
 		Flux<DataBuffer> input = Flux.just(
 				stringBuffer("abc\n"), stringBuffer("defg\n"),
@@ -162,6 +177,37 @@ class StringDecoderTests extends AbstractDecoderTests<StringDecoder> {
 		this.decoder.setMaxInMemorySize(5);
 		testDecode(input, String.class, step ->
 				step.expectNext("abc", "defg").verifyError(DataBufferLimitException.class));
+	}
+
+	@Test
+	void maxInMemoryLimitAfterSplittingFrames() {
+		Flux<DataBuffer> input = Flux.just(stringBuffer("ab\ncd\nefghijkl"));
+
+		this.decoder.setMaxInMemorySize(5);
+		testDecode(input, String.class, step -> step.verifyError(DataBufferLimitException.class));
+	}
+
+	@Test
+	void maxInMemoryLimitWhenJoiningSplitFrame() {
+		Flux<DataBuffer> input = Flux.just(stringBuffer("ab\ncd"), stringBuffer("efghijkl\n"));
+
+		this.decoder.setMaxInMemorySize(5);
+		testDecode(input, String.class, step ->
+				step.expectNext("ab").verifyError(DataBufferLimitException.class));
+	}
+
+	@Test
+	void maxInMemoryLimitReleasesSourceBufferOnce() {
+		DataBuffer buffer = stringBuffer("ab\ncd\nefghijkl");
+		// Simulate a reference held by the server, as with Reactor Netty
+		((PooledDataBuffer) buffer).retain();
+
+		this.decoder.setMaxInMemorySize(5);
+		StepVerifier.create(this.decoder.decode(Flux.just(buffer), TYPE, null, Collections.emptyMap()))
+				.verifyError(DataBufferLimitException.class);
+
+		assertThat(((PooledDataBuffer) buffer).isAllocated()).isTrue();
+		DataBufferUtils.release(buffer);
 	}
 
 	@Test

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.build.architecture;
@@ -25,7 +14,24 @@ import com.tngtech.archunit.library.dependencies.SliceIdentifier;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
 import java.util.List;
 
-abstract class ArchitectureRules {
+public enum ArchitectureRules {
+
+	ALL_PACKAGES_SHOULD_BE_FREE_OF_TANGLES(allPackagesShouldBeFreeOfTangles()),
+	NO_CLASSES_SHOULD_CALL_STRING_TO_LOWER_CASE_WITHOUT_LOCALE(noClassesShouldCallStringToLowerCaseWithoutLocale()),
+	NO_CLASSES_SHOULD_CALL_STRING_TO_UPPER_CASE_WITHOUT_LOCALE(noClassesShouldCallStringToUpperCaseWithoutLocale()),
+	CLASSES_SHOULD_NOT_IMPORT_FORBIDDEN_TYPES(classesShouldNotImportForbiddenTypes()),
+	JAVA_CLASSES_SHOULD_NOT_IMPORT_KOTLIN_ANNOTATIONS(javaClassesShouldNotImportKotlinAnnotations())
+	;
+
+	private final ArchRule archRule;
+
+	public ArchRule archRule() {
+		return this.archRule;
+	}
+
+	private ArchitectureRules(ArchRule archRule) {
+		this.archRule = archRule;
+	}
 
 	static ArchRule allPackagesShouldBeFreeOfTangles() {
 		return SlicesRuleDefinition.slices()
@@ -46,13 +52,6 @@ abstract class ArchitectureRules {
 				.because("String.toUpperCase(Locale.ROOT) should be used instead");
 	}
 
-	static ArchRule packageInfoShouldBeNullMarked() {
-		return ArchRuleDefinition.classes()
-				.that().haveSimpleName("package-info")
-				.should().beAnnotatedWith("org.jspecify.annotations.NullMarked")
-				.allowEmptyShould(true);
-	}
-
 	static ArchRule classesShouldNotImportForbiddenTypes() {
 		return ArchRuleDefinition.noClasses()
 				.should().dependOnClassesThat()
@@ -68,10 +67,10 @@ abstract class ArchitectureRules {
 	static ArchRule javaClassesShouldNotImportKotlinAnnotations() {
 		return ArchRuleDefinition.noClasses()
 				.that(new DescribedPredicate<JavaClass>("is not a Kotlin class") {
-						  @Override
-						  public boolean test(JavaClass javaClass) {
-							  return javaClass.getSourceCodeLocation()
-									  .getSourceFileName().endsWith(".java");
+							@Override
+							public boolean test(JavaClass javaClass) {
+								return javaClass.getSourceCodeLocation()
+										.getSourceFileName().endsWith(".java");
 						  }
 					  }
 				)
@@ -89,14 +88,21 @@ abstract class ArchitectureRules {
 
 		@Override
 		public SliceIdentifier getIdentifierOf(JavaClass javaClass) {
-
 			String packageName = javaClass.getPackageName();
 			for (String ignoredPackage : ignoredPackages) {
 				if (packageName.startsWith(ignoredPackage)) {
 					return SliceIdentifier.ignore();
 				}
 			}
-			return SliceIdentifier.of("spring framework");
+			return SliceIdentifier.of(topLevelArea(packageName));
+		}
+
+		/**
+		 * Return the top-level area of the given package, its first four segments.
+		 */
+		private static String topLevelArea(String packageName) {
+			String[] segments = packageName.split("\\.");
+			return (segments.length > 4 ? String.join(".", List.of(segments).subList(0, 4)) : packageName);
 		}
 
 		@Override

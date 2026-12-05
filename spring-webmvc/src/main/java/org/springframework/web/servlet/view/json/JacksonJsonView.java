@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.view.json;
@@ -24,7 +13,6 @@ import java.util.Set;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonGenerator;
-import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.cfg.MapperBuilder;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,7 +23,7 @@ import org.springframework.web.servlet.view.AbstractJacksonView;
 
 /**
  * Spring MVC {@link View} that renders JSON content by serializing the model for the current request
- * using <a href="https://github.com/FasterXML/jackson">Jackson 3's</a> {@link ObjectMapper}.
+ * using <a href="https://github.com/FasterXML/jackson">Jackson 3's</a> {@link JsonMapper}.
  *
  * <p>By default, the entire contents of the model map (with the exception of framework-specific classes)
  * will be encoded as JSON. If the model contains only one key, you can have it extracted encoded as JSON
@@ -79,11 +67,23 @@ public class JacksonJsonView extends AbstractJacksonView {
 	}
 
 	/**
-	 * Construct a new instance using the provided {@link ObjectMapper}
-	 * and setting the content type to {@value #DEFAULT_CONTENT_TYPE}.
+	 * Construct a new instance using the provided {@link JsonMapper.Builder}
+	 * customized with the {@link tools.jackson.databind.JacksonModule}s
+	 * found by {@link MapperBuilder#findModules(ClassLoader)} and setting
+	 * the content type to {@code application/json}.
+	 * @see JsonMapper#builder()
 	 */
-	public JacksonJsonView(ObjectMapper objectMapper) {
-		super(objectMapper, DEFAULT_CONTENT_TYPE);
+	public JacksonJsonView(JsonMapper.Builder builder) {
+		super(builder, DEFAULT_CONTENT_TYPE);
+	}
+
+	/**
+	 * Construct a new instance using the provided {@link JsonMapper}
+	 * and setting the content type to {@value #DEFAULT_CONTENT_TYPE}.
+	 * @see JsonMapper#builder()
+	 */
+	public JacksonJsonView(JsonMapper mapper) {
+		super(mapper, DEFAULT_CONTENT_TYPE);
 	}
 
 

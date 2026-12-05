@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.testfixture.http.server.reactive.bootstrap;
@@ -36,6 +25,7 @@ import reactor.core.publisher.Flux;
 import org.springframework.http.server.reactive.HttpHandler;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.RestClient;
 
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -75,6 +65,8 @@ public abstract class AbstractHttpHandlerIntegrationTests {
 
 	protected int port;
 
+	private RestClient restClient;
+
 
 	protected void startServer(HttpServer httpServer) throws Exception {
 		this.server = httpServer;
@@ -84,6 +76,7 @@ public abstract class AbstractHttpHandlerIntegrationTests {
 
 		// Set dynamically chosen port
 		this.port = this.server.getPort();
+		onServerStart(this.server.getPort());
 	}
 
 	@AfterEach
@@ -96,6 +89,18 @@ public abstract class AbstractHttpHandlerIntegrationTests {
 
 
 	protected abstract HttpHandler createHttpHandler();
+
+	protected void onServerStart(int port) {
+		this.restClient = initRestClient(RestClient.builder().baseUrl("http://localhost:" + this.port));
+	}
+
+	protected RestClient initRestClient(RestClient.Builder builder) {
+		return builder.build();
+	}
+
+	protected RestClient getRestClient() {
+		return this.restClient;
+	}
 
 
 	/**
@@ -128,8 +133,7 @@ public abstract class AbstractHttpHandlerIntegrationTests {
 				argumentSet("Jetty", new JettyHttpServer()),
 				argumentSet("Jetty Core", new JettyCoreHttpServer()),
 				argumentSet("Reactor Netty", new ReactorHttpServer()),
-				argumentSet("Tomcat", new TomcatHttpServer()),
-				argumentSet("Undertow", new UndertowHttpServer())
+				argumentSet("Tomcat", new TomcatHttpServer())
 		);
 	}
 

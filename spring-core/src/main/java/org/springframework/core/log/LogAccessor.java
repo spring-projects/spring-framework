@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.log;
@@ -24,7 +13,7 @@ import org.apache.commons.logging.LogFactory;
 /**
  * A convenient accessor for Commons Logging, providing not only
  * {@code CharSequence} based log methods but also {@code Supplier}
- * based variants for use with Java 8 lambda expressions.
+ * based variants for use with Java lambda expressions.
  *
  * @author Juergen Hoeller
  * @since 5.2
@@ -120,16 +109,20 @@ public class LogAccessor {
 	 * @param message the message to log
 	 */
 	public void fatal(CharSequence message) {
-		this.log.fatal(message);
+		if (this.log.isFatalEnabled()) {
+			this.log.fatal(message);
+		}
 	}
 
 	/**
-	 * Log an error with fatal log level.
+	 * Log an exception with fatal log level.
 	 * @param cause the exception to log
 	 * @param message the message to log
 	 */
 	public void fatal(Throwable cause, CharSequence message) {
-		this.log.fatal(message, cause);
+		if (this.log.isFatalEnabled()) {
+			this.log.fatal(message, cause);
+		}
 	}
 
 	/**
@@ -137,16 +130,20 @@ public class LogAccessor {
 	 * @param message the message to log
 	 */
 	public void error(CharSequence message) {
-		this.log.error(message);
+		if (this.log.isErrorEnabled()) {
+			this.log.error(message);
+		}
 	}
 
 	/**
-	 * Log an error with error log level.
+	 * Log an exception with error log level.
 	 * @param cause the exception to log
 	 * @param message the message to log
 	 */
 	public void error(Throwable cause, CharSequence message) {
-		this.log.error(message, cause);
+		if (this.log.isErrorEnabled()) {
+			this.log.error(message, cause);
+		}
 	}
 
 	/**
@@ -154,16 +151,20 @@ public class LogAccessor {
 	 * @param message the message to log
 	 */
 	public void warn(CharSequence message) {
-		this.log.warn(message);
+		if (this.log.isWarnEnabled()) {
+			this.log.warn(message);
+		}
 	}
 
 	/**
-	 * Log an error with warn log level.
+	 * Log an exception with warn log level.
 	 * @param cause the exception to log
 	 * @param message the message to log
 	 */
 	public void warn(Throwable cause, CharSequence message) {
-		this.log.warn(message, cause);
+		if (this.log.isWarnEnabled()) {
+			this.log.warn(message, cause);
+		}
 	}
 
 	/**
@@ -171,16 +172,20 @@ public class LogAccessor {
 	 * @param message the message to log
 	 */
 	public void info(CharSequence message) {
-		this.log.info(message);
+		if (this.log.isInfoEnabled()) {
+			this.log.info(message);
+		}
 	}
 
 	/**
-	 * Log an error with info log level.
+	 * Log an exception with info log level.
 	 * @param cause the exception to log
 	 * @param message the message to log
 	 */
 	public void info(Throwable cause, CharSequence message) {
-		this.log.info(message, cause);
+		if (this.log.isInfoEnabled()) {
+			this.log.info(message, cause);
+		}
 	}
 
 	/**
@@ -188,16 +193,20 @@ public class LogAccessor {
 	 * @param message the message to log
 	 */
 	public void debug(CharSequence message) {
-		this.log.debug(message);
+		if (this.log.isDebugEnabled()) {
+			this.log.debug(message);
+		}
 	}
 
 	/**
-	 * Log an error with debug log level.
+	 * Log an exception with debug log level.
 	 * @param cause the exception to log
 	 * @param message the message to log
 	 */
 	public void debug(Throwable cause, CharSequence message) {
-		this.log.debug(message, cause);
+		if (this.log.isDebugEnabled()) {
+			this.log.debug(message, cause);
+		}
 	}
 
 	/**
@@ -205,16 +214,20 @@ public class LogAccessor {
 	 * @param message the message to log
 	 */
 	public void trace(CharSequence message) {
-		this.log.trace(message);
+		if (this.log.isTraceEnabled()) {
+			this.log.trace(message);
+		}
 	}
 
 	/**
-	 * Log an error with trace log level.
+	 * Log an exception with trace log level.
 	 * @param cause the exception to log
 	 * @param message the message to log
 	 */
 	public void trace(Throwable cause, CharSequence message) {
-		this.log.trace(message, cause);
+		if (this.log.isTraceEnabled()) {
+			this.log.trace(message, cause);
+		}
 	}
 
 
@@ -231,7 +244,7 @@ public class LogAccessor {
 	}
 
 	/**
-	 * Log an error with fatal log level.
+	 * Log an exception with fatal log level.
 	 * @param cause the exception to log
 	 * @param messageSupplier a lazy supplier for the message to log
 	 */
@@ -252,7 +265,7 @@ public class LogAccessor {
 	}
 
 	/**
-	 * Log an error with error log level.
+	 * Log an exception with error log level.
 	 * @param cause the exception to log
 	 * @param messageSupplier a lazy supplier for the message to log
 	 */
@@ -273,7 +286,7 @@ public class LogAccessor {
 	}
 
 	/**
-	 * Log an error with warn log level.
+	 * Log an exception with warn log level.
 	 * @param cause the exception to log
 	 * @param messageSupplier a lazy supplier for the message to log
 	 */
@@ -294,7 +307,7 @@ public class LogAccessor {
 	}
 
 	/**
-	 * Log an error with info log level.
+	 * Log an exception with info log level.
 	 * @param cause the exception to log
 	 * @param messageSupplier a lazy supplier for the message to log
 	 */
@@ -315,7 +328,7 @@ public class LogAccessor {
 	}
 
 	/**
-	 * Log an error with debug log level.
+	 * Log an exception with debug log level.
 	 * @param cause the exception to log
 	 * @param messageSupplier a lazy supplier for the message to log
 	 */
@@ -336,7 +349,7 @@ public class LogAccessor {
 	}
 
 	/**
-	 * Log an error with trace log level.
+	 * Log an exception with trace log level.
 	 * @param cause the exception to log
 	 * @param messageSupplier a lazy supplier for the message to log
 	 */

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.client;
@@ -37,6 +26,9 @@ import org.springframework.util.Assert;
  * @see <a href="https://www.eclipse.org/jetty/documentation/jetty-11/programming-guide/index.html#pg-client-http">Jetty HttpClient</a>
  */
 public class JettyClientHttpRequestFactory implements ClientHttpRequestFactory, InitializingBean, DisposableBean {
+
+	private static final Duration ONE_MILLISECOND = Duration.ofMillis(1);
+
 
 	private final HttpClient httpClient;
 
@@ -68,7 +60,7 @@ public class JettyClientHttpRequestFactory implements ClientHttpRequestFactory, 
 
 	/**
 	 * Set the underlying connect timeout in milliseconds.
-	 * A value of 0 specifies an infinite timeout.
+	 * <p>A value of 0 specifies an infinite timeout.
 	 * <p>Default is 5 seconds.
 	 */
 	public void setConnectTimeout(int connectTimeout) {
@@ -77,30 +69,40 @@ public class JettyClientHttpRequestFactory implements ClientHttpRequestFactory, 
 	}
 
 	/**
-	 * Set the underlying connect timeout in milliseconds.
-	 * A value of 0 specifies an infinite timeout.
+	 * Set the underlying connect timeout as a {@code Duration}.
+	 * <p>A value of 0 specifies an infinite timeout.
+	 * <p>Values less than one millisecond (other than 0) are not permitted.
 	 * <p>Default is 5 seconds.
 	 */
 	public void setConnectTimeout(Duration connectTimeout) {
 		Assert.notNull(connectTimeout, "ConnectTimeout must not be null");
+		Assert.isTrue(!connectTimeout.isNegative(), "Timeout must be a non-negative value");
+		Assert.isTrue(connectTimeout.isZero() || connectTimeout.compareTo(ONE_MILLISECOND) >= 0,
+				"Timeout must be zero or at least one millisecond");
 		this.httpClient.setConnectTimeout(connectTimeout.toMillis());
 	}
 
 	/**
 	 * Set the underlying read timeout in milliseconds.
+	 * <p>A value of 0 specifies an infinite timeout.
 	 * <p>Default is 10 seconds.
 	 */
 	public void setReadTimeout(long readTimeout) {
-		Assert.isTrue(readTimeout > 0, "Timeout must be a positive value");
+		Assert.isTrue(readTimeout >= 0, "Timeout must be a non-negative value");
 		this.readTimeout = readTimeout;
 	}
 
 	/**
-	 * Set the underlying read timeout as {@code Duration}.
+	 * Set the underlying read timeout as a {@code Duration}.
+	 * <p>A value of 0 specifies an infinite timeout.
+	 * <p>Values less than one millisecond (other than 0) are not permitted.
 	 * <p>Default is 10 seconds.
 	 */
 	public void setReadTimeout(Duration readTimeout) {
 		Assert.notNull(readTimeout, "ReadTimeout must not be null");
+		Assert.isTrue(!readTimeout.isNegative(), "Timeout must be a non-negative value");
+		Assert.isTrue(readTimeout.isZero() || readTimeout.compareTo(ONE_MILLISECOND) >= 0,
+				"Timeout must be zero or at least one millisecond");
 		this.readTimeout = readTimeout.toMillis();
 	}
 

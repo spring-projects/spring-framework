@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -175,7 +164,7 @@ class ServletInvocableHandlerMethodTests {
 	}
 
 	@Test  // SPR-9159
-	public void invokeAndHandle_NotVoidWithResponseStatusAndReason() throws Exception {
+	void invokeAndHandle_NotVoidWithResponseStatusAndReason() throws Exception {
 		ServletInvocableHandlerMethod handlerMethod = getHandlerMethod(new Handler(), "responseStatusWithReason");
 		handlerMethod.invokeAndHandle(this.webRequest, this.mavContainer);
 
@@ -218,7 +207,7 @@ class ServletInvocableHandlerMethodTests {
 	}
 
 	@Test // gh-23775, gh-24635
-	public void invokeAndHandle_ETagFilterHasNoImpactWhenETagPresent() throws Exception {
+	void invokeAndHandle_ETagFilterHasNoImpactWhenETagPresent() throws Exception {
 
 		String eTagValue = "\"deadb33f8badf00d\"";
 
@@ -326,7 +315,7 @@ class ServletInvocableHandlerMethodTests {
 	}
 
 	@Test  // SPR-12287
-	public void wrapConcurrentResult_ResponseEntityNullBody() throws Exception {
+	void wrapConcurrentResult_ResponseEntityNullBody() throws Exception {
 		this.returnValueHandlers.addHandler(new HttpEntityMethodProcessor(this.converters));
 		ServletInvocableHandlerMethod handlerMethod = getHandlerMethod(new ResponseEntityHandler(), "handleDeferred");
 		handlerMethod = handlerMethod.wrapConcurrentResult(new ResponseEntity<>(HttpStatus.OK));
@@ -390,7 +379,7 @@ class ServletInvocableHandlerMethodTests {
 	}
 
 	@Test // SPR-15478
-	public void wrapConcurrentResult_CollectedValuesListWithResponseEntity() throws Exception {
+	void wrapConcurrentResult_CollectedValuesListWithResponseEntity() throws Exception {
 		List<HttpMessageConverter<?>> converters = Collections.singletonList(new JacksonJsonHttpMessageConverter());
 		ResolvableType elementType = ResolvableType.forClass(Bar.class);
 		ReactiveTypeHandler.CollectedValuesList result = new ReactiveTypeHandler.CollectedValuesList(elementType);
@@ -408,7 +397,7 @@ class ServletInvocableHandlerMethodTests {
 	}
 
 	@Test  // SPR-12287 (16/Oct/14 comments)
-	public void responseEntityRawTypeWithNullBody() throws Exception {
+	void responseEntityRawTypeWithNullBody() throws Exception {
 		this.returnValueHandlers.addHandler(new HttpEntityMethodProcessor(this.converters));
 		ServletInvocableHandlerMethod handlerMethod = getHandlerMethod(new ResponseEntityHandler(), "handleRawType");
 		handlerMethod.invokeAndHandle(this.webRequest, this.mavContainer);

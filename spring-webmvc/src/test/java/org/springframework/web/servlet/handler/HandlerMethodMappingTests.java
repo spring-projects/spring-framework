@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.handler;
@@ -56,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
  * @author Rossen Stoyanchev
  */
 @SuppressWarnings("unused")
-public class HandlerMethodMappingTests {
+class HandlerMethodMappingTests {
 
 	private MyHandlerMethodMapping mapping;
 
@@ -117,7 +106,7 @@ public class HandlerMethodMappingTests {
 	}
 
 	@Test // gh-26490
-	public void ambiguousMatchOnPreFlightRequestWithoutCorsConfig() throws Exception {
+	void ambiguousMatchOnPreFlightRequestWithoutCorsConfig() throws Exception {
 		this.mapping.registerMapping("/foo", this.handler, this.method1);
 		this.mapping.registerMapping("/f??", this.handler, this.method2);
 
@@ -141,9 +130,9 @@ public class HandlerMethodMappingTests {
 	}
 
 	@Test // gh-26490
-	public void ambiguousMatchOnPreFlightRequestWithCorsConfig() throws Exception {
-		this.mapping.registerMapping("/f?o", this.handler, this.method1);
-		this.mapping.registerMapping("/fo?", this.handler, this.handler.getClass().getMethod("corsHandlerMethod"));
+	void ambiguousMatchOnPreFlightRequestWithCorsConfig() throws Exception {
+		this.mapping.registerMapping("/f?o", this.handler, this.handler.getClass().getMethod("corsHandlerMethod1"));
+		this.mapping.registerMapping("/fo?", this.handler, this.handler.getClass().getMethod("corsHandlerMethod2"));
 
 		MockHttpServletRequest request = new MockHttpServletRequest("OPTIONS", "/foo");
 		request.addHeader(HttpHeaders.ORIGIN, "https://domain.com");
@@ -166,7 +155,7 @@ public class HandlerMethodMappingTests {
 
 	@Test
 	void abortInterceptorInPreFlightRequestWithCorsConfig() throws Exception {
-		this.mapping.registerMapping("/foo", this.handler, this.handler.getClass().getMethod("corsHandlerMethod"));
+		this.mapping.registerMapping("/foo", this.handler, this.handler.getClass().getMethod("corsHandlerMethod1"));
 
 		MockHttpServletRequest request = new MockHttpServletRequest("OPTIONS", "/foo");
 		request.addParameter("abort", "true");
@@ -297,7 +286,7 @@ public class HandlerMethodMappingTests {
 	@Test
 	void registerCustomHandlerMethod() throws Exception {
 		this.mapping.setCustomerHandlerMethod(true);
-		this.mapping.registerMapping("/foo", this.handler, this.handler.getClass().getMethod("corsHandlerMethod"));
+		this.mapping.registerMapping("/foo", this.handler, this.handler.getClass().getMethod("corsHandlerMethod1"));
 
 		MockHttpServletRequest request = new MockHttpServletRequest("OPTIONS", "/foo");
 		request.addParameter("abort", "true");
@@ -418,7 +407,13 @@ public class HandlerMethodMappingTests {
 
 		@RequestMapping
 		@CrossOrigin(originPatterns = "*")
-		public void corsHandlerMethod() {
+		public void corsHandlerMethod1() {
+		}
+
+		@RequestMapping
+		@CrossOrigin(originPatterns = "*")
+		public void corsHandlerMethod2() {
 		}
 	}
+
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aop.framework.adapter;
@@ -40,14 +29,14 @@ import static org.mockito.Mockito.mock;
 class ThrowsAdviceInterceptorTests {
 
 	@Test
-	void testNoHandlerMethods() {
+	void noHandlerMethods() {
 		// should require one handler method at least
 		assertThatExceptionOfType(AopConfigException.class).isThrownBy(() ->
 				new ThrowsAdviceInterceptor(new Object()));
 	}
 
 	@Test
-	void testNotInvoked() throws Throwable {
+	void notInvoked() throws Throwable {
 		MyThrowsHandler th = new MyThrowsHandler();
 		ThrowsAdviceInterceptor ti = new ThrowsAdviceInterceptor(th);
 		Object ret = new Object();
@@ -58,7 +47,7 @@ class ThrowsAdviceInterceptorTests {
 	}
 
 	@Test
-	void testNoHandlerMethodForThrowable() throws Throwable {
+	void noHandlerMethodForThrowable() throws Throwable {
 		MyThrowsHandler th = new MyThrowsHandler();
 		ThrowsAdviceInterceptor ti = new ThrowsAdviceInterceptor(th);
 		assertThat(ti.getHandlerMethodCount()).isEqualTo(2);
@@ -70,7 +59,7 @@ class ThrowsAdviceInterceptorTests {
 	}
 
 	@Test
-	void testCorrectHandlerUsed() throws Throwable {
+	void correctHandlerUsed() throws Throwable {
 		MyThrowsHandler th = new MyThrowsHandler();
 		ThrowsAdviceInterceptor ti = new ThrowsAdviceInterceptor(th);
 		FileNotFoundException ex = new FileNotFoundException();
@@ -84,7 +73,7 @@ class ThrowsAdviceInterceptorTests {
 	}
 
 	@Test
-	void testCorrectHandlerUsedForSubclass() throws Throwable {
+	void correctHandlerUsedForSubclass() throws Throwable {
 		MyThrowsHandler th = new MyThrowsHandler();
 		ThrowsAdviceInterceptor ti = new ThrowsAdviceInterceptor(th);
 		// Extends RemoteException
@@ -97,7 +86,7 @@ class ThrowsAdviceInterceptorTests {
 	}
 
 	@Test
-	void testHandlerMethodThrowsException() throws Throwable {
+	void handlerMethodThrowsException() throws Throwable {
 		final Throwable t = new Throwable();
 
 		MyThrowsHandler th = new MyThrowsHandler() {

@@ -1,27 +1,11 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter;
 
 import java.io.IOException;
-import java.net.URL;
-import java.net.URLClassLoader;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
@@ -30,16 +14,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import org.springframework.core.SmartClassLoader;
 import org.springframework.http.HttpInputMessage;
 import org.springframework.http.HttpOutputMessage;
 import org.springframework.http.converter.cbor.JacksonCborHttpMessageConverter;
+import org.springframework.http.converter.cbor.KotlinSerializationCborHttpMessageConverter;
 import org.springframework.http.converter.feed.AtomFeedHttpMessageConverter;
 import org.springframework.http.converter.feed.RssChannelHttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.http.converter.json.KotlinSerializationJsonHttpMessageConverter;
+import org.springframework.http.converter.multipart.MultipartHttpMessageConverter;
 import org.springframework.http.converter.protobuf.KotlinSerializationProtobufHttpMessageConverter;
 import org.springframework.http.converter.smile.JacksonSmileHttpMessageConverter;
-import org.springframework.http.converter.support.AllEncompassingFormHttpMessageConverter;
 import org.springframework.http.converter.xml.JacksonXmlHttpMessageConverter;
 import org.springframework.http.converter.yaml.JacksonYamlHttpMessageConverter;
 
@@ -60,60 +45,63 @@ class DefaultHttpMessageConvertersTests {
 
 	static Stream<Iterable<HttpMessageConverter<?>>> emptyMessageConverters() {
 		return Stream.of(
-				HttpMessageConverters.create().build().forClient(),
-				HttpMessageConverters.create().build().forServer()
+				HttpMessageConverters.forClient().build(),
+				HttpMessageConverters.forServer().build()
 		);
-	}
-
-	@Test
-	void clientAndServerConvertersAreShared() {
-		var converters = HttpMessageConverters.withDefaults().build();
-		Set<HttpMessageConverter<?>> allConverters = new HashSet<>();
-		converters.forClient().forEach(allConverters::add);
-		converters.forServer().forEach(allConverters::add);
-		assertThat(allConverters).hasSize(15);
 	}
 
 	@Test
 	void failsWhenStringConverterDoesNotSupportMediaType() {
 		assertThatIllegalArgumentException()
-				.isThrownBy(() -> HttpMessageConverters.create().stringMessageConverter(new CustomHttpMessageConverter()).build())
-				.withMessage("stringMessageConverter should support 'text/plain'");
+				.isThrownBy(() -> HttpMessageConverters.forClient().withStringConverter(new CustomHttpMessageConverter()).build())
+				.withMessage("converter should support 'text/plain'");
+	}
+
+	@Test
+	void failsWhenFormConverterDoesNotSupportMediaType() {
+		assertThatIllegalArgumentException()
+				.isThrownBy(() -> HttpMessageConverters.forClient().withFormConverter(new CustomHttpMessageConverter()).build())
+				.withMessage("converter should support 'application/x-www-form-urlencoded'");
 	}
 
 	@Test
 	void failsWhenJsonConverterDoesNotSupportMediaType() {
 		assertThatIllegalArgumentException()
-				.isThrownBy(() -> HttpMessageConverters.create().jsonMessageConverter(new CustomHttpMessageConverter()).build())
-				.withMessage("jsonMessageConverter should support 'application/json'");
+				.isThrownBy(() -> HttpMessageConverters.forClient().withJsonConverter(new CustomHttpMessageConverter()).build())
+				.withMessage("converter should support 'application/json'");
+	}
+
+	@Test
+	void canConfigureXmlConverterWithCharset() {
+		HttpMessageConverters.forClient().withXmlConverter(new JacksonXmlHttpMessageConverter()).build();
 	}
 
 	@Test
 	void failsWhenXmlConverterDoesNotSupportMediaType() {
 		assertThatIllegalArgumentException()
-				.isThrownBy(() -> HttpMessageConverters.create().xmlMessageConverter(new CustomHttpMessageConverter()).build())
-				.withMessage("xmlMessageConverter should support 'text/xml'");
+				.isThrownBy(() -> HttpMessageConverters.forClient().withXmlConverter(new CustomHttpMessageConverter()).build())
+				.withMessage("converter should support 'text/xml'");
 	}
 
 	@Test
 	void failsWhenSmileConverterDoesNotSupportMediaType() {
 		assertThatIllegalArgumentException()
-				.isThrownBy(() -> HttpMessageConverters.create().smileMessageConverter(new CustomHttpMessageConverter()).build())
-				.withMessage("smileMessageConverter should support 'application/x-jackson-smile'");
+				.isThrownBy(() -> HttpMessageConverters.forClient().withSmileConverter(new CustomHttpMessageConverter()).build())
+				.withMessage("converter should support 'application/x-jackson-smile'");
 	}
 
 	@Test
 	void failsWhenCborConverterDoesNotSupportMediaType() {
 		assertThatIllegalArgumentException()
-				.isThrownBy(() -> HttpMessageConverters.create().cborMessageConverter(new CustomHttpMessageConverter()).build())
-				.withMessage("cborMessageConverter should support 'application/cbor'");
+				.isThrownBy(() -> HttpMessageConverters.forClient().withCborConverter(new CustomHttpMessageConverter()).build())
+				.withMessage("converter should support 'application/cbor'");
 	}
 
 	@Test
 	void failsWhenYamlConverterDoesNotSupportMediaType() {
 		assertThatIllegalArgumentException()
-				.isThrownBy(() -> HttpMessageConverters.create().yamlMessageConverter(new CustomHttpMessageConverter()).build())
-				.withMessage("yamlMessageConverter should support 'application/yaml'");
+				.isThrownBy(() -> HttpMessageConverters.forClient().withYamlConverter(new CustomHttpMessageConverter()).build())
+				.withMessage("converter should support 'application/yaml'");
 	}
 
 
@@ -122,25 +110,34 @@ class DefaultHttpMessageConvertersTests {
 
 		@Test
 		void defaultConverters() {
-			var converters = HttpMessageConverters.withDefaults().build();
-			assertThat(converters.forClient()).hasExactlyElementsOfTypes(ByteArrayHttpMessageConverter.class,
-					StringHttpMessageConverter.class, ResourceHttpMessageConverter.class,
-					AllEncompassingFormHttpMessageConverter.class,
+			var converters = HttpMessageConverters.forClient().registerDefaults().build();
+			assertThat(converters).hasExactlyElementsOfTypes(ByteArrayHttpMessageConverter.class,
+					StringHttpMessageConverter.class, FormHttpMessageConverter.class,
+					ResourceHttpMessageConverter.class, MultipartHttpMessageConverter.class,
+					KotlinSerializationJsonHttpMessageConverter.class,
 					JacksonJsonHttpMessageConverter.class, JacksonSmileHttpMessageConverter.class,
-					JacksonCborHttpMessageConverter.class, JacksonYamlHttpMessageConverter.class,
-					JacksonXmlHttpMessageConverter.class, KotlinSerializationProtobufHttpMessageConverter.class,
-					AtomFeedHttpMessageConverter.class, RssChannelHttpMessageConverter.class);
+					KotlinSerializationCborHttpMessageConverter.class, JacksonCborHttpMessageConverter.class,
+					JacksonYamlHttpMessageConverter.class, JacksonXmlHttpMessageConverter.class,
+					KotlinSerializationProtobufHttpMessageConverter.class, AtomFeedHttpMessageConverter.class,
+					RssChannelHttpMessageConverter.class);
+		}
+
+		@Test
+		void disableDefaults() {
+			var converters = HttpMessageConverters.forClient().registerDefaults().disableDefaults().build();
+			assertThat(converters).isEmpty();
 		}
 
 		@Test
 		void multipartConverterContainsOtherConverters() {
-			var converters = HttpMessageConverters.withDefaults().build();
-			AllEncompassingFormHttpMessageConverter multipartConverter = findMessageConverter(AllEncompassingFormHttpMessageConverter.class, converters.forClient());
+			var converters = HttpMessageConverters.forClient().registerDefaults().build();
+			var multipartConverter = findMessageConverter(MultipartHttpMessageConverter.class, converters);
 
 			assertThat(multipartConverter.getPartConverters()).hasExactlyElementsOfTypes(
 					ByteArrayHttpMessageConverter.class, StringHttpMessageConverter.class,
-					ResourceHttpMessageConverter.class, JacksonJsonHttpMessageConverter.class,
-					JacksonSmileHttpMessageConverter.class, JacksonCborHttpMessageConverter.class,
+					ResourceHttpMessageConverter.class, KotlinSerializationJsonHttpMessageConverter.class,
+					JacksonJsonHttpMessageConverter.class, JacksonSmileHttpMessageConverter.class,
+					KotlinSerializationCborHttpMessageConverter.class, JacksonCborHttpMessageConverter.class,
 					JacksonYamlHttpMessageConverter.class, JacksonXmlHttpMessageConverter.class,
 					KotlinSerializationProtobufHttpMessageConverter.class, AtomFeedHttpMessageConverter.class,
 					RssChannelHttpMessageConverter.class);
@@ -148,43 +145,97 @@ class DefaultHttpMessageConvertersTests {
 
 		@Test
 		void registerCustomMessageConverter() {
-			var converters = HttpMessageConverters.create()
-					.additionalMessageConverter(new CustomHttpMessageConverter()).build();
-			assertThat(converters.forClient()).hasExactlyElementsOfTypes(AllEncompassingFormHttpMessageConverter.class, CustomHttpMessageConverter.class);
+			var converters = HttpMessageConverters.forClient()
+					.addCustomConverter(new CustomHttpMessageConverter()).build();
+			assertThat(converters).hasExactlyElementsOfTypes(CustomHttpMessageConverter.class, MultipartHttpMessageConverter.class);
+		}
+
+		@Test
+		void registerCustomMessageConverterAheadOfDefaults() {
+			var converters = HttpMessageConverters.forClient().registerDefaults()
+					.addCustomConverter(new CustomHttpMessageConverter()).build();
+			assertThat(converters).hasExactlyElementsOfTypes(
+					CustomHttpMessageConverter.class, ByteArrayHttpMessageConverter.class,
+					StringHttpMessageConverter.class, FormHttpMessageConverter.class,
+					ResourceHttpMessageConverter.class, MultipartHttpMessageConverter.class,
+					KotlinSerializationJsonHttpMessageConverter.class,
+					JacksonJsonHttpMessageConverter.class, JacksonSmileHttpMessageConverter.class,
+					KotlinSerializationCborHttpMessageConverter.class, JacksonCborHttpMessageConverter.class,
+					JacksonYamlHttpMessageConverter.class, JacksonXmlHttpMessageConverter.class,
+					KotlinSerializationProtobufHttpMessageConverter.class, AtomFeedHttpMessageConverter.class,
+					RssChannelHttpMessageConverter.class);
 		}
 
 		@Test
 		void registerCustomConverterInMultipartConverter() {
-			var converters = HttpMessageConverters.withDefaults()
-					.additionalMessageConverter(new CustomHttpMessageConverter()).build();
-			AllEncompassingFormHttpMessageConverter multipartConverter = findMessageConverter(AllEncompassingFormHttpMessageConverter.class, converters.forClient());
+			var converters = HttpMessageConverters.forClient().registerDefaults()
+					.addCustomConverter(new CustomHttpMessageConverter()).build();
+			var multipartConverter = findMessageConverter(MultipartHttpMessageConverter.class, converters);
 			assertThat(multipartConverter.getPartConverters()).hasAtLeastOneElementOfType(CustomHttpMessageConverter.class);
 		}
 
 		@Test
-		void shouldUseServerSpecificConverter() {
-			JacksonJsonHttpMessageConverter jacksonConverter = new JacksonJsonHttpMessageConverter();
-			var converters = HttpMessageConverters.withDefaults()
-					.configureClient(configurer -> configurer.jsonMessageConverter(jacksonConverter)).build();
+		void shouldConfigureOverridesWhenDefaultOff() {
+			var stringConverter = new StringHttpMessageConverter();
+			var converters = HttpMessageConverters.forClient().withStringConverter(stringConverter).build();
+			assertThat(converters).hasExactlyElementsOfTypes(
+					StringHttpMessageConverter.class, MultipartHttpMessageConverter.class);
+			var configured = findMessageConverter(StringHttpMessageConverter.class, converters);
+			assertThat(configured).isEqualTo(stringConverter);
+		}
 
-			JacksonJsonHttpMessageConverter customConverter = findMessageConverter(JacksonJsonHttpMessageConverter.class, converters.forClient());
+		@Test
+		void shouldUseSpecificConverter() {
+			var jacksonConverter = new JacksonJsonHttpMessageConverter();
+			var converters = HttpMessageConverters.forClient().registerDefaults()
+					.withJsonConverter(jacksonConverter).build();
+
+			var customConverter = findMessageConverter(JacksonJsonHttpMessageConverter.class, converters);
 			assertThat(customConverter).isEqualTo(jacksonConverter);
 		}
 
 		@Test
+		void shouldOverrideStringConverters() {
+			var stringConverter = new StringHttpMessageConverter();
+			var converters = HttpMessageConverters.forClient().registerDefaults()
+					.withStringConverter(stringConverter).build();
+
+			var actualConverter = findMessageConverter(StringHttpMessageConverter.class, converters);
+			assertThat(actualConverter).isEqualTo(stringConverter);
+		}
+
+		@Test
 		void shouldConfigureConverter() {
-			CustomHttpMessageConverter customConverter = new CustomHttpMessageConverter();
-			HttpMessageConverters.withDefaults()
-					.additionalMessageConverter(customConverter)
-					.configureClient(configurer -> {
-						configurer.configureClientMessageConverters(converter -> {
-							if (converter instanceof CustomHttpMessageConverter custom) {
-								custom.processed = true;
-							}
-						});
+			var customConverter = new CustomHttpMessageConverter();
+			HttpMessageConverters.forClient()
+					.addCustomConverter(customConverter)
+					.configureMessageConverters(converter -> {
+						if (converter instanceof CustomHttpMessageConverter custom) {
+							assertThat(custom.processCount).isZero();
+							custom.processCount++;
+						}
+					})
+					.configureMessageConverters(converter -> {
+						if (converter instanceof CustomHttpMessageConverter custom) {
+							assertThat(custom.processCount).isEqualTo(1);
+							custom.processCount++;
+						}
 					}).build();
 
-			assertThat(customConverter.processed).isTrue();
+			assertThat(customConverter.processCount).isEqualTo(2);
+		}
+
+		@Test
+		void shouldAppendCustomConverterToList() {
+			var firstCustom = new CustomHttpMessageConverter();
+			var secondCustom = new CustomHttpMessageConverter();
+			var messageConverters = HttpMessageConverters.forClient()
+					.registerDefaults()
+					.configureMessageConvertersList(converters -> converters.add(firstCustom))
+					.configureMessageConvertersList(converters -> converters.add(secondCustom))
+					.build();
+
+			assertThat(messageConverters).containsSequence(firstCustom, secondCustom);
 		}
 
 	}
@@ -195,26 +246,35 @@ class DefaultHttpMessageConvertersTests {
 
 		@Test
 		void defaultConverters() {
-			var converters = HttpMessageConverters.withDefaults().build();
-			assertThat(converters.forServer()).hasExactlyElementsOfTypes(
+			var converters = HttpMessageConverters.forServer().registerDefaults().build();
+			assertThat(converters).hasExactlyElementsOfTypes(
 					ByteArrayHttpMessageConverter.class, StringHttpMessageConverter.class,
-					ResourceHttpMessageConverter.class, ResourceRegionHttpMessageConverter.class,
-					AllEncompassingFormHttpMessageConverter.class,
+					FormHttpMessageConverter.class, ResourceHttpMessageConverter.class,
+					ResourceRegionHttpMessageConverter.class, MultipartHttpMessageConverter.class,
+					KotlinSerializationJsonHttpMessageConverter.class,
 					JacksonJsonHttpMessageConverter.class, JacksonSmileHttpMessageConverter.class,
-					JacksonCborHttpMessageConverter.class, JacksonYamlHttpMessageConverter.class,
-					JacksonXmlHttpMessageConverter.class, KotlinSerializationProtobufHttpMessageConverter.class,
-					AtomFeedHttpMessageConverter.class, RssChannelHttpMessageConverter.class);
+					KotlinSerializationCborHttpMessageConverter.class, JacksonCborHttpMessageConverter.class,
+					JacksonYamlHttpMessageConverter.class, JacksonXmlHttpMessageConverter.class,
+					KotlinSerializationProtobufHttpMessageConverter.class, AtomFeedHttpMessageConverter.class,
+					RssChannelHttpMessageConverter.class);
+		}
+
+		@Test
+		void disableDefaults() {
+			var converters = HttpMessageConverters.forServer().registerDefaults().disableDefaults().build();
+			assertThat(converters).isEmpty();
 		}
 
 		@Test
 		void multipartConverterContainsOtherConverters() {
-			var converters = HttpMessageConverters.withDefaults().build();
-			AllEncompassingFormHttpMessageConverter multipartConverter = findMessageConverter(AllEncompassingFormHttpMessageConverter.class, converters.forServer());
+			var converters = HttpMessageConverters.forServer().registerDefaults().build();
+			var multipartConverter = findMessageConverter(MultipartHttpMessageConverter.class, converters);
 
 			assertThat(multipartConverter.getPartConverters()).hasExactlyElementsOfTypes(
 					ByteArrayHttpMessageConverter.class, StringHttpMessageConverter.class,
-					ResourceHttpMessageConverter.class, JacksonJsonHttpMessageConverter.class,
-					JacksonSmileHttpMessageConverter.class, JacksonCborHttpMessageConverter.class,
+					ResourceHttpMessageConverter.class, KotlinSerializationJsonHttpMessageConverter.class,
+					JacksonJsonHttpMessageConverter.class, JacksonSmileHttpMessageConverter.class,
+					KotlinSerializationCborHttpMessageConverter.class, JacksonCborHttpMessageConverter.class,
 					JacksonYamlHttpMessageConverter.class, JacksonXmlHttpMessageConverter.class,
 					KotlinSerializationProtobufHttpMessageConverter.class, AtomFeedHttpMessageConverter.class,
 					RssChannelHttpMessageConverter.class);
@@ -222,43 +282,99 @@ class DefaultHttpMessageConvertersTests {
 
 		@Test
 		void registerCustomMessageConverter() {
-			var converters = HttpMessageConverters.create()
-					.additionalMessageConverter(new CustomHttpMessageConverter()).build();
-			assertThat(converters.forServer()).hasExactlyElementsOfTypes(AllEncompassingFormHttpMessageConverter.class, CustomHttpMessageConverter.class);
+			var converters = HttpMessageConverters.forServer()
+					.addCustomConverter(new CustomHttpMessageConverter()).build();
+			assertThat(converters).hasExactlyElementsOfTypes(CustomHttpMessageConverter.class, MultipartHttpMessageConverter.class);
+		}
+
+		@Test
+		void registerCustomMessageConverterAheadOfDefaults() {
+			var converters = HttpMessageConverters.forServer().registerDefaults()
+					.addCustomConverter(new CustomHttpMessageConverter()).build();
+			assertThat(converters).hasExactlyElementsOfTypes(
+					CustomHttpMessageConverter.class,
+					ByteArrayHttpMessageConverter.class, StringHttpMessageConverter.class,
+					FormHttpMessageConverter.class, ResourceHttpMessageConverter.class,
+					ResourceRegionHttpMessageConverter.class, MultipartHttpMessageConverter.class,
+					KotlinSerializationJsonHttpMessageConverter.class,
+					JacksonJsonHttpMessageConverter.class, JacksonSmileHttpMessageConverter.class,
+					KotlinSerializationCborHttpMessageConverter.class, JacksonCborHttpMessageConverter.class,
+					JacksonYamlHttpMessageConverter.class, JacksonXmlHttpMessageConverter.class,
+					KotlinSerializationProtobufHttpMessageConverter.class, AtomFeedHttpMessageConverter.class,
+					RssChannelHttpMessageConverter.class);
 		}
 
 		@Test
 		void registerCustomConverterInMultipartConverter() {
-			var converters = HttpMessageConverters.withDefaults()
-					.additionalMessageConverter(new CustomHttpMessageConverter()).build();
-			AllEncompassingFormHttpMessageConverter multipartConverter = findMessageConverter(AllEncompassingFormHttpMessageConverter.class, converters.forServer());
+			var converters = HttpMessageConverters.forServer().registerDefaults()
+					.addCustomConverter(new CustomHttpMessageConverter()).build();
+			var multipartConverter = findMessageConverter(MultipartHttpMessageConverter.class, converters);
 			assertThat(multipartConverter.getPartConverters()).hasAtLeastOneElementOfType(CustomHttpMessageConverter.class);
 		}
 
 		@Test
-		void shouldUseServerSpecificConverter() {
-			JacksonJsonHttpMessageConverter jacksonConverter = new JacksonJsonHttpMessageConverter();
-			var converters = HttpMessageConverters.withDefaults()
-					.configureServer(configurer -> configurer.jsonMessageConverter(jacksonConverter)).build();
+		void shouldConfigureOverridesWhenDefaultOff() {
+			var stringConverter = new StringHttpMessageConverter();
+			var converters = HttpMessageConverters.forServer().withStringConverter(stringConverter).build();
+			assertThat(converters).hasExactlyElementsOfTypes(
+					StringHttpMessageConverter.class, MultipartHttpMessageConverter.class);
+			var configured = findMessageConverter(StringHttpMessageConverter.class, converters);
+			assertThat(configured).isEqualTo(stringConverter);
+		}
 
-			JacksonJsonHttpMessageConverter customConverter = findMessageConverter(JacksonJsonHttpMessageConverter.class, converters.forServer());
+		@Test
+		void shouldUseSpecificConverter() {
+			var jacksonConverter = new JacksonJsonHttpMessageConverter();
+			var converters = HttpMessageConverters.forServer().registerDefaults()
+					.withJsonConverter(jacksonConverter).build();
+
+			var customConverter = findMessageConverter(JacksonJsonHttpMessageConverter.class, converters);
 			assertThat(customConverter).isEqualTo(jacksonConverter);
+		}
+
+
+		@Test
+		void shouldOverrideStringConverters() {
+			var stringConverter = new StringHttpMessageConverter();
+			var converters = HttpMessageConverters.forServer().registerDefaults()
+					.withStringConverter(stringConverter).build();
+
+			var actualConverter = findMessageConverter(StringHttpMessageConverter.class, converters);
+			assertThat(actualConverter).isEqualTo(stringConverter);
 		}
 
 		@Test
 		void shouldConfigureConverter() {
-			CustomHttpMessageConverter customConverter = new CustomHttpMessageConverter();
-			HttpMessageConverters.withDefaults()
-					.additionalMessageConverter(customConverter)
-					.configureServer(configurer -> {
-						configurer.configureServerMessageConverters(converter -> {
-							if (converter instanceof CustomHttpMessageConverter custom) {
-								custom.processed = true;
-							}
-						});
+			var customConverter = new CustomHttpMessageConverter();
+			HttpMessageConverters.forServer().registerDefaults()
+					.addCustomConverter(customConverter)
+					.configureMessageConverters(converter -> {
+						if (converter instanceof CustomHttpMessageConverter custom) {
+							assertThat(custom.processCount).isZero();
+							custom.processCount++;
+						}
+					})
+					.configureMessageConverters(converter -> {
+						if (converter instanceof CustomHttpMessageConverter custom) {
+							assertThat(custom.processCount).isEqualTo(1);
+							custom.processCount++;
+						}
 					}).build();
 
-			assertThat(customConverter.processed).isTrue();
+			assertThat(customConverter.processCount).isEqualTo(2);
+		}
+
+		@Test
+		void shouldAppendCustomConverterToList() {
+			var firstCustom = new CustomHttpMessageConverter();
+			var secondCustom = new CustomHttpMessageConverter();
+			var messageConverters = HttpMessageConverters.forServer()
+					.registerDefaults()
+					.configureMessageConvertersList(converters -> converters.add(firstCustom))
+					.configureMessageConvertersList(converters -> converters.add(secondCustom))
+					.build();
+
+			assertThat(messageConverters).containsSequence(firstCustom, secondCustom);
 		}
 	}
 
@@ -270,35 +386,9 @@ class DefaultHttpMessageConvertersTests {
 				.findFirst().orElseThrow();
 	}
 
-
-	static class FilteredClassLoader extends URLClassLoader implements SmartClassLoader {
-
-		private final Collection<Class<?>> hiddenClasses;
-
-		public FilteredClassLoader(Class<?>... hiddenClasses) {
-			this(java.util.Arrays.asList(hiddenClasses));
-		}
-
-		FilteredClassLoader(Collection<Class<?>> hiddenClasses) {
-			super(new URL[0], FilteredClassLoader.class.getClassLoader());
-			this.hiddenClasses = hiddenClasses;
-		}
-
-		@Override
-		protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-			for (Class<?> hiddenClass : this.hiddenClasses) {
-				if (hiddenClass.getName().equals(name)) {
-					throw new ClassNotFoundException();
-				}
-			}
-			return super.loadClass(name, resolve);
-		}
-
-	}
-
 	static class CustomHttpMessageConverter extends AbstractHttpMessageConverter<Object> {
 
-		boolean processed = false;
+		int processCount;
 
 		@Override
 		protected boolean supports(Class<?> clazz) {

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.service.registry;
@@ -24,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -38,10 +28,12 @@ import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
+import org.springframework.context.EmbeddedValueResolverAware;
 import org.springframework.util.Assert;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.util.StringValueResolver;
 import org.springframework.web.service.invoker.HttpExchangeAdapter;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 
@@ -60,8 +52,8 @@ import org.springframework.web.service.invoker.HttpServiceProxyFactory;
  * @see AbstractHttpServiceRegistrar
  */
 public final class HttpServiceProxyRegistryFactoryBean
-		implements ApplicationContextAware, BeanClassLoaderAware, InitializingBean,
-		FactoryBean<HttpServiceProxyRegistry> {
+		implements ApplicationContextAware, BeanClassLoaderAware, EmbeddedValueResolverAware,
+		InitializingBean, FactoryBean<HttpServiceProxyRegistry> {
 
 	private static final Map<HttpServiceGroup.ClientType, HttpServiceGroupAdapter<?>> groupAdapters =
 			GroupAdapterInitializer.initGroupAdapters();
@@ -75,6 +67,7 @@ public final class HttpServiceProxyRegistryFactoryBean
 
 	private @Nullable HttpServiceProxyRegistry proxyRegistry;
 
+	private @Nullable StringValueResolver embeddedValueResolver;
 
 	HttpServiceProxyRegistryFactoryBean(GroupsMetadata groupsMetadata) {
 		this.groupsMetadata = groupsMetadata;
@@ -92,6 +85,11 @@ public final class HttpServiceProxyRegistryFactoryBean
 	}
 
 	@Override
+	public void setEmbeddedValueResolver(StringValueResolver resolver) {
+		this.embeddedValueResolver = resolver;
+	}
+
+	@Override
 	public Class<?> getObjectType() {
 		return HttpServiceProxyRegistry.class;
 	}
@@ -103,8 +101,8 @@ public final class HttpServiceProxyRegistryFactoryBean
 		Assert.notNull(this.beanClassLoader, "BeanClassLoader not initialized");
 
 		// Create the groups from the metadata
-		Set<ProxyHttpServiceGroup> groups = this.groupsMetadata.groups(this.beanClassLoader).stream()
-				.map(ProxyHttpServiceGroup::new)
+		Set<ConfigurableGroup> groups = this.groupsMetadata.groups(this.beanClassLoader).stream()
+				.map(group -> new ConfigurableGroup(group, this.embeddedValueResolver))
 				.collect(Collectors.toSet());
 
 		// Apply group configurers
@@ -115,7 +113,7 @@ public final class HttpServiceProxyRegistryFactoryBean
 
 		// Create proxies
 		Map<String, Map<Class<?>, Object>> proxies = groups.stream()
-				.collect(Collectors.toMap(ProxyHttpServiceGroup::name, ProxyHttpServiceGroup::createProxies));
+				.collect(Collectors.toMap(ConfigurableGroup::name, ConfigurableGroup::createProxies));
 
 		this.proxyRegistry = new DefaultHttpServiceProxyRegistry(proxies);
 	}
@@ -130,16 +128,16 @@ public final class HttpServiceProxyRegistryFactoryBean
 
 	private static class GroupAdapterInitializer {
 
-		private static final String REST_CLIENT_HTTP_SERVICE_GROUP_ADAPTER = "org.springframework.web.client.support.RestClientHttpServiceGroupAdapter";
+		private static final String REST_CLIENT_HTTP_SERVICE_GROUP_ADAPTER =
+				"org.springframework.web.client.support.RestClientHttpServiceGroupAdapter";
 
-		private static final String WEB_CLIENT_HTTP_SERVICE_GROUP_ADAPTER = "org.springframework.web.reactive.function.client.support.WebClientHttpServiceGroupAdapter";
+		private static final String WEB_CLIENT_HTTP_SERVICE_GROUP_ADAPTER =
+				"org.springframework.web.reactive.function.client.support.WebClientHttpServiceGroupAdapter";
 
 		static Map<HttpServiceGroup.ClientType, HttpServiceGroupAdapter<?>> initGroupAdapters() {
 			Map<HttpServiceGroup.ClientType, HttpServiceGroupAdapter<?>> map = new LinkedHashMap<>(2);
-
 			addGroupAdapter(map, HttpServiceGroup.ClientType.REST_CLIENT, REST_CLIENT_HTTP_SERVICE_GROUP_ADAPTER);
 			addGroupAdapter(map, HttpServiceGroup.ClientType.WEB_CLIENT, WEB_CLIENT_HTTP_SERVICE_GROUP_ADAPTER);
-
 			return map;
 		}
 
@@ -158,22 +156,24 @@ public final class HttpServiceProxyRegistryFactoryBean
 
 
 	/**
-	 * {@link HttpServiceGroup} that creates client proxies.
+	 * Wraps the declared HttpServiceGroup, and helps to configure its client and proxy factory.
 	 */
-	private static final class ProxyHttpServiceGroup implements HttpServiceGroup {
+	private static final class ConfigurableGroup {
 
-		private final HttpServiceGroup declaredGroup;
+		private final HttpServiceGroup group;
 
 		private final HttpServiceGroupAdapter<?> groupAdapter;
 
-		private final Object clientBuilder;
+		private @Nullable Object clientBuilder;
 
 		private final HttpServiceProxyFactory.Builder proxyFactoryBuilder = HttpServiceProxyFactory.builder();
 
-		ProxyHttpServiceGroup(HttpServiceGroup group) {
-			this.declaredGroup = group;
+		ConfigurableGroup(HttpServiceGroup group, @Nullable StringValueResolver valueResolver) {
+			this.group = group;
 			this.groupAdapter = getGroupAdapter(group.clientType());
-			this.clientBuilder = this.groupAdapter.createClientBuilder();
+			if (valueResolver != null) {
+				this.proxyFactoryBuilder.embeddedValueResolver(valueResolver);
+			}
 		}
 
 		private static HttpServiceGroupAdapter<?> getGroupAdapter(HttpServiceGroup.ClientType clientType) {
@@ -182,36 +182,45 @@ public final class HttpServiceProxyRegistryFactoryBean
 			return adapter;
 		}
 
-		@Override
 		public String name() {
-			return this.declaredGroup.name();
+			return this.group.name();
 		}
 
-		@Override
-		public Set<Class<?>> httpServiceTypes() {
-			return this.declaredGroup.httpServiceTypes();
+		HttpServiceGroup httpServiceGroup() {
+			return this.group;
 		}
 
-		@Override
-		public ClientType clientType() {
-			return this.declaredGroup.clientType();
+		public <CB> void applyClientCallback(HttpServiceGroupConfigurer.ClientCallback<CB> callback) {
+			callback.withClient(this.group, getClientBuilder());
+		}
+
+		public <CB> void applyClientCallback(HttpServiceGroupConfigurer.InitializingClientCallback<CB> callback) {
+			Assert.state(this.clientBuilder == null, "Client builder already initialized");
+			this.clientBuilder = callback.initClient(this.group);
+		}
+
+		public void applyProxyFactoryCallback(HttpServiceGroupConfigurer.ProxyFactoryCallback callback) {
+			callback.withProxyFactory(this.group, this.proxyFactoryBuilder);
+		}
+
+		public <CB> void applyGroupCallback(HttpServiceGroupConfigurer.GroupCallback<CB> callback) {
+			callback.withGroup(this.group, getClientBuilder(), this.proxyFactoryBuilder);
 		}
 
 		@SuppressWarnings("unchecked")
-		public <CB> void applyConfigurer(HttpServiceGroupConfigurer.GroupCallback<CB> callback) {
-			callback.withGroup(this, (CB) this.clientBuilder, this.proxyFactoryBuilder);
+		private <CB> CB getClientBuilder() {
+			if (this.clientBuilder == null) {
+				this.clientBuilder = this.groupAdapter.createClientBuilder();
+			}
+			return (CB) this.clientBuilder;
 		}
 
 		public Map<Class<?>, Object> createProxies() {
-			Map<Class<?>, Object> map = new LinkedHashMap<>(httpServiceTypes().size());
-			HttpServiceProxyFactory factory = this.proxyFactoryBuilder.exchangeAdapter(initExchangeAdapter()).build();
-			httpServiceTypes().forEach(type -> map.put(type, factory.createClient(type)));
+			Map<Class<?>, Object> map = new LinkedHashMap<>(this.group.httpServiceTypes().size());
+			HttpExchangeAdapter adapter = this.groupAdapter.createExchangeAdapter(getClientBuilder());
+			HttpServiceProxyFactory factory = this.proxyFactoryBuilder.exchangeAdapter(adapter).build();
+			this.group.httpServiceTypes().forEach(type -> map.put(type, factory.createClient(type)));
 			return map;
-		}
-
-		@SuppressWarnings("unchecked")
-		private <CB> HttpExchangeAdapter initExchangeAdapter() {
-			return ((HttpServiceGroupAdapter<CB>) this.groupAdapter).createExchangeAdapter((CB) this.clientBuilder);
 		}
 
 		@Override
@@ -227,16 +236,16 @@ public final class HttpServiceProxyRegistryFactoryBean
 	 */
 	private static final class DefaultGroups<CB> implements HttpServiceGroupConfigurer.Groups<CB> {
 
-		private final Set<ProxyHttpServiceGroup> groups;
+		private final Set<ConfigurableGroup> groups;
 
-		private final Predicate<HttpServiceGroup> defaultFilter;
+		private final Predicate<ConfigurableGroup> clientTypeFilter;
 
-		private Predicate<HttpServiceGroup> filter;
+		private Predicate<ConfigurableGroup> filter;
 
-		DefaultGroups(Set<ProxyHttpServiceGroup> groups, HttpServiceGroup.ClientType clientType) {
+		DefaultGroups(Set<ConfigurableGroup> groups, HttpServiceGroup.ClientType clientType) {
 			this.groups = groups;
-			this.defaultFilter = (group -> group.clientType().equals(clientType));
-			this.filter = this.defaultFilter;
+			this.clientTypeFilter = (group -> group.httpServiceGroup().clientType().equals(clientType));
+			this.filter = this.clientTypeFilter;
 		}
 
 		@Override
@@ -246,24 +255,34 @@ public final class HttpServiceProxyRegistryFactoryBean
 
 		@Override
 		public HttpServiceGroupConfigurer.Groups<CB> filter(Predicate<HttpServiceGroup> predicate) {
-			this.filter = this.filter.and(predicate);
+			this.filter = this.filter.and(group -> predicate.test(group.httpServiceGroup()));
 			return this;
 		}
 
 		@Override
 		public void forEachClient(HttpServiceGroupConfigurer.ClientCallback<CB> callback) {
-			forEachGroup((group, clientBuilder, factoryBuilder) -> callback.withClient(group, clientBuilder));
+			filterAndReset().forEach(group -> group.applyClientCallback(callback));
+		}
+
+		@Override
+		public void forEachClient(HttpServiceGroupConfigurer.InitializingClientCallback<CB> callback) {
+			filterAndReset().forEach(group -> group.applyClientCallback(callback));
 		}
 
 		@Override
 		public void forEachProxyFactory(HttpServiceGroupConfigurer.ProxyFactoryCallback callback) {
-			forEachGroup((group, clientBuilder, factoryBuilder) -> callback.withProxyFactory(group, factoryBuilder));
+			filterAndReset().forEach(group -> group.applyProxyFactoryCallback(callback));
 		}
 
 		@Override
 		public void forEachGroup(HttpServiceGroupConfigurer.GroupCallback<CB> callback) {
-			this.groups.stream().filter(this.filter).forEach(group -> group.applyConfigurer(callback));
-			this.filter = this.defaultFilter; // reset the filter (terminal method)
+			filterAndReset().forEach(group -> group.applyGroupCallback(callback));
+		}
+
+		private Stream<ConfigurableGroup> filterAndReset() {
+			Stream<ConfigurableGroup> stream = this.groups.stream().filter(this.filter);
+			this.filter = this.clientTypeFilter;
+			return stream;
 		}
 	}
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.tags.form;
@@ -32,7 +21,7 @@ import org.dom4j.io.SAXReader;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
-import org.springframework.beans.testfixture.beans.Colour;
+import org.springframework.beans.testfixture.beans.Color;
 import org.springframework.beans.testfixture.beans.Pet;
 import org.springframework.beans.testfixture.beans.TestBean;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -54,6 +43,7 @@ class CheckboxTagTests extends AbstractFormTagTests {
 	private TestBean bean;
 
 	@Override
+	@SuppressWarnings("serial")
 	protected void onSetUp() {
 		this.tag = new CheckboxTag() {
 			@Override
@@ -447,8 +437,8 @@ class CheckboxTagTests extends AbstractFormTagTests {
 	}
 
 	@Test
-	void collectionOfColoursSelected() throws Exception {
-		this.tag.setPath("otherColours");
+	void collectionOfColorsSelected() throws Exception {
+		this.tag.setPath("otherColors");
 		this.tag.setValue("RED");
 
 		int result = this.tag.doStartTag();
@@ -464,13 +454,13 @@ class CheckboxTagTests extends AbstractFormTagTests {
 		Element checkboxElement = document.getRootElement().elements().get(0);
 		assertThat(checkboxElement.getName()).isEqualTo("input");
 		assertThat(checkboxElement.attribute("type").getValue()).isEqualTo("checkbox");
-		assertThat(checkboxElement.attribute("name").getValue()).isEqualTo("otherColours");
+		assertThat(checkboxElement.attribute("name").getValue()).isEqualTo("otherColors");
 		assertThat(checkboxElement.attribute("checked").getValue()).isEqualTo("checked");
 	}
 
 	@Test
-	void collectionOfColoursNotSelected() throws Exception {
-		this.tag.setPath("otherColours");
+	void collectionOfColorsNotSelected() throws Exception {
+		this.tag.setPath("otherColors");
 		this.tag.setValue("PURPLE");
 
 		int result = this.tag.doStartTag();
@@ -486,7 +476,7 @@ class CheckboxTagTests extends AbstractFormTagTests {
 		Element checkboxElement = document.getRootElement().elements().get(0);
 		assertThat(checkboxElement.getName()).isEqualTo("input");
 		assertThat(checkboxElement.attribute("type").getValue()).isEqualTo("checkbox");
-		assertThat(checkboxElement.attribute("name").getValue()).isEqualTo("otherColours");
+		assertThat(checkboxElement.attribute("name").getValue()).isEqualTo("otherColors");
 		assertThat(checkboxElement.attribute("checked")).isNull();
 	}
 
@@ -659,10 +649,7 @@ class CheckboxTagTests extends AbstractFormTagTests {
 
 	@Override
 	protected TestBean createTestBean() {
-		List colours = new ArrayList();
-		colours.add(Colour.BLUE);
-		colours.add(Colour.RED);
-		colours.add(Colour.GREEN);
+		List colors = List.of(Color.BLUE, Color.RED, Color.GREEN);
 
 		List pets = new ArrayList();
 		pets.add(new Pet("Rudiger"));
@@ -684,7 +671,7 @@ class CheckboxTagTests extends AbstractFormTagTests {
 		this.bean.setSomeBoolean(Boolean.TRUE);
 		this.bean.setStringArray(new String[] {"bar", "foo"});
 		this.bean.setSomeIntegerArray(new Integer[] {2, 1});
-		this.bean.setOtherColours(colours);
+		this.bean.setOtherColors(colors);
 		this.bean.setPets(pets);
 		this.bean.setSomeList(someList);
 		this.bean.setSomeMap(someMap);

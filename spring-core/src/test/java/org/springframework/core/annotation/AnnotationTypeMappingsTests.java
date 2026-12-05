@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.annotation;
@@ -28,8 +17,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
-
-import javax.annotation.Nullable;
 
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +35,13 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
  * @author Sam Brannen
  */
 class AnnotationTypeMappingsTests {
+
+	@Test
+	void forAnnotationTypeWhenCalledTwiceReturnsCachedInstance() {
+		AnnotationTypeMappings first = AnnotationTypeMappings.forAnnotationType(SimpleAnnotation.class);
+		AnnotationTypeMappings second = AnnotationTypeMappings.forAnnotationType(SimpleAnnotation.class);
+		assertThat(second).isSameAs(first);
+	}
 
 	@Test
 	void forAnnotationTypeWhenNoMetaAnnotationsReturnsMappings() {
@@ -104,7 +98,7 @@ class AnnotationTypeMappingsTests {
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(AliasForWithBothValueAndAttribute.class))
 				.withMessage("In @AliasFor declared on attribute 'test' in annotation [%s], attribute 'attribute' " +
 						"and its alias 'value' are present with values of 'foo' and 'bar', but only one is permitted.",
-						AliasForWithBothValueAndAttribute.class.getName());
+						AliasForWithBothValueAndAttribute.class.getCanonicalName());
 	}
 
 	@Test
@@ -113,7 +107,7 @@ class AnnotationTypeMappingsTests {
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(AliasForToSelfNonExistingAttribute.class))
 				.withMessage("@AliasFor declaration on attribute 'test' in annotation [%s] " +
 						"declares an alias for 'missing' which is not present.",
-						AliasForToSelfNonExistingAttribute.class.getName());
+						AliasForToSelfNonExistingAttribute.class.getCanonicalName());
 	}
 
 	@Test
@@ -121,8 +115,8 @@ class AnnotationTypeMappingsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(AliasForToOtherNonExistingAttribute.class))
 				.withMessage("Attribute 'test' in annotation [%s] is declared as an @AliasFor nonexistent " +
-						"attribute 'missing' in annotation [%s].", AliasForToOtherNonExistingAttribute.class.getName(),
-						AliasForToOtherNonExistingAttributeTarget.class.getName());
+						"attribute 'missing' in annotation [%s].", AliasForToOtherNonExistingAttribute.class.getCanonicalName(),
+						AliasForToOtherNonExistingAttributeTarget.class.getCanonicalName());
 	}
 
 	@Test
@@ -131,7 +125,7 @@ class AnnotationTypeMappingsTests {
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(AliasForToSelf.class))
 				.withMessage("@AliasFor declaration on attribute 'test' in annotation [%s] points to itself. " +
 						"Specify 'annotation' to point to a same-named attribute on a meta-annotation.",
-						AliasForToSelf.class.getName());
+						AliasForToSelf.class.getCanonicalName());
 	}
 
 	@Test
@@ -149,13 +143,13 @@ class AnnotationTypeMappingsTests {
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(AliasForWithIncompatibleReturnTypes.class))
 				.withMessage("Misconfigured aliases: attribute 'test' in annotation [%s] and attribute 'test' " +
 						"in annotation [%s] must declare the same return type.",
-						AliasForWithIncompatibleReturnTypes.class.getName(),
-						AliasForWithIncompatibleReturnTypesTarget.class.getName());
+						AliasForWithIncompatibleReturnTypes.class.getCanonicalName(),
+						AliasForWithIncompatibleReturnTypesTarget.class.getCanonicalName());
 	}
 
 	@Test
 	void forAnnotationTypeWhenAliasForToSelfAnnotatedToOtherAttribute() {
-		String annotationType = AliasForToSelfAnnotatedToOtherAttribute.class.getName();
+		String annotationType = AliasForToSelfAnnotatedToOtherAttribute.class.getCanonicalName();
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(AliasForToSelfAnnotatedToOtherAttribute.class))
 				.withMessage("Attribute 'b' in annotation [%1$s] must be declared as an @AliasFor attribute 'a' in " +
@@ -169,8 +163,8 @@ class AnnotationTypeMappingsTests {
 	}
 
 	private void assertMixedImplicitAndExplicitAliases(Class<? extends Annotation> annotationType, String overriddenAttribute) {
-		String annotationName = annotationType.getName();
-		String metaAnnotationName = AliasPair.class.getName();
+		String annotationName = annotationType.getCanonicalName();
+		String metaAnnotationName = AliasPair.class.getCanonicalName();
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(annotationType))
 				.withMessage("Attribute 'b' in annotation [" + annotationName +
@@ -182,8 +176,8 @@ class AnnotationTypeMappingsTests {
 	void forAnnotationTypeWhenAliasForNonMetaAnnotated() {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(AliasForNonMetaAnnotated.class))
-				.withMessage("@AliasFor declaration on attribute 'test' in annotation [" + AliasForNonMetaAnnotated.class.getName() +
-						"] declares an alias for attribute 'test' in annotation [" + AliasForNonMetaAnnotatedTarget.class.getName() +
+				.withMessage("@AliasFor declaration on attribute 'test' in annotation [" + AliasForNonMetaAnnotated.class.getCanonicalName() +
+						"] declares an alias for attribute 'test' in annotation [" + AliasForNonMetaAnnotatedTarget.class.getCanonicalName() +
 						"] which is not meta-present.");
 	}
 
@@ -191,8 +185,8 @@ class AnnotationTypeMappingsTests {
 	void forAnnotationTypeWhenAliasForSelfWithDifferentDefaults() {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(AliasForSelfWithDifferentDefaults.class))
-				.withMessage("Misconfigured aliases: attribute 'a' in annotation [" + AliasForSelfWithDifferentDefaults.class.getName() +
-						"] and attribute 'b' in annotation [" + AliasForSelfWithDifferentDefaults.class.getName() +
+				.withMessage("Misconfigured aliases: attribute 'a' in annotation [" + AliasForSelfWithDifferentDefaults.class.getCanonicalName() +
+						"] and attribute 'b' in annotation [" + AliasForSelfWithDifferentDefaults.class.getCanonicalName() +
 						"] must declare the same default value.");
 	}
 
@@ -200,8 +194,8 @@ class AnnotationTypeMappingsTests {
 	void forAnnotationTypeWhenAliasForSelfWithMissingDefault() {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(AliasForSelfWithMissingDefault.class))
-				.withMessage("Misconfigured aliases: attribute 'a' in annotation [" + AliasForSelfWithMissingDefault.class.getName() +
-						"] and attribute 'b' in annotation [" + AliasForSelfWithMissingDefault.class.getName() +
+				.withMessage("Misconfigured aliases: attribute 'a' in annotation [" + AliasForSelfWithMissingDefault.class.getCanonicalName() +
+						"] and attribute 'b' in annotation [" + AliasForSelfWithMissingDefault.class.getCanonicalName() +
 						"] must declare default values.");
 	}
 
@@ -209,8 +203,8 @@ class AnnotationTypeMappingsTests {
 	void forAnnotationTypeWhenAliasWithExplicitMirrorAndDifferentDefaults() {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> AnnotationTypeMappings.forAnnotationType(AliasWithExplicitMirrorAndDifferentDefaults.class))
-				.withMessage("Misconfigured aliases: attribute 'a' in annotation [" + AliasWithExplicitMirrorAndDifferentDefaults.class.getName() +
-						"] and attribute 'c' in annotation [" + AliasWithExplicitMirrorAndDifferentDefaults.class.getName() +
+				.withMessage("Misconfigured aliases: attribute 'a' in annotation [" + AliasWithExplicitMirrorAndDifferentDefaults.class.getCanonicalName() +
+						"] and attribute 'c' in annotation [" + AliasWithExplicitMirrorAndDifferentDefaults.class.getCanonicalName() +
 						"] must declare the same default value.");
 	}
 
@@ -354,8 +348,8 @@ class AnnotationTypeMappingsTests {
 		AnnotationTypeMapping mapping = AnnotationTypeMappings.forAnnotationType(AliasPair.class).get(0);
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> resolveMirrorSets(mapping, WithDifferentValueAliasPair.class, AliasPair.class))
-				.withMessage("Different @AliasFor mirror values for annotation [" + AliasPair.class.getName() + "] declared on " +
-						WithDifferentValueAliasPair.class.getName() +
+				.withMessage("Different @AliasFor mirror values for annotation [" + AliasPair.class.getCanonicalName() +
+						"] declared on " + WithDifferentValueAliasPair.class.getName() +
 						"; attribute 'a' and its alias 'b' are declared with values of [test1] and [test2].");
 	}
 
@@ -442,7 +436,7 @@ class AnnotationTypeMappingsTests {
 		return result;
 	}
 
-	private @Nullable Method getAliasMapping(AnnotationTypeMapping mapping, int attributeIndex) {
+	private Method getAliasMapping(AnnotationTypeMapping mapping, int attributeIndex) {
 		int mapped = mapping.getAliasMapping(attributeIndex);
 		return mapped != -1 ? mapping.getRoot().getAttributes().get(mapped) : null;
 	}

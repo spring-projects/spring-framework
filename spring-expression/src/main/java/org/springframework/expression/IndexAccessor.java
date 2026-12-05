@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression;
@@ -29,6 +18,17 @@ import org.jspecify.annotations.Nullable;
  * <p>An index accessor can specify an array of
  * {@linkplain #getSpecificTargetClasses() target classes} for which it should be
  * called. See {@link TargetedAccessor} for details.
+ *
+ * <p>SpEL infrastructure may cache an {@code IndexAccessor} instance on a per-node
+ * basis once it has successfully served a read or write for a given index and target
+ * type, in order to avoid repeatedly invoking {@link #canRead}/{@link #canWrite} on
+ * every registered accessor for subsequent evaluations of that node. Before reusing a
+ * cached instance, SpEL confirms that it is still registered with the current
+ * {@link EvaluationContext}. Consequently, {@link #canRead}, {@link #canWrite},
+ * {@link #read}, and {@link #write} should behave consistently for a given
+ * {@code (context, target type, index)} combination for as long as the accessor remains
+ * registered with a context, since a change in behavior may not be observed until the
+ * accessor is re-selected from scratch.
  *
  * @author Jackmiking Lee
  * @author Sam Brannen

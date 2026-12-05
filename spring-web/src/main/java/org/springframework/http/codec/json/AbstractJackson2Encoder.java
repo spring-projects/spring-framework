@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.json;
@@ -28,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import com.fasterxml.jackson.core.JsonEncoding;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.util.BufferRecycler;
 import com.fasterxml.jackson.core.util.ByteArrayBuilder;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -171,7 +161,8 @@ public abstract class AbstractJackson2Encoder extends Jackson2CodecSupport imple
 				}
 
 				ObjectWriter writer = createObjectWriter(mapper, elementType, mimeType, null, hintsToUse);
-				ByteArrayBuilder byteBuilder = new ByteArrayBuilder(writer.getFactory()._getBufferRecycler());
+				BufferRecycler recycler = writer.getFactory()._getBufferRecycler();
+				ByteArrayBuilder byteBuilder = new ByteArrayBuilder(recycler);
 				JsonEncoding encoding = getJsonEncoding(mimeType);
 				JsonGenerator generator = mapper.getFactory().createGenerator(byteBuilder, encoding);
 				SequenceWriter sequenceWriter = writer.writeValues(generator);
@@ -216,6 +207,11 @@ public abstract class AbstractJackson2Encoder extends Jackson2CodecSupport imple
 							catch (IOException ex) {
 								logger.error("Could not close Encoder resources", ex);
 							}
+							finally {
+								// Release strictly after the generator and builder are done: the
+								// recycler returns to a concurrent pool and may be reused at once.
+								recycler.releaseToPool();
+							}
 						});
 			}
 			catch (IOException ex) {
@@ -247,7 +243,8 @@ public abstract class AbstractJackson2Encoder extends Jackson2CodecSupport imple
 			writer = writer.with(filters);
 		}
 
-		ByteArrayBuilder byteBuilder = new ByteArrayBuilder(writer.getFactory()._getBufferRecycler());
+		BufferRecycler recycler = writer.getFactory()._getBufferRecycler();
+		ByteArrayBuilder byteBuilder = new ByteArrayBuilder(recycler);
 		try {
 			JsonEncoding encoding = getJsonEncoding(mimeType);
 
@@ -276,6 +273,7 @@ public abstract class AbstractJackson2Encoder extends Jackson2CodecSupport imple
 		}
 		finally {
 			byteBuilder.release();
+			recycler.releaseToPool();
 		}
 	}
 

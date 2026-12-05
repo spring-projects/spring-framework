@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.samples.client.standalone;
@@ -58,10 +47,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * @author Rossen Stoyanchev
  */
-public class FilterTests {
+class FilterTests {
 
 	@Test
-	public void whenFiltersCompleteMvcProcessesRequest() throws Exception {
+	void whenFiltersCompleteMvcProcessesRequest() throws Exception {
 		WebTestClient client = MockMvcWebTestClient.bindToController(new PersonController())
 				.filters(new ContinueFilter())
 				.build();
@@ -81,7 +70,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filtersProcessRequest() {
+	void filtersProcessRequest() {
 		WebTestClient client = MockMvcWebTestClient.bindToController(new PersonController())
 				.filters(new ContinueFilter(), new RedirectFilter())
 				.build();
@@ -93,7 +82,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filterMappedBySuffix() {
+	void filterMappedBySuffix() {
 		WebTestClient client = MockMvcWebTestClient.bindToController(new PersonController())
 				.filter(new RedirectFilter(), "*.html")
 				.build();
@@ -105,7 +94,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filterWithExactMapping() {
+	void filterWithExactMapping() {
 		WebTestClient client = MockMvcWebTestClient.bindToController(new PersonController())
 				.filter(new RedirectFilter(), "/p", "/persons")
 				.build();
@@ -117,7 +106,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filterSkipped() throws Exception {
+	void filterSkipped() throws Exception {
 		WebTestClient client = MockMvcWebTestClient.bindToController(new PersonController())
 				.filter(new RedirectFilter(), "/p", "/person")
 				.build();
@@ -138,7 +127,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filterWrapsRequestResponse() throws Exception {
+	void filterWrapsRequestResponse() throws Exception {
 		WebTestClient client = MockMvcWebTestClient.bindToController(new PersonController())
 				.filter(new WrappingRequestResponseFilter())
 				.build();
@@ -152,7 +141,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filterWrapsRequestResponseAndPerformsAsyncDispatch() {
+	void filterWrapsRequestResponseAndPerformsAsyncDispatch() {
 		WebTestClient client = MockMvcWebTestClient.bindToController(new PersonController())
 				.filters(new WrappingRequestResponseFilter(), new ShallowEtagHeaderFilter())
 				.build();

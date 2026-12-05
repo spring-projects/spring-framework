@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core;
@@ -221,6 +210,26 @@ class SimpleAliasRegistryTests {
 				.isThrownBy(() -> registry.resolveAliases(valueResolver))
 				.withMessage("Cannot register resolved alias '%s' (original: '%s') for name '%s': " +
 						"It is already registered for name '%s'.", ALIAS2, ALIAS1, NAME1, NAME2);
+	}
+
+	@Test
+	void resolveAliasesWithPlaceholderReplacementCircularReference() {
+		StringValueResolver valueResolver = new StubStringValueResolver(Map.of(NAME1, ALIAS2));
+
+		registerAlias(NAME1, ALIAS1);
+		registerAlias(ALIAS1, ALIAS2);
+
+		// Original state:
+		// ALIAS1 -> NAME1
+		// ALIAS2 -> ALIAS1
+
+		// State after processing original entry (ALIAS1 -> NAME1):
+		// ALIAS1 -> ALIAS2 --> Circular reference: ALIAS2 already points to ALIAS1
+		// ALIAS2 -> ALIAS1
+
+		assertThatIllegalStateException()
+				.isThrownBy(() -> registry.resolveAliases(valueResolver))
+				.withMessageContaining("'%s' is a direct or indirect alias for '%s'", ALIAS2, ALIAS1);
 	}
 
 	@ParameterizedTest

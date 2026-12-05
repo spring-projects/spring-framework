@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.setup;
@@ -39,19 +28,19 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
  * @author Sam Brannen
  * @author Stephane Nicoll
  */
-public class DefaultMockMvcBuilderTests {
+class DefaultMockMvcBuilderTests {
 
 	private final MockServletContext servletContext = new MockServletContext();
 
 	@Test
-	public void webAppContextSetupWithNullWac() {
+	void webAppContextSetupWithNullWac() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				webAppContextSetup(null))
 			.withMessage("WebApplicationContext is required");
 	}
 
 	@Test
-	public void webAppContextSetupWithNullServletContext() {
+	void webAppContextSetupWithNullServletContext() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				webAppContextSetup(new StubWebApplicationContext(null)))
 			.withMessage("WebApplicationContext must have a ServletContext");
@@ -61,7 +50,7 @@ public class DefaultMockMvcBuilderTests {
 	 * See SPR-12553 and SPR-13075.
 	 */
 	@Test
-	public void rootWacServletContainerAttributePreviouslySet() {
+	void rootWacServletContainerAttributePreviouslySet() {
 		StubWebApplicationContext child = new StubWebApplicationContext(this.servletContext);
 		this.servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, child);
 
@@ -73,7 +62,7 @@ public class DefaultMockMvcBuilderTests {
 	 * See SPR-12553 and SPR-13075.
 	 */
 	@Test
-	public void rootWacServletContainerAttributePreviouslySetWithContextHierarchy() {
+	void rootWacServletContainerAttributePreviouslySetWithContextHierarchy() {
 		StubWebApplicationContext root = new StubWebApplicationContext(this.servletContext);
 
 		this.servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, root);
@@ -90,7 +79,7 @@ public class DefaultMockMvcBuilderTests {
 	 * See SPR-12553 and SPR-13075.
 	 */
 	@Test
-	public void rootWacServletContainerAttributeNotPreviouslySet() {
+	void rootWacServletContainerAttributeNotPreviouslySet() {
 		StubWebApplicationContext root = new StubWebApplicationContext(this.servletContext);
 		DefaultMockMvcBuilder builder = webAppContextSetup(root);
 		WebApplicationContext wac = builder.initWebAppContext();
@@ -102,7 +91,7 @@ public class DefaultMockMvcBuilderTests {
 	 * See SPR-12553 and SPR-13075.
 	 */
 	@Test
-	public void rootWacServletContainerAttributeNotPreviouslySetWithContextHierarchy() {
+	void rootWacServletContainerAttributeNotPreviouslySetWithContextHierarchy() {
 		StaticApplicationContext ear = new StaticApplicationContext();
 		StaticWebApplicationContext root = new StaticWebApplicationContext();
 		root.setParent(ear);
@@ -124,7 +113,7 @@ public class DefaultMockMvcBuilderTests {
 	 * See /SPR-14277
 	 */
 	@Test
-	public void dispatcherServletCustomizer() {
+	void dispatcherServletCustomizer() {
 		StubWebApplicationContext root = new StubWebApplicationContext(this.servletContext);
 		DefaultMockMvcBuilder builder = webAppContextSetup(root);
 		builder.addDispatcherServletCustomizer(ds -> ds.setContextId("test-id"));
@@ -136,7 +125,7 @@ public class DefaultMockMvcBuilderTests {
 	}
 
 	@Test
-	public void dispatcherServletCustomizerProcessedInOrder() {
+	void dispatcherServletCustomizerProcessedInOrder() {
 		StubWebApplicationContext root = new StubWebApplicationContext(this.servletContext);
 		DefaultMockMvcBuilder builder = webAppContextSetup(root);
 		builder.addDispatcherServletCustomizer(ds -> ds.setContextId("test-id"));

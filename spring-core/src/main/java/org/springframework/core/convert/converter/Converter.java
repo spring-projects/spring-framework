@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.convert.converter;
@@ -29,12 +18,13 @@ import org.springframework.util.Assert;
  *
  * @author Keith Donald
  * @author Josh Cummings
+ * @author Sebastien Deleuze
  * @since 3.0
  * @param <S> the source type
- * @param <T> the target type
+ * @param <T> the target type (potentially {@code null})
  */
 @FunctionalInterface
-public interface Converter<S, T> {
+public interface Converter<S, T extends @Nullable Object> {
 
 	/**
 	 * Convert the source object of type {@code S} to target type {@code T}.
@@ -42,7 +32,7 @@ public interface Converter<S, T> {
 	 * @return the converted object, which must be an instance of {@code T} (potentially {@code null})
 	 * @throws IllegalArgumentException if the source cannot be converted to the desired target type
 	 */
-	@Nullable T convert(S source);
+	T convert(S source);
 
 	/**
 	 * Construct a composed {@link Converter} that first applies this {@link Converter}
@@ -56,7 +46,7 @@ public interface Converter<S, T> {
 	 * and then applies the {@code after} {@link Converter}
 	 * @since 5.3
 	 */
-	default <U> Converter<S, U> andThen(Converter<? super T, ? extends U> after) {
+	default <U> Converter<S, @Nullable U> andThen(Converter<? super T, ? extends @Nullable U> after) {
 		Assert.notNull(after, "'after' Converter must not be null");
 		return (S s) -> {
 			T initialResult = convert(s);

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.view.freemarker;
@@ -86,11 +75,11 @@ import org.springframework.web.servlet.view.AbstractTemplateView;
  * {@code "text/html;charset=UTF-8"}. When using {@link FreeMarkerViewResolver}
  * to create the view for you, set the
  * {@linkplain FreeMarkerViewResolver#setContentType(String) content type}
- * directly in the {@code FreeMarkerViewResolver}; however, as of Spring Framework
- * 6.2, it is no longer necessary to explicitly set the content type in the
- * {@code FreeMarkerViewResolver} if you have set an explicit encoding via either
- * {@link #setEncoding(String)}, {@link FreeMarkerConfigurer#setDefaultEncoding(String)},
- * or {@link Configuration#setDefaultEncoding(String)}.
+ * directly in the {@code FreeMarkerViewResolver}; however, it is not necessary to
+ * explicitly set the content type in the {@code FreeMarkerViewResolver} if you have
+ * set an explicit encoding via either {@link #setEncoding(String)},
+ * {@link FreeMarkerConfigurer#setDefaultEncoding(String)}, or
+ * {@link Configuration#setDefaultEncoding(String)}.
  *
  * <p>Note: Spring's FreeMarker support requires FreeMarker 2.3.33 or higher.
  *
@@ -117,6 +106,17 @@ public class FreeMarkerView extends AbstractTemplateView {
 
 
 	/**
+	 * Set the {@link Charset} used to decode byte sequences to character sequences
+	 * when reading the FreeMarker template file for this view.
+	 * <p>See {@link #setEncoding(String)} for details.
+	 * @since 6.2
+	 * @see java.nio.charset.StandardCharsets
+	 */
+	public void setCharset(@Nullable Charset charset) {
+		this.encoding = (charset != null ? charset.name() : null);
+	}
+
+	/**
 	 * Set the encoding used to decode byte sequences to character sequences when
 	 * reading the FreeMarker template file for this view.
 	 * <p>Defaults to {@code null} to signal that the FreeMarker
@@ -138,17 +138,6 @@ public class FreeMarkerView extends AbstractTemplateView {
 	 */
 	public void setEncoding(@Nullable String encoding) {
 		this.encoding = encoding;
-	}
-
-	/**
-	 * Set the {@link Charset} used to decode byte sequences to character sequences
-	 * when reading the FreeMarker template file for this view.
-	 * <p>See {@link #setEncoding(String)} for details.
-	 * @since 6.2
-	 * @see java.nio.charset.StandardCharsets
-	 */
-	public void setCharset(@Nullable Charset charset) {
-		this.encoding = (charset != null ? charset.name() : null);
 	}
 
 	/**
@@ -413,8 +402,9 @@ public class FreeMarkerView extends AbstractTemplateView {
 	 * @see #setEncoding(String)
 	 */
 	protected Template getTemplate(String name, Locale locale) throws IOException {
-		return (getEncoding() != null ?
-				obtainConfiguration().getTemplate(name, locale, getEncoding()) :
+		String encoding = getEncoding();
+		return (encoding != null ?
+				obtainConfiguration().getTemplate(name, locale, encoding) :
 				obtainConfiguration().getTemplate(name, locale));
 	}
 

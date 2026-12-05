@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec;
@@ -22,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import kotlinx.serialization.KSerializer;
 import kotlinx.serialization.StringFormat;
@@ -36,6 +26,7 @@ import org.springframework.core.codec.Encoder;
 import org.springframework.core.codec.EncodingException;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferFactory;
+import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.MediaType;
 import org.springframework.util.MimeType;
 
@@ -43,9 +34,11 @@ import org.springframework.util.MimeType;
  * Abstract base class for {@link Encoder} implementations that defer to Kotlin
  * {@linkplain StringFormat string serializers}.
  *
- * <p>As of Spring Framework 7.0,
- * <a href="https://github.com/Kotlin/kotlinx.serialization/blob/master/docs/polymorphism.md#open-polymorphism">open polymorphism</a>
- * is supported.
+ * <p>As of Spring Framework 7.0, by default it only encodes types annotated with
+ * {@link kotlinx.serialization.Serializable @Serializable} at type or generics level
+ * since it allows combined usage with other general purpose encoders without conflicts.
+ * Alternative constructors with a {@code Predicate<ResolvableType>} parameter can be used
+ * to customize this behavior.
  *
  * @author Sebastien Deleuze
  * @author Iain Henderson
@@ -65,8 +58,25 @@ public abstract class KotlinSerializationStringEncoder<T extends StringFormat> e
 	private final CharSequenceEncoder charSequenceEncoder = CharSequenceEncoder.allMimeTypes();
 	private final Set<MimeType> streamingMediaTypes = new HashSet<>();
 
+
+	/**
+	 * Creates a new instance with the given format and supported mime types
+	 * which only encodes types annotated with
+	 * {@link kotlinx.serialization.Serializable @Serializable} at type or
+	 * generics level.
+	 */
 	protected KotlinSerializationStringEncoder(T format, MimeType... supportedMimeTypes) {
 		super(format, supportedMimeTypes);
+	}
+
+	/**
+	 * Creates a new instance with the given format and supported mime types
+	 * which only encodes types for which the specified predicate returns
+	 * {@code true}.
+	 * @since 7.0
+	 */
+	protected KotlinSerializationStringEncoder(T format, Predicate<ResolvableType> typePredicate, MimeType... supportedMimeTypes) {
+		super(format, typePredicate, supportedMimeTypes);
 	}
 
 	/**
@@ -81,7 +91,7 @@ public abstract class KotlinSerializationStringEncoder<T extends StringFormat> e
 
 	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
-		return canSerialize(elementType, mimeType);
+		return canSerialize(elementType, mimeType) && !String.class.isAssignableFrom(elementType.toClass());
 	}
 
 	@Override
@@ -116,14 +126,24 @@ public abstract class KotlinSerializationStringEncoder<T extends StringFormat> e
 			@Nullable Map<String, Object> hints, byte[] prefix, byte[] suffix) {
 
 		List<DataBuffer> buffers = new ArrayList<>(3);
-		if (prefix.length > 0) {
-			buffers.add(bufferFactory.allocateBuffer(prefix.length).write(prefix));
+		boolean release = true;
+		try {
+			if (prefix.length > 0) {
+				buffers.add(bufferFactory.allocateBuffer(prefix.length).write(prefix));
+			}
+			buffers.add(encodeValue(value, bufferFactory, valueType, mimeType, hints));
+			if (suffix.length > 0) {
+				buffers.add(bufferFactory.allocateBuffer(suffix.length).write(suffix));
+			}
+			DataBuffer result = bufferFactory.join(buffers);
+			release = false;
+			return result;
 		}
-		buffers.add(encodeValue(value, bufferFactory, valueType, mimeType, hints));
-		if (suffix.length > 0) {
-			buffers.add(bufferFactory.allocateBuffer(suffix.length).write(suffix));
+		finally {
+			if (release) {
+				buffers.forEach(DataBufferUtils::release);
+			}
 		}
-		return bufferFactory.join(buffers);
 	}
 
 	protected Flux<DataBuffer> encodeNonStream(Publisher<?> inputStream, DataBufferFactory bufferFactory,

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.json;
@@ -35,7 +24,6 @@ import org.jspecify.annotations.Nullable;
 
 import org.springframework.core.ResolvableType;
 import org.springframework.http.converter.GenericHttpMessageConverter;
-import org.springframework.test.http.HttpMessageContentConverter;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 
@@ -64,14 +52,14 @@ public abstract class AbstractJsonValueAssert<SELF extends AbstractJsonValueAsse
 
 	private final Failures failures = Failures.instance();
 
-	private final @Nullable HttpMessageContentConverter contentConverter;
+	private final @Nullable JsonConverterDelegate converterDelegate;
 
 
-	protected AbstractJsonValueAssert(@Nullable Object actual, Class<?> selfType,
-			@Nullable HttpMessageContentConverter contentConverter) {
+	protected AbstractJsonValueAssert(
+			@Nullable Object actual, Class<?> selfType, @Nullable JsonConverterDelegate converter) {
 
 		super(actual, selfType);
-		this.contentConverter = contentConverter;
+		this.converterDelegate = converter;
 	}
 
 
@@ -196,12 +184,12 @@ public abstract class AbstractJsonValueAssert<SELF extends AbstractJsonValueAsse
 	}
 
 	private <T> T convertToTargetType(Type targetType) {
-		if (this.contentConverter == null) {
+		if (this.converterDelegate == null) {
 			throw new IllegalStateException(
 					"No JSON message converter available to convert %s".formatted(actualToString()));
 		}
 		try {
-			return this.contentConverter.convertViaJson(this.actual, ResolvableType.forType(targetType));
+			return this.converterDelegate.map(this.actual, ResolvableType.forType(targetType));
 		}
 		catch (Exception ex) {
 			throw valueProcessingFailed("To convert successfully to:%n  %s%nBut it failed:%n  %s%n"

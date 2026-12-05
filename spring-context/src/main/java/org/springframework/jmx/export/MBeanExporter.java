@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jmx.export;
@@ -471,11 +460,29 @@ public class MBeanExporter extends MBeanRegistrationSupport implements MBeanExpo
 
 	@Override
 	public ObjectName registerManagedResource(Object managedResource) throws MBeanExportException {
+		return registerManagedResource(managedResource, (String) null);
+	}
+
+	/**
+	 * Register the supplied resource with JMX. If the resource is not a valid MBean already,
+	 * Spring will generate a management interface for it. The exact interface generated will
+	 * depend on the implementation and its configuration. This call also generates an
+	 * {@link ObjectName} for the managed resource and returns this to the caller.
+	 * @param managedResource the resource to expose via JMX
+	 * @param beanKey the corresponding bean key for {@link ObjectNamingStrategy} purposes
+	 * (making the generated {@code ObjectName} unique without the need for an identity key)
+	 * @return the {@link ObjectName} under which the resource was exposed
+	 * @throws MBeanExportException if Spring is unable to generate an {@link ObjectName}
+	 * or register the MBean
+	 * @since 7.0.7
+	 * @see ObjectNamingStrategy#getObjectName(Object, String)
+	 */
+	public ObjectName registerManagedResource(Object managedResource, @Nullable String beanKey) throws MBeanExportException {
 		Assert.notNull(managedResource, "Managed resource must not be null");
 		ObjectName objectName;
 		try {
-			objectName = getObjectName(managedResource, null);
-			if (this.ensureUniqueRuntimeObjectNames) {
+			objectName = getObjectName(managedResource, beanKey);
+			if (beanKey == null && this.ensureUniqueRuntimeObjectNames) {
 				objectName = JmxUtils.appendIdentityToObjectName(objectName, managedResource);
 			}
 		}

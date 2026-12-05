@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.samples.standalone.resultmatchers;
@@ -30,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.xml.Jaxb2RootElementHttpMessageConverter;
 import org.springframework.stereotype.Controller;
 import org.springframework.test.web.Person;
 import org.springframework.test.web.servlet.MockMvc;
@@ -57,7 +47,7 @@ import static org.springframework.web.bind.annotation.RequestMethod.HEAD;
  * @see ContentAssertionTests
  * @see XmlContentAssertionTests
  */
-public class XpathAssertionTests {
+class XpathAssertionTests {
 
 	private static final Map<String, String> musicNamespace =
 		Collections.singletonMap("ns", "https://example.org/music/people");
@@ -65,8 +55,9 @@ public class XpathAssertionTests {
 	private MockMvc mockMvc;
 
 	@BeforeEach
-	public void setup() throws Exception {
+	void setup() throws Exception {
 		this.mockMvc = standaloneSetup(new MusicController())
+				.setMessageConverters(new Jaxb2RootElementHttpMessageConverter())
 				.defaultRequest(get("/").accept(MediaType.APPLICATION_XML, MediaType.parseMediaType("application/xml;charset=UTF-8")))
 				.alwaysExpect(status().isOk())
 				.alwaysExpect(content().contentType(MediaType.parseMediaType("application/xml;charset=UTF-8")))
@@ -74,7 +65,7 @@ public class XpathAssertionTests {
 	}
 
 	@Test
-	public void testExists() throws Exception {
+	void exists() throws Exception {
 
 		String composer = "/ns:people/composers/composer[%s]";
 		String performer = "/ns:people/performers/performer[%s]";
@@ -90,7 +81,7 @@ public class XpathAssertionTests {
 	}
 
 	@Test
-	public void testDoesNotExist() throws Exception {
+	void doesNotExist() throws Exception {
 
 		String composer = "/ns:people/composers/composer[%s]";
 		String performer = "/ns:people/performers/performer[%s]";
@@ -104,7 +95,7 @@ public class XpathAssertionTests {
 	}
 
 	@Test
-	public void testString() throws Exception {
+	void string() throws Exception {
 
 		String composerName = "/ns:people/composers/composer[%s]/name";
 		String performerName = "/ns:people/performers/performer[%s]/name";
@@ -122,7 +113,7 @@ public class XpathAssertionTests {
 	}
 
 	@Test
-	public void testNumber() throws Exception {
+	void number() throws Exception {
 
 		String composerDouble = "/ns:people/composers/composer[%s]/someDouble";
 
@@ -136,7 +127,7 @@ public class XpathAssertionTests {
 	}
 
 	@Test
-	public void testBoolean() throws Exception {
+	void booleanCase() throws Exception {
 
 		String performerBooleanValue = "/ns:people/performers/performer[%s]/someBoolean";
 
@@ -146,7 +137,7 @@ public class XpathAssertionTests {
 	}
 
 	@Test
-	public void testNodeCount() throws Exception {
+	void nodeCount() throws Exception {
 
 		this.mockMvc.perform(get("/music/people"))
 			.andExpect(xpath("/ns:people/composers/composer", musicNamespace).nodeCount(4))
@@ -157,7 +148,7 @@ public class XpathAssertionTests {
 
 
 	@Test  // SPR-10704
-	public void testFeedWithLinefeedChars() throws Exception {
+	void feedWithLinefeedChars() throws Exception {
 		standaloneSetup(new BlogFeedController()).build()
 			.perform(get("/blog.atom").accept(MediaType.APPLICATION_ATOM_XML))
 				.andExpect(status().isOk())
@@ -230,7 +221,7 @@ public class XpathAssertionTests {
 					<feed xmlns="http://www.w3.org/2005/Atom">
 						<title>Test Feed</title>
 						<icon>https://www.example.com/favicon.ico</icon>
-					</feed>""".replaceAll("\n", "\r\n");
+					</feed>""".replace("\n", "\r\n");
 		}
 	}
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.server.session;
@@ -19,7 +8,6 @@ package org.springframework.web.server.session;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.Iterator;
@@ -42,6 +30,7 @@ import org.springframework.web.server.WebSession;
  *
  * @author Rossen Stoyanchev
  * @author Rob Winch
+ * @author Mengqi Xu
  * @since 5.0
  */
 public class InMemoryWebSessionStore implements WebSessionStore {
@@ -51,7 +40,9 @@ public class InMemoryWebSessionStore implements WebSessionStore {
 
 	private int maxSessions = 10000;
 
-	private Clock clock = Clock.system(ZoneId.of("GMT"));
+	private Duration defaultMaxIdleTime = Duration.ofMinutes(30);
+
+	private Clock clock = Clock.systemUTC();
 
 	private final Map<String, InMemoryWebSession> sessions = new ConcurrentHashMap<>();
 
@@ -76,6 +67,27 @@ public class InMemoryWebSessionStore implements WebSessionStore {
 	 */
 	public int getMaxSessions() {
 		return this.maxSessions;
+	}
+
+	/**
+	 * Set the default value for {@link WebSession#getMaxIdleTime() maxIdleTime}
+	 * for new sessions.
+	 * <p>By default, this is set to 30 minutes.
+	 * @param defaultMaxIdleTime the default max idle time
+	 * @since 7.0.2
+	 */
+	public void setDefaultMaxIdleTime(Duration defaultMaxIdleTime) {
+		Assert.notNull(defaultMaxIdleTime, "maxIdleTime is required");
+		this.defaultMaxIdleTime = defaultMaxIdleTime;
+	}
+
+	/**
+	 * Return the {@link #setDefaultMaxIdleTime(Duration) configured} default
+	 * maximum idle time for sessions.
+	 * @since 7.0.2
+	 */
+	public Duration getDefaultMaxIdleTime() {
+		return this.defaultMaxIdleTime;
 	}
 
 	/**
@@ -119,7 +131,7 @@ public class InMemoryWebSessionStore implements WebSessionStore {
 		Instant now = this.clock.instant();
 		this.expiredSessionChecker.checkIfNecessary(now);
 
-		return Mono.<WebSession>fromSupplier(() -> new InMemoryWebSession(now))
+		return Mono.<WebSession>fromSupplier(() -> new InMemoryWebSession(now, this.defaultMaxIdleTime))
 				.subscribeOn(Schedulers.boundedElastic())
 				.publishOn(Schedulers.parallel());
 	}
@@ -180,14 +192,16 @@ public class InMemoryWebSessionStore implements WebSessionStore {
 
 		private volatile Instant lastAccessTime;
 
-		private volatile Duration maxIdleTime = Duration.ofMinutes(30);
+		private volatile Duration maxIdleTime;
 
 		private final AtomicReference<State> state = new AtomicReference<>(State.NEW);
 
+		private final Lock lock = new ReentrantLock();
 
-		public InMemoryWebSession(Instant creationTime) {
+		public InMemoryWebSession(Instant creationTime, Duration maxIdleTime) {
 			this.creationTime = creationTime;
 			this.lastAccessTime = this.creationTime;
+			this.maxIdleTime = maxIdleTime;
 		}
 
 		@Override
@@ -233,29 +247,6 @@ public class InMemoryWebSessionStore implements WebSessionStore {
 		}
 
 		@Override
-		public Mono<Void> changeSessionId() {
-			return Mono.<Void>defer(() -> {
-						String currentId = this.id.get();
-						InMemoryWebSessionStore.this.sessions.remove(currentId);
-						String newId = String.valueOf(idGenerator.generateId());
-						this.id.set(newId);
-						InMemoryWebSessionStore.this.sessions.put(this.id.get(), this);
-						return Mono.empty();
-					})
-					.subscribeOn(Schedulers.boundedElastic())
-					.publishOn(Schedulers.parallel())
-					.then();
-		}
-
-		@Override
-		public Mono<Void> invalidate() {
-			this.state.set(State.EXPIRED);
-			getAttributes().clear();
-			InMemoryWebSessionStore.this.sessions.remove(this.id.get());
-			return Mono.empty();
-		}
-
-		@Override
 		@SuppressWarnings("NullAway") // Dataflow analysis limitation
 		public Mono<Void> save() {
 
@@ -268,11 +259,19 @@ public class InMemoryWebSessionStore implements WebSessionStore {
 
 			if (isStarted()) {
 				// Save
-				InMemoryWebSessionStore.this.sessions.put(this.id.get(), this);
+				if (InMemoryWebSessionStore.this.sessions.get(getId()) == null) {
+					this.lock.lock();
+					try {
+						InMemoryWebSessionStore.this.sessions.putIfAbsent(getId(), this);
+					}
+					finally {
+						this.lock.unlock();
+					}
+				}
 
 				// Unless it was invalidated
 				if (this.state.get().equals(State.EXPIRED)) {
-					InMemoryWebSessionStore.this.sessions.remove(this.id.get());
+					InMemoryWebSessionStore.this.sessions.remove(getId());
 					return Mono.error(new IllegalStateException("Session was invalidated"));
 				}
 			}
@@ -283,10 +282,39 @@ public class InMemoryWebSessionStore implements WebSessionStore {
 		private void checkMaxSessionsLimit() {
 			if (sessions.size() >= maxSessions) {
 				expiredSessionChecker.removeExpiredSessions(clock.instant());
-				if (sessions.size() >= maxSessions && !sessions.containsKey(this.id.get())) {
+				if (sessions.size() >= maxSessions && !sessions.containsKey(getId())) {
 					throw new IllegalStateException("Max sessions limit reached: " + sessions.size());
 				}
 			}
+		}
+
+		@Override
+		public Mono<Void> changeSessionId() {
+			return Mono.<Void>defer(() -> {
+						this.lock.lock();
+						try {
+							String oldId = getId();
+							String newId = String.valueOf(idGenerator.generateId());
+							InMemoryWebSessionStore.this.sessions.remove(oldId);
+							InMemoryWebSessionStore.this.sessions.put(newId, this);
+							this.id.set(newId);
+						}
+						finally {
+							this.lock.unlock();
+						}
+						return Mono.empty();
+					})
+					.subscribeOn(Schedulers.boundedElastic())
+					.publishOn(Schedulers.parallel())
+					.then();
+		}
+
+		@Override
+		public Mono<Void> invalidate() {
+			this.state.set(State.EXPIRED);
+			getAttributes().clear();
+			InMemoryWebSessionStore.this.sessions.remove(getId());
+			return Mono.empty();
 		}
 
 		@Override

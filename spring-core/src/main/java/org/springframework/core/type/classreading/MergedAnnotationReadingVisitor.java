@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.type.classreading;
@@ -101,7 +90,13 @@ class MergedAnnotationReadingVisitor<A extends Annotation> extends AnnotationVis
 	@SuppressWarnings("unchecked")
 	public <E extends Enum<E>> void visitEnum(String descriptor, String value, Consumer<E> consumer) {
 		String className = Type.getType(descriptor).getClassName();
-		Class<E> type = (Class<E>) ClassUtils.resolveClassName(className, this.classLoader);
+		Class<E> type = null;
+		try {
+			type = (Class<E>) ClassUtils.forName(className, this.classLoader);
+		}
+		catch (ClassNotFoundException | LinkageError ex) {
+			throw new TypeNotPresentException(className, ex);
+		}
 		consumer.accept(Enum.valueOf(type, value));
 	}
 
@@ -113,9 +108,16 @@ class MergedAnnotationReadingVisitor<A extends Annotation> extends AnnotationVis
 		if (AnnotationFilter.PLAIN.matches(className)) {
 			return null;
 		}
-		Class<T> type = (Class<T>) ClassUtils.resolveClassName(className, this.classLoader);
+		Class<T> type = null;
+		try {
+			type = (Class<T>) ClassUtils.forName(className, this.classLoader);
+		}
+		catch (ClassNotFoundException | LinkageError ex) {
+			throw new TypeNotPresentException(className, ex);
+		}
 		return new MergedAnnotationReadingVisitor<>(this.classLoader, this.source, type, consumer);
 	}
+
 
 	@SuppressWarnings("unchecked")
 	static <A extends Annotation> @Nullable AnnotationVisitor get(@Nullable ClassLoader classLoader,

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.tags;
@@ -65,8 +54,7 @@ class BindTagTests extends AbstractTagTests {
 		assertThat(status.getExpression()).as("Correct expression").isNull();
 		assertThat(status.getValue()).as("Correct value").isNull();
 		assertThat(status.getDisplayValue()).as("Correct displayValue").isEmpty();
-		boolean condition = !status.isError();
-		assertThat(condition).as("Correct isError").isTrue();
+		assertThat(status.isError()).as("Correct isError").isFalse();
 		assertThat(status.getErrorCodes()).as("Correct errorCodes").isEmpty();
 		assertThat(status.getErrorMessages()).as("Correct errorMessages").isEmpty();
 		assertThat(status.getErrorCode()).as("Correct errorCode").isEmpty();
@@ -480,8 +468,7 @@ class BindTagTests extends AbstractTagTests {
 		BindStatus status = (BindStatus) pc.getAttribute(BindTag.STATUS_VARIABLE_NAME, PageContext.REQUEST_SCOPE);
 		assertThat(status).as("Has status variable").isNotNull();
 		assertThat(status.getExpression()).as("Correct expression").isEqualTo("array[0]");
-		boolean condition = status.getValue() instanceof TestBean;
-		assertThat(condition).as("Value is TestBean").isTrue();
+		assertThat(status.getValue()).as("Value is TestBean").isInstanceOf(TestBean.class);
 		assertThat(((TestBean) status.getValue()).getName()).as("Correct value").isEqualTo("name0");
 		assertThat(status.isError()).as("Correct isError").isTrue();
 		assertThat(status.getErrorCodes()).as("Correct errorCodes").hasSize(2);
@@ -508,8 +495,7 @@ class BindTagTests extends AbstractTagTests {
 		BindStatus status = (BindStatus) pc.getAttribute(BindTag.STATUS_VARIABLE_NAME, PageContext.REQUEST_SCOPE);
 		assertThat(status).as("Has status variable").isNotNull();
 		assertThat(status.getExpression()).as("Correct expression").isEqualTo("map[key1]");
-		boolean condition = status.getValue() instanceof TestBean;
-		assertThat(condition).as("Value is TestBean").isTrue();
+		assertThat(status.getValue()).as("Value is TestBean").isInstanceOf(TestBean.class);
 		assertThat(((TestBean) status.getValue()).getName()).as("Correct value").isEqualTo("name4");
 		assertThat(status.isError()).as("Correct isError").isTrue();
 		assertThat(status.getErrorCodes()).as("Correct errorCodes").hasSize(2);
@@ -544,8 +530,7 @@ class BindTagTests extends AbstractTagTests {
 		assertThat(status).as("Has status variable").isNotNull();
 		assertThat(status.getExpression()).as("Correct expression").isEqualTo("array[0]");
 		// because of the custom editor getValue() should return a String
-		boolean condition = status.getValue() instanceof String;
-		assertThat(condition).as("Value is TestBean").isTrue();
+		assertThat(status.getValue()).as("Value is TestBean").isInstanceOf(String.class);
 		assertThat(status.getValue()).as("Correct value").isEqualTo("something");
 	}
 
@@ -563,8 +548,7 @@ class BindTagTests extends AbstractTagTests {
 		tag.doStartTag();
 		BindStatus status = (BindStatus) pc.getAttribute(BindTag.STATUS_VARIABLE_NAME, PageContext.REQUEST_SCOPE);
 		assertThat(status.getExpression()).isEqualTo("doctor");
-		boolean condition = status.getValue() instanceof NestedTestBean;
-		assertThat(condition).isTrue();
+		assertThat(status.getValue()).isInstanceOf(NestedTestBean.class);
 		assertThat(status.getDisplayValue()).contains("juergen&amp;eva");
 	}
 
@@ -579,8 +563,7 @@ class BindTagTests extends AbstractTagTests {
 		tag.doStartTag();
 		BindStatus status = (BindStatus) pc.getAttribute(BindTag.STATUS_VARIABLE_NAME, PageContext.REQUEST_SCOPE);
 		assertThat(status.getExpression()).isEqualTo("someSet");
-		boolean condition = status.getValue() instanceof Set;
-		assertThat(condition).isTrue();
+		assertThat(status.getValue()).isInstanceOf(Set.class);
 	}
 
 	@Test
@@ -1004,6 +987,7 @@ class BindTagTests extends AbstractTagTests {
 		binder.registerCustomEditor(Date.class, l);
 		pc.getRequest().setAttribute(BindingResult.MODEL_KEY_PREFIX + "tb", binder.getBindingResult());
 
+		@SuppressWarnings("serial")
 		FormTag formTag = new FormTag() {
 			@Override
 			protected TagWriter createTagWriter() {

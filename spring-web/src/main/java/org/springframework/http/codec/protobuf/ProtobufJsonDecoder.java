@@ -1,26 +1,15 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.protobuf;
 
 import java.io.InputStreamReader;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentMap;
 
 import com.google.protobuf.Message;
 import com.google.protobuf.util.JsonFormat;
@@ -71,7 +60,7 @@ public class ProtobufJsonDecoder implements Decoder<Message> {
 	private static final List<MimeType> defaultMimeTypes = List.of(MediaType.APPLICATION_JSON,
 			new MediaType("application", "*+json"));
 
-	private static final ConcurrentMap<Class<?>, Method> methodCache = new ConcurrentReferenceHashMap<>();
+	private static final Map<Class<?>, Method> methodCache = new ConcurrentReferenceHashMap<>();
 
 	private final JsonFormat.Parser parser;
 
@@ -131,15 +120,22 @@ public class ProtobufJsonDecoder implements Decoder<Message> {
 	}
 
 	@Override
-	public Flux<Message> decode(Publisher<DataBuffer> inputStream, ResolvableType targetType, @Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
-		return Flux.error(new UnsupportedOperationException("Protobuf decoder does not support Flux, use Mono<List<...>> instead."));
+	public Flux<Message> decode(
+			Publisher<DataBuffer> inputStream, ResolvableType targetType, @Nullable MimeType mimeType,
+			@Nullable Map<String, Object> hints) {
+
+		return Flux.error(new UnsupportedOperationException(
+				"Protobuf decoder does not support Flux, use Mono<List<...>> instead."));
 	}
 
 	@Override
-	public Message decode(DataBuffer dataBuffer, ResolvableType targetType, @Nullable MimeType mimeType, @Nullable Map<String, Object> hints) throws DecodingException {
+	public Message decode(
+			DataBuffer dataBuffer, ResolvableType targetType, @Nullable MimeType mimeType,
+			@Nullable Map<String, Object> hints) throws DecodingException {
+
 		try {
 			Message.Builder builder = getMessageBuilder(targetType.toClass());
-			this.parser.merge(new InputStreamReader(dataBuffer.asInputStream()), builder);
+			this.parser.merge(new InputStreamReader(dataBuffer.asInputStream(), StandardCharsets.UTF_8), builder);
 			return builder.build();
 		}
 		catch (Exception ex) {
@@ -154,7 +150,7 @@ public class ProtobufJsonDecoder implements Decoder<Message> {
 	 * Create a new {@code Message.Builder} instance for the given class.
 	 * <p>This method uses a ConcurrentHashMap for caching method lookups.
 	 */
-	private static Message.Builder getMessageBuilder(Class<?> clazz) throws Exception {
+	protected static Message.Builder getMessageBuilder(Class<?> clazz) throws Exception {
 		Method method = methodCache.get(clazz);
 		if (method == null) {
 			method = clazz.getMethod("newBuilder");
@@ -164,10 +160,14 @@ public class ProtobufJsonDecoder implements Decoder<Message> {
 	}
 
 	@Override
-	public Mono<Message> decodeToMono(Publisher<DataBuffer> inputStream, ResolvableType elementType, @Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+	public Mono<Message> decodeToMono(
+			Publisher<DataBuffer> inputStream, ResolvableType elementType, @Nullable MimeType mimeType,
+			@Nullable Map<String, Object> hints) {
+
 		return DataBufferUtils.join(inputStream, this.maxMessageSize)
 				.map(dataBuffer -> decode(dataBuffer, elementType, mimeType, hints))
-				.onErrorMap(DataBufferLimitException.class, exc -> new DecodingException("Could not decode JSON as Protobuf message", exc));
+				.onErrorMap(DataBufferLimitException.class,
+						exc -> new DecodingException("Could not decode JSON as Protobuf message", exc));
 	}
 
 }

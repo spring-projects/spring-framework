@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aot.generate;
@@ -41,6 +30,8 @@ public class DefaultGenerationContext implements GenerationContext {
 
 	private final GeneratedClasses generatedClasses;
 
+	private final GeneratedResources generatedResources;
+
 	private final GeneratedFiles generatedFiles;
 
 	private final RuntimeHints runtimeHints;
@@ -48,44 +39,48 @@ public class DefaultGenerationContext implements GenerationContext {
 
 	/**
 	 * Create a new {@link DefaultGenerationContext} instance backed by the
-	 * specified {@link ClassNameGenerator} and {@link GeneratedFiles}.
-	 * @param classNameGenerator the naming convention to use for generated
-	 * class names
+	 * specified {@link NameGenerator} and {@link GeneratedFiles}.
+	 * @param nameGenerator the naming convention to use for generated
+	 * classes and resources
 	 * @param generatedFiles the generated files
 	 */
-	public DefaultGenerationContext(ClassNameGenerator classNameGenerator, GeneratedFiles generatedFiles) {
-		this(classNameGenerator, generatedFiles, new RuntimeHints());
+	public DefaultGenerationContext(NameGenerator nameGenerator, GeneratedFiles generatedFiles) {
+		this(nameGenerator, generatedFiles, new RuntimeHints());
 	}
 
 	/**
 	 * Create a new {@link DefaultGenerationContext} instance backed by the
-	 * specified {@link ClassNameGenerator}, {@link GeneratedFiles}, and
+	 * specified {@link NameGenerator}, {@link GeneratedFiles}, and
 	 * {@link RuntimeHints}.
-	 * @param classNameGenerator the naming convention to use for generated
-	 * class names
+	 * @param nameGenerator the naming convention to use for generated
+	 * classes and resources
 	 * @param generatedFiles the generated files
 	 * @param runtimeHints the runtime hints
 	 */
-	public DefaultGenerationContext(ClassNameGenerator classNameGenerator, GeneratedFiles generatedFiles,
+	public DefaultGenerationContext(NameGenerator nameGenerator, GeneratedFiles generatedFiles,
 			RuntimeHints runtimeHints) {
-		this(new GeneratedClasses(classNameGenerator), generatedFiles, runtimeHints);
+		this(new GeneratedClasses(nameGenerator), new GeneratedResources(nameGenerator),
+				generatedFiles, runtimeHints);
 	}
 
 	/**
 	 * Create a new {@link DefaultGenerationContext} instance backed by the
 	 * specified items.
 	 * @param generatedClasses the generated classes
+	 * @param generatedResources the generated resources
 	 * @param generatedFiles the generated files
 	 * @param runtimeHints the runtime hints
 	 */
-	DefaultGenerationContext(GeneratedClasses generatedClasses,
+	DefaultGenerationContext(GeneratedClasses generatedClasses, GeneratedResources generatedResources,
 			GeneratedFiles generatedFiles, RuntimeHints runtimeHints) {
 
 		Assert.notNull(generatedClasses, "'generatedClasses' must not be null");
+		Assert.notNull(generatedResources, "'generatedResources' must not be null");
 		Assert.notNull(generatedFiles, "'generatedFiles' must not be null");
 		Assert.notNull(runtimeHints, "'runtimeHints' must not be null");
 		this.sequenceGenerator = new ConcurrentHashMap<>();
 		this.generatedClasses = generatedClasses;
+		this.generatedResources = generatedResources;
 		this.generatedFiles = generatedFiles;
 		this.runtimeHints = runtimeHints;
 	}
@@ -104,6 +99,7 @@ public class DefaultGenerationContext implements GenerationContext {
 		}
 		this.sequenceGenerator = existing.sequenceGenerator;
 		this.generatedClasses = existing.generatedClasses.withFeatureNamePrefix(featureName);
+		this.generatedResources = existing.generatedResources.withFeatureNamePrefix(featureName);
 		this.generatedFiles = existing.generatedFiles;
 		this.runtimeHints = existing.runtimeHints;
 	}
@@ -112,6 +108,11 @@ public class DefaultGenerationContext implements GenerationContext {
 	@Override
 	public GeneratedClasses getGeneratedClasses() {
 		return this.generatedClasses;
+	}
+
+	@Override
+	public GeneratedResources getGeneratedResources() {
+		return this.generatedResources;
 	}
 
 	@Override
@@ -134,6 +135,7 @@ public class DefaultGenerationContext implements GenerationContext {
 	 */
 	public void writeGeneratedContent() {
 		this.generatedClasses.writeTo(this.generatedFiles);
+		this.generatedResources.writeTo(this.generatedFiles);
 	}
 
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.util.pattern;
@@ -80,7 +69,7 @@ class CaptureVariablePathElement extends PathElement {
 		if (this.constraintPattern != null) {
 			// TODO possible optimization - only regex match if rest of pattern matches?
 			// Benefit likely to vary pattern to pattern
-			Matcher matcher = this.constraintPattern.matcher(candidateCapture);
+			Matcher matcher = this.constraintPattern.matcher(new MaxAttemptsCharSequence(candidateCapture));
 			if (matcher.groupCount() != 0) {
 				throw new IllegalArgumentException(
 						"No capture groups allowed in the constraint regex: " + this.constraintPattern.pattern());

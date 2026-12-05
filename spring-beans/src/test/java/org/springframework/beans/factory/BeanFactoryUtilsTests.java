@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory;
@@ -38,6 +27,7 @@ import org.springframework.beans.testfixture.beans.TestAnnotation;
 import org.springframework.beans.testfixture.beans.TestBean;
 import org.springframework.beans.testfixture.beans.factory.DummyFactory;
 import org.springframework.cglib.proxy.NoOp;
+import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.AliasFor;
 import org.springframework.core.io.Resource;
 import org.springframework.util.ObjectUtils;
@@ -84,7 +74,7 @@ class BeanFactoryUtilsTests {
 
 
 	@Test
-	void testHierarchicalCountBeansWithNonHierarchicalFactory() {
+	void hierarchicalCountBeansWithNonHierarchicalFactory() {
 		StaticListableBeanFactory lbf = new StaticListableBeanFactory();
 		lbf.addBean("t1", new TestBean());
 		lbf.addBean("t2", new TestBean());
@@ -95,7 +85,7 @@ class BeanFactoryUtilsTests {
 	 * Check that override doesn't count as two separate beans.
 	 */
 	@Test
-	void testHierarchicalCountBeansWithOverride() {
+	void hierarchicalCountBeansWithOverride() {
 		// Leaf count
 		assertThat(this.listableBeanFactory.getBeanDefinitionCount()).isEqualTo(1);
 		// Count minus duplicate
@@ -104,14 +94,14 @@ class BeanFactoryUtilsTests {
 	}
 
 	@Test
-	void testHierarchicalNamesWithNoMatch() {
+	void hierarchicalNamesWithNoMatch() {
 		List<String> names = Arrays.asList(
 				BeanFactoryUtils.beanNamesForTypeIncludingAncestors(this.listableBeanFactory, NoOp.class));
 		assertThat(names).isEmpty();
 	}
 
 	@Test
-	void testHierarchicalNamesWithMatchOnlyInRoot() {
+	void hierarchicalNamesWithMatchOnlyInRoot() {
 		List<String> names = Arrays.asList(
 				BeanFactoryUtils.beanNamesForTypeIncludingAncestors(this.listableBeanFactory, IndexedTestBean.class));
 		assertThat(names).hasSize(1);
@@ -121,7 +111,7 @@ class BeanFactoryUtilsTests {
 	}
 
 	@Test
-	void testGetBeanNamesForTypeWithOverride() {
+	void getBeanNamesForTypeWithOverride() {
 		List<String> names = Arrays.asList(
 				BeanFactoryUtils.beanNamesForTypeIncludingAncestors(this.listableBeanFactory, ITestBean.class));
 		// includes 2 TestBeans from FactoryBeans (DummyFactory definitions)
@@ -133,7 +123,7 @@ class BeanFactoryUtilsTests {
 	}
 
 	@Test
-	void testNoBeansOfType() {
+	void noBeansOfType() {
 		StaticListableBeanFactory lbf = new StaticListableBeanFactory();
 		lbf.addBean("foo", new Object());
 		Map<String, ?> beans = BeanFactoryUtils.beansOfTypeIncludingAncestors(lbf, ITestBean.class, true, false);
@@ -141,7 +131,7 @@ class BeanFactoryUtilsTests {
 	}
 
 	@Test
-	void testFindsBeansOfTypeWithStaticFactory() {
+	void findsBeansOfTypeWithStaticFactory() {
 		StaticListableBeanFactory lbf = new StaticListableBeanFactory();
 		TestBean t1 = new TestBean();
 		TestBean t2 = new TestBean();
@@ -172,7 +162,7 @@ class BeanFactoryUtilsTests {
 	}
 
 	@Test
-	void testFindsBeansOfTypeWithDefaultFactory() {
+	void findsBeansOfTypeWithDefaultFactory() {
 		Object test3 = this.listableBeanFactory.getBean("test3");
 		Object test = this.listableBeanFactory.getBean("test");
 
@@ -195,7 +185,7 @@ class BeanFactoryUtilsTests {
 		assertThat(beans.get("t2")).isEqualTo(t2);
 		assertThat(beans.get("t3")).isEqualTo(t3.getObject());
 		assertThat(beans.get("t4")).isInstanceOf(TestBean.class);
-		// t3 and t4 are found here as of Spring 2.0, since they are pre-registered
+		// t3 and t4 are found here, since they are pre-registered
 		// singleton instances, while testFactory1 and testFactory are *not* found
 		// because they are FactoryBean definitions that haven't been initialized yet.
 
@@ -235,7 +225,7 @@ class BeanFactoryUtilsTests {
 	}
 
 	@Test
-	void testHierarchicalResolutionWithOverride() {
+	void hierarchicalResolutionWithOverride() {
 		Object test3 = this.listableBeanFactory.getBean("test3");
 		Object test = this.listableBeanFactory.getBean("test");
 
@@ -274,14 +264,14 @@ class BeanFactoryUtilsTests {
 	}
 
 	@Test
-	void testHierarchicalNamesForAnnotationWithNoMatch() {
+	void hierarchicalNamesForAnnotationWithNoMatch() {
 		List<String> names = Arrays.asList(
 				BeanFactoryUtils.beanNamesForAnnotationIncludingAncestors(this.listableBeanFactory, Override.class));
 		assertThat(names).isEmpty();
 	}
 
 	@Test
-	void testHierarchicalNamesForAnnotationWithMatchOnlyInRoot() {
+	void hierarchicalNamesForAnnotationWithMatchOnlyInRoot() {
 		List<String> names = Arrays.asList(
 				BeanFactoryUtils.beanNamesForAnnotationIncludingAncestors(this.listableBeanFactory, TestAnnotation.class));
 		assertThat(names).hasSize(1);
@@ -291,7 +281,7 @@ class BeanFactoryUtilsTests {
 	}
 
 	@Test
-	void testGetBeanNamesForAnnotationWithOverride() {
+	void getBeanNamesForAnnotationWithOverride() {
 		AnnotatedBean annotatedBean = new AnnotatedBean();
 		this.listableBeanFactory.registerSingleton("anotherAnnotatedBean", annotatedBean);
 		List<String> names = Arrays.asList(
@@ -302,27 +292,27 @@ class BeanFactoryUtilsTests {
 	}
 
 	@Test
-	void testADependencies() {
+	void aDependencies() {
 		String[] deps = this.dependentBeansFactory.getDependentBeans("a");
 		assertThat(ObjectUtils.isEmpty(deps)).isTrue();
 	}
 
 	@Test
-	void testBDependencies() {
+	void bDependencies() {
 		String[] deps = this.dependentBeansFactory.getDependentBeans("b");
-		assertThat(Arrays.equals(new String[] { "c" }, deps)).isTrue();
+		assertThat(deps).containsExactly("c");
 	}
 
 	@Test
-	void testCDependencies() {
+	void cDependencies() {
 		String[] deps = this.dependentBeansFactory.getDependentBeans("c");
-		assertThat(Arrays.equals(new String[] { "int", "long" }, deps)).isTrue();
+		assertThat(deps).containsExactly("int", "long");
 	}
 
 	@Test
-	void testIntDependencies() {
+	void intDependencies() {
 		String[] deps = this.dependentBeansFactory.getDependentBeans("int");
-		assertThat(Arrays.equals(new String[] { "buffer" }, deps)).isTrue();
+		assertThat(deps).containsExactly("buffer");
 	}
 
 	@Test
@@ -333,7 +323,7 @@ class BeanFactoryUtilsTests {
 	}
 
 	@Test  // gh-25520
-	public void findAnnotationOnBeanWithStaticFactory() {
+	void findAnnotationOnBeanWithStaticFactory() {
 		StaticListableBeanFactory lbf = new StaticListableBeanFactory();
 		lbf.addBean("controllerAdvice", new ControllerAdviceClass());
 		lbf.addBean("restControllerAdvice", new RestControllerAdviceClass());
@@ -400,7 +390,7 @@ class BeanFactoryUtilsTests {
 		testIsSingletonAndIsPrototype(lbf);
 	}
 
-	void testIsSingletonAndIsPrototype(ListableBeanFactory lbf) {
+	private static void testIsSingletonAndIsPrototype(ListableBeanFactory lbf) {
 		Map<String, ?> beans = BeanFactoryUtils.beansOfTypeIncludingAncestors(lbf, ITestBean.class);
 		assertThat(beans).hasSize(7);
 		assertThat(beans.get("bean")).isSameAs(lbf.getBean("bean"));
@@ -519,7 +509,7 @@ class BeanFactoryUtilsTests {
 		testSupportsMultipleTypes(lbf);
 	}
 
-	void testSupportsMultipleTypes(ListableBeanFactory lbf) {
+	private static void testSupportsMultipleTypes(ListableBeanFactory lbf) {
 		List<ITestBean> testBeanList = lbf.getBeanProvider(ITestBean.class).stream().toList();
 		assertThat(testBeanList).hasSize(5);
 		assertThat(testBeanList.get(0)).isSameAs(lbf.getBean("bean", TestBean.class));
@@ -552,6 +542,10 @@ class BeanFactoryUtilsTests {
 		assertThat(lbf.getBean("sfb2", CharSequence.class)).isInstanceOf(String.class);
 		assertThat(lbf.getBean("sfb1")).isInstanceOf(String.class);
 		assertThat(lbf.getBean("sfb2")).isInstanceOf(String.class);
+
+		assertThat(lbf.getBeanNamesForType(Object.class)).isNotEmpty();
+		assertThat(lbf.getBeanNamesForType(ResolvableType.forClass(Object.class))).isNotEmpty();
+		assertThat(lbf.getBeanNamesForType(ResolvableType.NONE)).isEmpty();
 	}
 
 	@Test

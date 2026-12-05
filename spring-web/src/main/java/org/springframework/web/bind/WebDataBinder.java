@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.bind;
@@ -41,8 +30,8 @@ import org.springframework.web.multipart.MultipartFile;
  * external clients. Therefore, the design and use of data binding should be considered
  * carefully with regard to security. For more details, please refer to the dedicated
  * sections on data binding for
- * <a href="https://docs.spring.io/spring-framework/docs/current/reference/html/web.html#mvc-ann-initbinder-model-design">Spring Web MVC</a> and
- * <a href="https://docs.spring.io/spring-framework/docs/current/reference/html/web-reactive.html#webflux-ann-initbinder-model-design">Spring WebFlux</a>
+ * <a href="https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-data-binding.html#mvc-data-binding-design">Spring Web MVC</a> and
+ * <a href="https://docs.spring.io/spring-framework/reference/web/webflux/data-binding.html#webflux-data-binding-design">Spring WebFlux</a>
  * in the reference manual.
  *
  * <p>Includes support for field markers which address a common problem with
@@ -55,6 +44,7 @@ import org.springframework.web.multipart.MultipartFile;
  * @author Juergen Hoeller
  * @author Scott Andrews
  * @author Brian Clozel
+ * @author Sam Brannen
  * @since 1.2
  * @see #registerCustomEditor
  * @see #setAllowedFields
@@ -200,7 +190,9 @@ public class WebDataBinder extends DataBinder {
 	 * @return the resolved value, or {@code null}
 	 * @since 6.1
 	 */
-	protected @Nullable Object resolvePrefixValue(String name, Class<?> type, BiFunction<String, Class<?>, Object> resolver) {
+	protected @Nullable Object resolvePrefixValue(
+			String name, Class<?> type, BiFunction<String, Class<?>, @Nullable Object> resolver) {
+
 		Object value = resolver.apply(name, type);
 		if (value == null) {
 			String prefix = getFieldDefaultPrefix();
@@ -218,10 +210,11 @@ public class WebDataBinder extends DataBinder {
 	}
 
 	/**
-	 * This implementation performs a field default and marker check
-	 * before delegating to the superclass binding process.
-	 * @see #checkFieldDefaults
-	 * @see #checkFieldMarkers
+	 * This implementation checks default fields and marker fields and then adapts
+	 * empty array indices before delegating to the superclass binding process.
+	 * @see #checkFieldDefaults(MutablePropertyValues)
+	 * @see #checkFieldMarkers(MutablePropertyValues)
+	 * @see #adaptEmptyArrayIndices(MutablePropertyValues)
 	 */
 	@Override
 	protected void doBind(MutablePropertyValues mpvs) {
@@ -232,12 +225,13 @@ public class WebDataBinder extends DataBinder {
 	}
 
 	/**
-	 * Check the given property values for field defaults,
-	 * i.e. for fields that start with the field default prefix.
-	 * <p>The existence of a field defaults indicates that the specified
-	 * value should be used if the field is otherwise not present.
+	 * Check the given property values for fields that start with the field default
+	 * prefix.
+	 * <p>The existence of a field default indicates that the specified value should
+	 * be used if the field is allowed and is otherwise not present.
 	 * @param mpvs the property values to be bound (can be modified)
-	 * @see #getFieldDefaultPrefix
+	 * @see #getFieldDefaultPrefix()
+	 * @see #isAllowed(String)
 	 */
 	protected void checkFieldDefaults(MutablePropertyValues mpvs) {
 		String fieldDefaultPrefix = getFieldDefaultPrefix();
@@ -246,7 +240,7 @@ public class WebDataBinder extends DataBinder {
 			for (PropertyValue pv : pvArray) {
 				if (pv.getName().startsWith(fieldDefaultPrefix)) {
 					String field = pv.getName().substring(fieldDefaultPrefix.length());
-					if (getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
+					if (isAllowed(field) && getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
 						mpvs.add(field, pv.getValue());
 					}
 					mpvs.removePropertyValue(pv);
@@ -256,14 +250,15 @@ public class WebDataBinder extends DataBinder {
 	}
 
 	/**
-	 * Check the given property values for field markers,
-	 * i.e. for fields that start with the field marker prefix.
-	 * <p>The existence of a field marker indicates that the specified
-	 * field existed in the form. If the property values do not contain
-	 * a corresponding field value, the field will be considered as empty
-	 * and will be reset appropriately.
+	 * Check the given property values for fields that start with the field marker
+	 * prefix.
+	 * <p>The existence of a field marker indicates that the specified field existed
+	 * in the form.
+	 * <p>If the field is allowed and the property values do not contain a corresponding
+	 * field value, the field will be considered as empty and will be reset appropriately.
 	 * @param mpvs the property values to be bound (can be modified)
-	 * @see #getFieldMarkerPrefix
+	 * @see #getFieldMarkerPrefix()
+	 * @see #isAllowed(String)
 	 * @see #getEmptyValue(String, Class)
 	 */
 	protected void checkFieldMarkers(MutablePropertyValues mpvs) {
@@ -273,7 +268,7 @@ public class WebDataBinder extends DataBinder {
 			for (PropertyValue pv : pvArray) {
 				if (pv.getName().startsWith(fieldMarkerPrefix)) {
 					String field = pv.getName().substring(fieldMarkerPrefix.length());
-					if (getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
+					if (isAllowed(field) && getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
 						Class<?> fieldType = getPropertyAccessor().getPropertyType(field);
 						mpvs.add(field, getEmptyValue(field, fieldType));
 					}
@@ -284,19 +279,22 @@ public class WebDataBinder extends DataBinder {
 	}
 
 	/**
-	 * Check for property values with names that end on {@code "[]"}. This is
-	 * used by some clients for array syntax without an explicit index value.
-	 * If such values are found, drop the brackets to adapt to the expected way
-	 * of expressing the same for data binding purposes.
+	 * Check the given property values for fields that end with empty brackets
+	 * ({@code []}).
+	 * <p>This is used by some clients for array syntax without an explicit index
+	 * value.
+	 * <p>If such a field is allowed, the brackets will be removed in order to adapt
+	 * to the expected format for expressing the same for data binding purposes.
 	 * @param mpvs the property values to be bound (can be modified)
 	 * @since 5.3
+	 * @see #isAllowed(String)
 	 */
 	protected void adaptEmptyArrayIndices(MutablePropertyValues mpvs) {
 		for (PropertyValue pv : mpvs.getPropertyValues()) {
 			String name = pv.getName();
 			if (name.endsWith("[]")) {
 				String field = name.substring(0, name.length() - 2);
-				if (getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
+				if (isAllowed(field) && getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
 					mpvs.add(field, pv.getValue());
 				}
 				mpvs.removePropertyValue(pv);

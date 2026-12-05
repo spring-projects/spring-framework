@@ -15,11 +15,6 @@ dependencies {
 	jmh 'net.sf.jopt-simple:jopt-simple'
 }
 
-pluginManager.withPlugin("kotlin") {
-	apply plugin: "org.jetbrains.dokka"
-	apply from: "${rootDir}/gradle/docs-dokka.gradle"
-}
-
 jmh {
 	duplicateClassesStrategy = DuplicatesStrategy.EXCLUDE
 }
@@ -48,14 +43,14 @@ jar {
 	manifest.attributes["Implementation-Title"] = project.name
 	manifest.attributes["Implementation-Version"] = project.version
 	manifest.attributes["Automatic-Module-Name"] = project.name.replace('-', '.')  // for Jigsaw
-	manifest.attributes["Created-By"] =
-			"${System.getProperty("java.version")} (${System.getProperty("java.specification.vendor")})"
+	manifest.attributes["Build-Jdk-Spec"] = "${System.getProperty("java.specification.version")}"
+}
 
-	from("${rootDir}/framework-docs/src/docs/dist") {
-		include "license.txt"
-		include "notice.txt"
-		into "META-INF"
-		expand(copyright: new Date().format("yyyy"), version: project.version)
+// Ship the root legal files in the META-INF directory of all published jars.
+tasks.withType(Jar).matching { it.name in ["jar", "sourcesJar", "javadocJar"] }.configureEach {
+	into("META-INF") {
+		from(rootProject.file("LICENSE"))
+		from(rootProject.file("NOTICE"))
 	}
 }
 
@@ -83,12 +78,14 @@ javadoc {
 		// Change modularity mismatch from warn to info.
 		// See https://github.com/spring-projects/spring-framework/issues/27497
 		addStringOption("-link-modularity-mismatch", "info")
-		// With the javadoc tool on Java 24, it appears that the 'reference'
+		// With the javadoc tool on Java 25, it appears that the 'reference'
 		// group is always active and the '-reference' flag is not honored.
 		// Thus, we do NOT fail the build on Javadoc warnings due to
 		// cross-module @see and @link references which are only reachable
 		// when running the global 'framework-api:javadoc' task.
 		addBooleanOption('Werror', false)
+		// do not ship 4MB of web fonts for single modules
+		addBooleanOption("-no-fonts", true)
 	}
 
 	// Attempt to suppress warnings due to cross-module @see and @link references.
@@ -97,25 +94,20 @@ javadoc {
 	logging.captureStandardOutput LogLevel.INFO  // suppress "## warnings" message
 }
 
-tasks.register('sourcesJar', Jar) {
-	dependsOn classes
-	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-	archiveClassifier.set("sources")
-	from sourceSets.main.allSource
-	// Don't include or exclude anything explicitly by default. See SPR-12085.
+java {
+	withJavadocJar()
+	withSourcesJar()
 }
 
-tasks.register('javadocJar', Jar) {
-	archiveClassifier.set("javadoc")
-	from javadoc
+tasks.named('sourcesJar', Jar).configure {
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+	// Don't include or exclude anything explicitly by default. See SPR-12085.
 }
 
 publishing {
 	publications {
 		mavenJava(MavenPublication) {
 			from components.java
-			artifact sourcesJar
-			artifact javadocJar
 		}
 	}
 }
@@ -123,4 +115,3 @@ publishing {
 // Disable publication of test fixture artifacts.
 components.java.withVariantsFromConfiguration(configurations.testFixturesApiElements) { skip() }
 components.java.withVariantsFromConfiguration(configurations.testFixturesRuntimeElements) { skip() }
-

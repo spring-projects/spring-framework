@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.client;
@@ -29,6 +18,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 import io.micrometer.observation.ObservationRegistry;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.core.ParameterizedTypeReference;
@@ -46,6 +36,7 @@ import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.observation.ClientRequestObservationConvention;
 import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.HttpMessageConverters;
 import org.springframework.lang.CheckReturnValue;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.DefaultUriBuilderFactory;
@@ -187,6 +178,7 @@ public interface RestClient {
 	 * @return a {@code RestClient} initialized with the {@code restTemplate}'s
 	 * configuration
 	 */
+	@SuppressWarnings("removal")
 	static RestClient create(RestTemplate restTemplate) {
 		return new DefaultRestClientBuilder(restTemplate).build();
 	}
@@ -216,6 +208,7 @@ public interface RestClient {
 	 * @return a {@code RestClient} builder initialized with {@code restTemplate}'s
 	 * configuration
 	 */
+	@SuppressWarnings("removal")
 	static RestClient.Builder builder(RestTemplate restTemplate) {
 		return new DefaultRestClientBuilder(restTemplate);
 	}
@@ -345,10 +338,13 @@ public interface RestClient {
 		 * Configure an {@link ApiVersionInserter} to abstract how an API version
 		 * specified via {@link RequestHeadersSpec#apiVersion(Object)}
 		 * is inserted into the request.
+		 * <p>{@code ApiVersionInserter} exposes shortcut methods for several
+		 * built-in inserter implementation types. See the class-level Javadoc
+		 * of {@link ApiVersionInserter} for a list of choices.
 		 * @param apiVersionInserter the inserter to use
 		 * @since 7.0
 		 */
-		Builder apiVersionInserter(ApiVersionInserter apiVersionInserter);
+		Builder apiVersionInserter(@Nullable ApiVersionInserter apiVersionInserter);
 
 		/**
 		 * Provide a consumer to customize every request being built.
@@ -372,19 +368,19 @@ public interface RestClient {
 						ResponseSpec.ErrorHandler errorHandler);
 
 		/**
-		 * Register a default
-		 * {@linkplain ResponseSpec#onStatus(ResponseErrorHandler) status handler}
-		 * to apply to every response. Such default handlers are applied in the
-		 * order in which they are registered, and after any others that are
-		 * registered for a specific response.
-		 * <p>The first status handler who claims that a response has an
-		 * error is invoked. If you want to disable other defaults, consider
-		 * using {@link #defaultStatusHandler(Predicate, ResponseSpec.ErrorHandler)}
-		 * with a predicate that matches all status codes.
-		 * @param errorHandler handler that typically, though not necessarily,
-		 * throws an exception
+		 * Variant of {@link #defaultStatusHandler(Predicate, ResponseSpec.ErrorHandler)}
+		 * that allows use of {@code RestTemplate}'s {@code ResponseErrorHandler}
+		 * mechanism. This is provided mainly to assist {@code RestTemplate}
+		 * users to transition to {@link RestClient}. Internally, the given
+		 * handler is adapted to {@link RestClient.ResponseSpec}, which is the
+		 * preferred mechanism to use.
+		 * @param errorHandler the error handler to configure, internally adapted
+		 * and integrated into the {@link ResponseSpec.ErrorHandler} chain.
 		 * @return this builder
+		 * @deprecated as of 7.1 in favor of {@link #defaultStatusHandler(Predicate, ResponseSpec.ErrorHandler)}
 		 */
+		@Deprecated(since = "7.1", forRemoval = true)
+		@SuppressWarnings("removal")
 		Builder defaultStatusHandler(ResponseErrorHandler errorHandler);
 
 		/**
@@ -447,21 +443,50 @@ public interface RestClient {
 
 		/**
 		 * Configure the message converters for the {@code RestClient} to use.
+		 * Multiple consumers are composed together and applied to a single
+		 * {@link HttpMessageConverters.ClientBuilder} instance.
+		 * <p>As of 7.1, the builder is initialized with
+		 * {@link HttpMessageConverters.ClientBuilder#registerDefaults() default
+		 * converters}, unless converters were provided via the deprecated
+		 * {@link #messageConverters(Iterable)} methods. Use
+		 * {@link HttpMessageConverters.ClientBuilder#disableDefaults()} to only
+		 * use the converters configured explicitly.
+		 * @param configurer the configurer to apply on the
+		 * {@link HttpMessageConverters.ClientBuilder}
+		 * @return this builder
+		 * @since 7.0
+		 */
+		Builder configureMessageConverters(Consumer<HttpMessageConverters.ClientBuilder> configurer);
+
+		/**
+		 * Set the message converters to use.
+		 * <p><strong>Note:</strong> As of 7.0, the converters provided here
+		 * populate a {@link HttpMessageConverters.ClientBuilder} initially, and
+		 * after that the same builder is initialized further through the
+		 * configurers provided via {@link #configureMessageConverters(Consumer)}.
+		 * @param messageConverters the converters to use
+		 * @return this builder
+		 * @since 6.2
+		 * @deprecated since 7.0 in favor of {@link #configureMessageConverters(Consumer)}
+		 */
+		@Deprecated(since = "7.0", forRemoval = true)
+		Builder messageConverters(Iterable<HttpMessageConverter<?>> messageConverters);
+
+		/**
+		 * Customize the message converters to use, which is either the default
+		 * converters, or those provided via {@link #messageConverters(Iterable)}.
+		 * The consumer is applied immediately to the internal list
+		 * <p><strong>Note:</strong> As of 7.0, the list of converters customized
+		 * here is used to populate a {@link HttpMessageConverters.ClientBuilder}
+		 * initially, and after that the same builder is initialized further
+		 * through the configurers provided via {@link #configureMessageConverters(Consumer)}.
 		 * @param configurer the configurer to apply on the list of default
 		 * {@link HttpMessageConverter} pre-initialized
 		 * @return this builder
-		 * @see #messageConverters(Iterable)
+		 * @deprecated since 7.0 in favor of {@link #configureMessageConverters(Consumer)}
 		 */
+		@Deprecated(since = "7.0", forRemoval = true)
 		Builder messageConverters(Consumer<List<HttpMessageConverter<?>>> configurer);
-
-		/**
-		 * Set the message converters for the {@code RestClient} to use.
-		 * @param messageConverters the list of {@link HttpMessageConverter} to use
-		 * @return this builder
-		 * @since 6.2
-		 * @see #messageConverters(Consumer)
-		 */
-		Builder messageConverters(Iterable<HttpMessageConverter<?>> messageConverters);
 
 		/**
 		 * Configure the {@link io.micrometer.observation.ObservationRegistry} to use
@@ -618,14 +643,19 @@ public interface RestClient {
 
 		/**
 		 * Set an API version for the request. The version is inserted into the
-		 * request by the {@link Builder#apiVersionInserter(ApiVersionInserter)
+		 * request through the {@link Builder#apiVersionInserter(ApiVersionInserter)
 		 * configured} {@code ApiVersionInserter}.
-		 * @param version the API version of the request; this can be a String or
-		 * some Object that can be formatted the inserter, e.g. through an
+		 * <p>If no version is set, the
+		 * {@link Builder#defaultApiVersion(Object) defaultApiVersion} is used,
+		 * if configured.
+		 * <p>If {@code null} is passed, then an API version is not inserted
+		 * irrespective of default version settings.
+		 * @param version the API version for the request; this can be a String
+		 * or some Object that can be formatted the inserter, e.g. through an
 		 * {@link ApiVersionFormatter}.
 		 * @since 7.0
 		 */
-		S apiVersion(Object version);
+		S apiVersion(@Nullable Object version);
 
 		/**
 		 * Set the attribute with the given name to the given value.
@@ -714,7 +744,7 @@ public interface RestClient {
 		 * @return the value returned from the exchange function, potentially {@code null}
 		 * @see RequestHeadersSpec#exchangeForRequiredValue(RequiredValueExchangeFunction)
 		 */
-		default <T> @Nullable T exchange(ExchangeFunction<T> exchangeFunction) {
+		default <T extends @Nullable Object> T exchange(ExchangeFunction<T> exchangeFunction) {
 			return exchange(exchangeFunction, true);
 		}
 
@@ -775,7 +805,7 @@ public interface RestClient {
 		 * @return the value returned from the exchange function, potentially {@code null}
 		 * @see RequestHeadersSpec#exchangeForRequiredValue(RequiredValueExchangeFunction, boolean)
 		 */
-		<T> @Nullable T exchange(ExchangeFunction<T> exchangeFunction, boolean close);
+		<T extends @Nullable Object> T exchange(ExchangeFunction<T> exchangeFunction, boolean close);
 
 		/**
 		 * Exchange the {@link ClientHttpResponse} for a value of type {@code T}.
@@ -814,7 +844,7 @@ public interface RestClient {
 		 * @param <T> the type the response will be transformed to
 		 */
 		@FunctionalInterface
-		interface ExchangeFunction<T> {
+		interface ExchangeFunction<T extends @Nullable Object> {
 
 			/**
 			 * Exchange the given response into a value of type {@code T}.
@@ -823,7 +853,7 @@ public interface RestClient {
 			 * @return the exchanged value, potentially {@code null}
 			 * @throws IOException in case of I/O errors
 			 */
-			@Nullable T exchange(HttpRequest clientRequest, ConvertibleClientHttpResponse clientResponse) throws IOException;
+			T exchange(HttpRequest clientRequest, ConvertibleClientHttpResponse clientResponse) throws IOException;
 		}
 
 		/**
@@ -833,7 +863,7 @@ public interface RestClient {
 		 * @param <T> the type the response will be transformed to
 		 */
 		@FunctionalInterface
-		interface RequiredValueExchangeFunction<T> extends ExchangeFunction<T> {
+		interface RequiredValueExchangeFunction<T> extends ExchangeFunction<@NonNull T> {
 
 			/**
 			 * Exchange the given response into a value of type {@code T}.
@@ -866,6 +896,15 @@ public interface RestClient {
 			 * @return the body, or {@code null} if no response body was available
 			 */
 			<T> @Nullable T bodyTo(ParameterizedTypeReference<T> bodyType);
+
+			/**
+			 * Create a {@link RestClientResponseException} of the appropriate
+			 * subtype depending on the response status code. The exception contains
+			 * the status, headers, and body of the response.
+			 * @throws IOException in case of a response failure (e.g. to obtain the status)
+			 * @since 7.0
+			 */
+			RestClientResponseException createException() throws IOException;
 		}
 	}
 
@@ -949,7 +988,7 @@ public interface RestClient {
 		/**
 		 * Provide a function to map specific error status codes to an error handler.
 		 * <p>By default, if there are no matching status handlers, responses with
-		 * status codes &gt;= 400 wil throw a {@link RestClientResponseException}.
+		 * status codes &gt;= 400 will throw a {@link RestClientResponseException}.
 		 * <p>Note that {@link IOException IOExceptions},
 		 * {@link java.io.UncheckedIOException UncheckedIOExceptions}, and
 		 * {@link org.springframework.http.converter.HttpMessageNotReadableException HttpMessageNotReadableExceptions}
@@ -966,7 +1005,7 @@ public interface RestClient {
 		/**
 		 * Provide a function to map specific error status codes to an error handler.
 		 * <p>By default, if there are no matching status handlers, responses with
-		 * status codes &gt;= 400 wil throw a {@link RestClientResponseException}.
+		 * status codes &gt;= 400 will throw a {@link RestClientResponseException}.
 		 * <p>Note that {@link IOException IOExceptions},
 		 * {@link java.io.UncheckedIOException UncheckedIOExceptions}, and
 		 * {@link org.springframework.http.converter.HttpMessageNotReadableException HttpMessageNotReadableExceptions}
@@ -974,7 +1013,10 @@ public interface RestClient {
 		 * {@link RestClientException}.
 		 * @param errorHandler the error handler
 		 * @return this builder
+		 * @deprecated as of 7.1 in favor of {@link #onStatus(Predicate, ErrorHandler)}
 		 */
+		@Deprecated(since = "7.1", forRemoval = true)
+		@SuppressWarnings("removal")
 		ResponseSpec onStatus(ResponseErrorHandler errorHandler);
 
 		/**
@@ -986,8 +1028,23 @@ public interface RestClient {
 		 * response with a status code of 4xx or 5xx. Use
 		 * {@link #onStatus(Predicate, ErrorHandler)} to customize error response
 		 * handling.
+		 * @see #requiredBody(Class)
 		 */
 		<T> @Nullable T body(Class<T> bodyType);
+
+		/**
+		 * Extract the body as an object of the given type.
+		 * @param bodyType the type of return value
+		 * @param <T> the body type
+		 * @return the body
+		 * @throws IllegalStateException if no response body was available
+		 * @throws RestClientResponseException by default when receiving a
+		 * response with a status code of 4xx or 5xx. Use
+		 * {@link #onStatus(Predicate, ErrorHandler)} to customize error response
+		 * handling.
+		 * @since 7.0.4
+		 */
+		<T> T requiredBody(Class<T> bodyType);
 
 		/**
 		 * Extract the body as an object of the given type.
@@ -998,8 +1055,23 @@ public interface RestClient {
 		 * response with a status code of 4xx or 5xx. Use
 		 * {@link #onStatus(Predicate, ErrorHandler)} to customize error response
 		 * handling.
+		 * @see #requiredBody(ParameterizedTypeReference)
 		 */
 		<T> @Nullable T body(ParameterizedTypeReference<T> bodyType);
+
+		/**
+		 * Extract the body as an object of the given type.
+		 * @param bodyType the type of return value
+		 * @param <T> the body type
+		 * @return the body
+		 * @throws IllegalStateException if no response body was available
+		 * @throws RestClientResponseException by default when receiving a
+		 * response with a status code of 4xx or 5xx. Use
+		 * {@link #onStatus(Predicate, ErrorHandler)} to customize error response
+		 * handling.
+		 * @since 7.0.4
+		 */
+		<T> T requiredBody(ParameterizedTypeReference<T> bodyType);
 
 		/**
 		 * Return a {@code ResponseEntity} with the body decoded to an Object of

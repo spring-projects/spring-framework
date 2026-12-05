@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.cache.interceptor;
@@ -23,6 +12,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -114,10 +104,10 @@ public abstract class CacheAspectSupport extends AbstractCacheInvoker
 	 */
 	public static final String IGNORE_REACTIVESTREAMS_PROPERTY_NAME = "spring.cache.reactivestreams.ignore";
 
-	private static final boolean shouldIgnoreReactiveStreams =
+	private static final boolean SHOULD_IGNORE_REACTIVE_STREAMS =
 			SpringProperties.getFlag(IGNORE_REACTIVESTREAMS_PROPERTY_NAME);
 
-	private static final boolean reactiveStreamsPresent = ClassUtils.isPresent(
+	private static final boolean REACTIVE_STREAMS_PRESENT = ClassUtils.isPresent(
 			"org.reactivestreams.Publisher", CacheAspectSupport.class.getClassLoader());
 
 
@@ -145,7 +135,7 @@ public abstract class CacheAspectSupport extends AbstractCacheInvoker
 
 	protected CacheAspectSupport() {
 		this.reactiveCachingHandler =
-				(reactiveStreamsPresent && !shouldIgnoreReactiveStreams ? new ReactiveCachingHandler() : null);
+				(REACTIVE_STREAMS_PRESENT && !SHOULD_IGNORE_REACTIVE_STREAMS ? new ReactiveCachingHandler() : null);
 	}
 
 
@@ -288,21 +278,6 @@ public abstract class CacheAspectSupport extends AbstractCacheInvoker
 			}
 		}
 		this.initialized = true;
-	}
-
-
-	/**
-	 * Convenience method to return a String representation of this Method
-	 * for use in logging. Can be overridden in subclasses to provide a
-	 * different identifier for the given method.
-	 * @param method the method we're interested in
-	 * @param targetClass class the method is on
-	 * @return log message identifying this method
-	 * @see org.springframework.util.ClassUtils#getQualifiedMethodName
-	 */
-	protected String methodIdentification(Method method, Class<?> targetClass) {
-		Method specificMethod = ClassUtils.getMostSpecificMethod(method, targetClass);
-		return ClassUtils.getQualifiedMethodName(specificMethod);
 	}
 
 	protected Collection<? extends Cache> getCaches(
@@ -1103,6 +1078,39 @@ public abstract class CacheAspectSupport extends AbstractCacheInvoker
 
 
 	/**
+	 * Reactive Streams Subscriber for exhausting the Flux and collecting a List
+	 * to evaluate for eviction.
+	 */
+	private final class CacheEvictListSubscriber implements Subscriber<Object> {
+
+		private final List<CacheOperationContext> contexts;
+
+		private final List<Object> cacheValue = new ArrayList<>();
+
+		public CacheEvictListSubscriber(List<CacheOperationContext> contexts) {
+			this.contexts = contexts;
+		}
+
+		@Override
+		public void onSubscribe(Subscription s) {
+			s.request(Integer.MAX_VALUE);
+		}
+		@Override
+		public void onNext(Object o) {
+			this.cacheValue.add(o);
+		}
+		@Override
+		public void onError(Throwable t) {
+			this.cacheValue.clear();
+		}
+		@Override
+		public void onComplete() {
+			performCacheEvicts(this.contexts, this.cacheValue);
+		}
+	}
+
+
+	/**
 	 * Inner class to avoid a hard dependency on the Reactive Streams API at runtime.
 	 */
 	private class ReactiveCachingHandler {
@@ -1170,7 +1178,7 @@ public abstract class CacheAspectSupport extends AbstractCacheInvoker
 						if (invokeFailure.get()) {
 							return Mono.error(ex);
 						}
-						return (Mono) invokeOperation(invoker);
+						return (Mono) Objects.requireNonNull(invokeOperation(invoker));
 					}
 					catch (RuntimeException exception) {
 						return Mono.error(exception);
@@ -1183,8 +1191,14 @@ public abstract class CacheAspectSupport extends AbstractCacheInvoker
 		public @Nullable Object processCacheEvicts(List<CacheOperationContext> contexts, @Nullable Object result) {
 			ReactiveAdapter adapter = (result != null ? this.registry.getAdapter(result.getClass()) : null);
 			if (adapter != null) {
-				return adapter.fromPublisher(Mono.from(adapter.toPublisher(result))
-						.doOnSuccess(value -> performCacheEvicts(contexts, value)));
+				if (adapter.isMultiValue()) {
+					return shareWithCollectingSubscriber(adapter, result,
+							() -> new CacheEvictListSubscriber(contexts));
+				}
+				else {
+					return adapter.fromPublisher(Mono.from(adapter.toPublisher(result))
+							.doOnSuccess(value -> performCacheEvicts(contexts, value)));
+				}
 			}
 			return NOT_HANDLED;
 		}
@@ -1201,8 +1215,8 @@ public abstract class CacheAspectSupport extends AbstractCacheInvoker
 				}
 				if (adapter.isMultiValue()) {
 					return adapter.fromPublisher(Flux.from(Mono.fromFuture(cachedFuture))
-							.switchIfEmpty(Flux.defer(() -> (Flux) evaluate(null, invoker, method, contexts)))
-							.flatMap(v -> evaluate(valueToFlux(v, contexts), invoker, method, contexts))
+							.switchIfEmpty(Flux.defer(() -> (Flux) Objects.requireNonNull(evaluate(null, invoker, method, contexts))))
+							.flatMap(v -> Objects.requireNonNull(evaluate(valueToFlux(v, contexts), invoker, method, contexts)))
 							.onErrorResume(RuntimeException.class, ex -> {
 								try {
 									getErrorHandler().handleCacheGetError((RuntimeException) ex, cache, key);
@@ -1216,8 +1230,8 @@ public abstract class CacheAspectSupport extends AbstractCacheInvoker
 				}
 				else {
 					return adapter.fromPublisher(Mono.fromFuture(cachedFuture)
-							.switchIfEmpty(Mono.defer(() -> (Mono) evaluate(null, invoker, method, contexts)))
-							.flatMap(v -> evaluate(Mono.justOrEmpty(unwrapCacheValue(v)), invoker, method, contexts))
+							.switchIfEmpty(Mono.defer(() -> (Mono) Objects.requireNonNull(evaluate(null, invoker, method, contexts))))
+							.flatMap(v -> Objects.requireNonNull(evaluate(Mono.justOrEmpty(unwrapCacheValue(v)), invoker, method, contexts)))
 							.onErrorResume(RuntimeException.class, ex -> {
 								try {
 									getErrorHandler().handleCacheGetError((RuntimeException) ex, cache, key);
@@ -1243,10 +1257,8 @@ public abstract class CacheAspectSupport extends AbstractCacheInvoker
 			ReactiveAdapter adapter = (result != null ? this.registry.getAdapter(result.getClass()) : null);
 			if (adapter != null) {
 				if (adapter.isMultiValue()) {
-					Flux<?> source = Flux.from(adapter.toPublisher(result))
-							.publish().refCount(2);
-					source.subscribe(new CachePutListSubscriber(request));
-					return adapter.fromPublisher(source);
+					return shareWithCollectingSubscriber(adapter, result,
+							() -> new CachePutListSubscriber(request));
 				}
 				else {
 					return adapter.fromPublisher(Mono.from(adapter.toPublisher(result))
@@ -1254,6 +1266,28 @@ public abstract class CacheAspectSupport extends AbstractCacheInvoker
 				}
 			}
 			return NOT_HANDLED;
+		}
+
+		/**
+		 * Share the multi-value result between the caller and a collecting subscriber
+		 * which exhausts it for a cache put or eviction, subscribing to the result
+		 * only once per caller subscription.
+		 */
+		private Object shareWithCollectingSubscriber(ReactiveAdapter adapter, @Nullable Object result,
+				Supplier<Subscriber<Object>> collectingSubscriberSupplier) {
+
+			// Create a new shared Flux and collecting subscriber for each subscription,
+			// including resubscriptions such as retries. The caller's Context must be
+			// written onto the shared Flux since it would otherwise see the empty Context
+			// of the collecting subscriber, which subscribes first.
+			Flux<?> deferred = Flux.deferContextual(contextView -> {
+				Flux<?> source = Flux.from(adapter.toPublisher(result))
+						.contextWrite(contextView)
+						.publish().refCount(2);
+				source.subscribe(collectingSubscriberSupplier.get());
+				return source;
+			});
+			return adapter.fromPublisher(deferred);
 		}
 	}
 

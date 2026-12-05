@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.server.reactive;
@@ -168,7 +157,9 @@ public class ChannelSendOperator<T> extends Mono<Void> implements Scannable {
 				requiredWriteSubscriber().onNext(item);
 				return;
 			}
-			// FIXME revisit in case of reentrant sync deadlock
+
+			boolean invokeWriteFunction = false;
+
 			synchronized (this) {
 				if (this.state == State.READY_TO_WRITE) {
 					requiredWriteSubscriber().onNext(item);
@@ -176,15 +167,7 @@ public class ChannelSendOperator<T> extends Mono<Void> implements Scannable {
 				else if (this.state == State.NEW) {
 					this.item = item;
 					this.state = State.FIRST_SIGNAL_RECEIVED;
-					Publisher<Void> result;
-					try {
-						result = writeFunction.apply(this);
-					}
-					catch (Throwable ex) {
-						this.writeCompletionBarrier.onError(ex);
-						return;
-					}
-					result.subscribe(this.writeCompletionBarrier);
+					invokeWriteFunction = true;
 				}
 				else {
 					if (this.subscription != null) {
@@ -193,6 +176,20 @@ public class ChannelSendOperator<T> extends Mono<Void> implements Scannable {
 					this.writeCompletionBarrier.onError(new IllegalStateException("Unexpected item."));
 				}
 			}
+
+			if (!invokeWriteFunction) {
+				return;
+			}
+
+			Publisher<Void> result;
+			try {
+				result = writeFunction.apply(this);
+			}
+			catch (Throwable ex) {
+				this.writeCompletionBarrier.onError(ex);
+				return;
+			}
+			result.subscribe(this.writeCompletionBarrier);
 		}
 
 		private Subscriber<? super T> requiredWriteSubscriber() {
@@ -226,6 +223,9 @@ public class ChannelSendOperator<T> extends Mono<Void> implements Scannable {
 				requiredWriteSubscriber().onComplete();
 				return;
 			}
+
+			boolean invokeWriteFunction = false;
+
 			synchronized (this) {
 				if (this.state == State.READY_TO_WRITE) {
 					requiredWriteSubscriber().onComplete();
@@ -233,20 +233,26 @@ public class ChannelSendOperator<T> extends Mono<Void> implements Scannable {
 				else if (this.state == State.NEW) {
 					this.completed = true;
 					this.state = State.FIRST_SIGNAL_RECEIVED;
-					Publisher<Void> result;
-					try {
-						result = writeFunction.apply(this);
-					}
-					catch (Throwable ex) {
-						this.writeCompletionBarrier.onError(ex);
-						return;
-					}
-					result.subscribe(this.writeCompletionBarrier);
+					invokeWriteFunction = true;
 				}
 				else {
 					this.completed = true;
 				}
 			}
+
+			if (!invokeWriteFunction) {
+				return;
+			}
+
+			Publisher<Void> result;
+			try {
+				result = writeFunction.apply(this);
+			}
+			catch (Throwable ex) {
+				this.writeCompletionBarrier.onError(ex);
+				return;
+			}
+			result.subscribe(this.writeCompletionBarrier);
 		}
 
 		@Override
@@ -413,7 +419,7 @@ public class ChannelSendOperator<T> extends Mono<Void> implements Scannable {
 				this.completionSubscriber.onError(ex);
 			}
 			finally {
-				this.writeBarrier.releaseCachedItem();
+				this.writeBarrier.cancel();
 			}
 		}
 

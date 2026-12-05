@@ -1,22 +1,10 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.cache
 
-import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.testfixture.beans.TestBean
@@ -33,51 +21,47 @@ import org.springframework.context.annotation.Configuration
 class KotlinCacheReproTests {
 
 	@Test
-	fun spr14235AdaptsToSuspendingFunction() {
-		runBlocking {
-			val context = AnnotationConfigApplicationContext(
-				Spr14235Config::class.java,
-				Spr14235SuspendingService::class.java
-			)
-			val bean = context.getBean(Spr14235SuspendingService::class.java)
-			val cache = context.getBean(CacheManager::class.java).getCache("itemCache")!!
-			val tb: TestBean = bean.findById("tb1")
-			assertThat(bean.findById("tb1")).isSameAs(tb)
-			assertThat(cache["tb1"]!!.get()).isSameAs(tb)
-			bean.clear()
-			val tb2: TestBean = bean.findById("tb1")
-			assertThat(tb2).isNotSameAs(tb)
-			assertThat(cache["tb1"]!!.get()).isSameAs(tb2)
-			bean.clear()
-			bean.insertItem(tb)
-			assertThat(bean.findById("tb1")).isSameAs(tb)
-			assertThat(cache["tb1"]!!.get()).isSameAs(tb)
-			context.close()
-		}
+	suspend fun spr14235AdaptsToSuspendingFunction() {
+		val context = AnnotationConfigApplicationContext(
+			Spr14235Config::class.java,
+			Spr14235SuspendingService::class.java
+		)
+		val bean = context.getBean(Spr14235SuspendingService::class.java)
+		val cache = context.getBean(CacheManager::class.java).getCache("itemCache")!!
+		val tb: TestBean = bean.findById("tb1")
+		assertThat(bean.findById("tb1")).isSameAs(tb)
+		assertThat(cache["tb1"]!!.get()).isSameAs(tb)
+		bean.clear()
+		val tb2: TestBean = bean.findById("tb1")
+		assertThat(tb2).isNotSameAs(tb)
+		assertThat(cache["tb1"]!!.get()).isSameAs(tb2)
+		bean.clear()
+		bean.insertItem(tb)
+		assertThat(bean.findById("tb1")).isSameAs(tb)
+		assertThat(cache["tb1"]!!.get()).isSameAs(tb)
+		context.close()
 	}
 
 	@Test
-	fun spr14235AdaptsToSuspendingFunctionWithSync() {
-		runBlocking {
-			val context = AnnotationConfigApplicationContext(
-				Spr14235Config::class.java,
-				Spr14235SuspendingServiceSync::class.java
-			)
-			val bean = context.getBean(Spr14235SuspendingServiceSync::class.java)
-			val cache = context.getBean(CacheManager::class.java).getCache("itemCache")!!
-			val tb = bean.findById("tb1")
-			assertThat(bean.findById("tb1")).isSameAs(tb)
-			assertThat(cache["tb1"]!!.get()).isSameAs(tb)
-			cache.clear()
-			val tb2 = bean.findById("tb1")
-			assertThat(tb2).isNotSameAs(tb)
-			assertThat(cache["tb1"]!!.get()).isSameAs(tb2)
-			cache.clear()
-			bean.insertItem(tb)
-			assertThat(bean.findById("tb1")).isSameAs(tb)
-			assertThat(cache["tb1"]!!.get()).isSameAs(tb)
-			context.close()
-		}
+	suspend fun spr14235AdaptsToSuspendingFunctionWithSync() {
+		val context = AnnotationConfigApplicationContext(
+			Spr14235Config::class.java,
+			Spr14235SuspendingServiceSync::class.java
+		)
+		val bean = context.getBean(Spr14235SuspendingServiceSync::class.java)
+		val cache = context.getBean(CacheManager::class.java).getCache("itemCache")!!
+		val tb = bean.findById("tb1")
+		assertThat(bean.findById("tb1")).isSameAs(tb)
+		assertThat(cache["tb1"]!!.get()).isSameAs(tb)
+		cache.clear()
+		val tb2 = bean.findById("tb1")
+		assertThat(tb2).isNotSameAs(tb)
+		assertThat(cache["tb1"]!!.get()).isSameAs(tb2)
+		cache.clear()
+		bean.insertItem(tb)
+		assertThat(bean.findById("tb1")).isSameAs(tb)
+		assertThat(cache["tb1"]!!.get()).isSameAs(tb)
+		context.close()
 	}
 
 	@Test

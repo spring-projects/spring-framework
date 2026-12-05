@@ -1,22 +1,12 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.socket.sockjs.transport;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.security.Principal;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -71,10 +61,10 @@ import org.springframework.web.socket.sockjs.support.AbstractSockJsService;
  */
 public class TransportHandlingSockJsService extends AbstractSockJsService implements SockJsServiceConfig, Lifecycle {
 
-	private static final boolean jacksonPresent = ClassUtils.isPresent(
+	private static final boolean JACKSON_PRESENT = ClassUtils.isPresent(
 			"tools.jackson.databind.ObjectMapper", TransportHandlingSockJsService.class.getClassLoader());
 
-	private static final boolean jackson2Present = ClassUtils.isPresent(
+	private static final boolean JACKSON_2_PRESENT = ClassUtils.isPresent(
 			"com.fasterxml.jackson.databind.ObjectMapper", TransportHandlingSockJsService.class.getClassLoader());
 
 
@@ -123,10 +113,10 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 			}
 		}
 
-		if (jacksonPresent) {
+		if (JACKSON_PRESENT) {
 			this.messageCodec = new JacksonJsonSockJsMessageCodec();
 		}
-		else if (jackson2Present) {
+		else if (JACKSON_2_PRESENT) {
 			this.messageCodec = new Jackson2SockJsMessageCodec();
 		}
 	}
@@ -303,10 +293,28 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 			}
 			else {
 				Principal principal = session.getPrincipal();
-				if (principal != null && !principal.equals(request.getPrincipal())) {
-					logger.debug("The user for the session does not match the user for the request.");
-					response.setStatusCode(HttpStatus.NOT_FOUND);
-					return;
+				if (principal != null) {
+					// Compare usernames, not full equality (different login timestamps)
+					Principal currentPrincipal = request.getPrincipal();
+					if (!principal.equals(currentPrincipal) &&
+							(currentPrincipal == null || !principal.getName().equals(currentPrincipal.getName()))) {
+						logger.debug("The user for the session and the request do not match.");
+						response.setStatusCode(HttpStatus.NOT_FOUND);
+						return;
+					}
+				}
+				else {
+					if (request.getPrincipal() != null) {
+						logger.debug("The request has a user, but the session does not.");
+						response.setStatusCode(HttpStatus.NOT_FOUND);
+						return;
+					}
+					InetSocketAddress remoteAddress = session.getRemoteAddress();
+					if (remoteAddress != null && !isSameAddress(remoteAddress, request.getRemoteAddress())) {
+						logger.debug("The remote address for the session and the request do not match.");
+						response.setStatusCode(HttpStatus.NOT_FOUND);
+						return;
+					}
 				}
 				if (!transportHandler.checkSessionType(session)) {
 					logger.debug("Session type does not match the transport type for the request.");
@@ -344,6 +352,19 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 				chain.applyAfterHandshake(request, response, failure);
 				throw failure;
 			}
+		}
+	}
+
+	private boolean isSameAddress(InetSocketAddress address, InetSocketAddress that) {
+		// InetSocketAddress#equals minus port checks, which can vary by requests
+		if (address.getAddress() != null) {
+			return address.getAddress().equals(that.getAddress());
+		}
+		else if (address.getHostName() != null) {
+			return (that.getAddress() == null && address.getHostName().equalsIgnoreCase(that.getHostName()));
+		}
+		else {
+			return (that.getAddress() == null) && (that.getHostName() == null);
 		}
 	}
 

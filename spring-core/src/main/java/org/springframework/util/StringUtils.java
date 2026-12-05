@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util;
@@ -132,7 +121,7 @@ public abstract class StringUtils {
 	 */
 	@Contract("null -> false")
 	public static boolean hasLength(@Nullable CharSequence str) {
-		return (str != null && !str.isEmpty());  // as of JDK 15
+		return (str != null && !str.isEmpty());
 	}
 
 	/**
@@ -749,7 +738,7 @@ public abstract class StringUtils {
 		String pathToUse = normalizedPath;
 
 		// Shortcut if there is no work to do
-		if (pathToUse.indexOf(DOT_CHAR) == -1) {
+		if (!containsDotSegment(pathToUse)) {
 			return pathToUse;
 		}
 
@@ -815,6 +804,25 @@ public abstract class StringUtils {
 		String joined = collectionToDelimitedString(pathElements, FOLDER_SEPARATOR);
 		// Avoid String concatenation with empty prefix
 		return (prefix.isEmpty() ? joined : prefix + joined);
+	}
+
+	private static boolean containsDotSegment(String path) {
+		int length = path.length();
+		int index = path.indexOf(DOT_CHAR);
+		while (index != -1) {
+			if (index == 0 || path.charAt(index - 1) == FOLDER_SEPARATOR_CHAR || path.charAt(index - 1) == ':') {
+				int next = index + 1;
+				if (next == length || path.charAt(next) == FOLDER_SEPARATOR_CHAR) {
+					return true;
+				}
+				if (path.charAt(next) == DOT_CHAR &&
+						(next + 1 == length || path.charAt(next + 1) == FOLDER_SEPARATOR_CHAR)) {
+					return true;
+				}
+			}
+			index = path.indexOf(DOT_CHAR, index + 1);
+		}
+		return false;
 	}
 
 	/**
@@ -956,6 +964,7 @@ public abstract class StringUtils {
 			String country = tokens[1];
 			validateLocalePart(country);
 			String variant = Arrays.stream(tokens).skip(2).collect(Collectors.joining(delimiter));
+			validateLocalePart(variant);
 			return new Locale(language, country, variant);
 		}
 
@@ -1139,7 +1148,8 @@ public abstract class StringUtils {
 	 * @return a {@code Properties} instance representing the array contents,
 	 * or {@code null} if the array to process was {@code null} or empty
 	 */
-	public static @Nullable Properties splitArrayElementsIntoProperties(String[] array, String delimiter) {
+	@Contract("null, _ -> null")
+	public static @Nullable Properties splitArrayElementsIntoProperties(String @Nullable [] array, String delimiter) {
 		return splitArrayElementsIntoProperties(array, delimiter, null);
 	}
 
@@ -1431,6 +1441,8 @@ public abstract class StringUtils {
 	 * subsequence} of the {@code CharSequence} (up to the threshold) appended
 	 * with the suffix {@code " (truncated)..."}. Otherwise, this method returns
 	 * {@code charSequence.toString()}.
+	 * <p>The subsequence is never cut in the middle of a UTF-16 surrogate pair,
+	 * so its length may be one {@code char} shorter than the threshold.
 	 * @param charSequence the {@code CharSequence} to truncate
 	 * @param threshold the maximum length after which to truncate; must be a
 	 * positive number
@@ -1442,7 +1454,11 @@ public abstract class StringUtils {
 		Assert.isTrue(threshold > 0,
 				() -> "Truncation threshold must be a positive number: " + threshold);
 		if (charSequence.length() > threshold) {
-			return charSequence.subSequence(0, threshold) + TRUNCATION_SUFFIX;
+			int end = threshold;
+			if (Character.isSurrogatePair(charSequence.charAt(end - 1), charSequence.charAt(end))) {
+				end--;
+			}
+			return charSequence.subSequence(0, end) + TRUNCATION_SUFFIX;
 		}
 		return charSequence.toString();
 	}

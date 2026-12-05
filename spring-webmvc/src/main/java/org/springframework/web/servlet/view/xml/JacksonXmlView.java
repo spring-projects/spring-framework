@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.view.xml;
@@ -71,11 +60,23 @@ public class JacksonXmlView extends AbstractJacksonView {
 	}
 
 	/**
+	 * Construct a new instance using the provided {@link XmlMapper.Builder}
+	 * customized with the {@link tools.jackson.databind.JacksonModule}s
+	 * found by {@link MapperBuilder#findModules(ClassLoader)} and setting
+	 * the content type to {@code application/xml}.
+	 * @see XmlMapper#builder()
+	 */
+	public JacksonXmlView(XmlMapper.Builder builder) {
+		super(builder, DEFAULT_CONTENT_TYPE);
+	}
+
+	/**
 	 * Construct a new instance using the provided {@link XmlMapper}
 	 * and setting the content type to {@code application/xml}.
+	 * @see XmlMapper#builder()
 	 */
-	public JacksonXmlView(XmlMapper xmlMapper) {
-		super(xmlMapper, DEFAULT_CONTENT_TYPE);
+	public JacksonXmlView(XmlMapper mapper) {
+		super(mapper, DEFAULT_CONTENT_TYPE);
 	}
 
 

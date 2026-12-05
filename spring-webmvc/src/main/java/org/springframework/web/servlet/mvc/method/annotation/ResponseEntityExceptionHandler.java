@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -49,6 +38,7 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
+import org.springframework.web.filter.ServerHttpObservationFilter;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -466,7 +456,7 @@ public abstract class ResponseEntityExceptionHandler implements MessageSourceAwa
 
 	/**
 	 * Customize the handling of {@link TypeMismatchException}.
-	 * <p>By default this method creates a {@link ProblemDetail} with the status
+	 * <p>By default, this method creates a {@link ProblemDetail} with the status
 	 * and a short detail message, and also looks up an override for the detail
 	 * via {@link MessageSource}, before delegating to
 	 * {@link #handleExceptionInternal}.
@@ -480,7 +470,8 @@ public abstract class ResponseEntityExceptionHandler implements MessageSourceAwa
 	protected @Nullable ResponseEntity<Object> handleTypeMismatch(
 			TypeMismatchException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
 
-		Object[] args = {ex.getPropertyName(), ex.getValue()};
+		Object[] args = {ex.getPropertyName(), ex.getValue(),
+				(ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "")};
 		String defaultDetail = "Failed to convert '" + args[0] + "' with value: '" + args[1] + "'";
 		String messageCode = ErrorResponse.getDefaultDetailMessageCode(TypeMismatchException.class, null);
 		ProblemDetail body = createProblemDetail(ex, status, defaultDetail, messageCode, args, request);
@@ -601,7 +592,11 @@ public abstract class ResponseEntityExceptionHandler implements MessageSourceAwa
 	 * <ul>
 	 * <li>return {@code null} if response is already committed
 	 * <li>set the {@code "jakarta.servlet.error.exception"} request attribute
-	 * if the response status is 500 (INTERNAL_SERVER_ERROR).
+	 * if the response status is 500 (INTERNAL_SERVER_ERROR) and there is no body.
+	 * <li>record the exception as the error of the current HTTP server observation,
+	 * if any, when the response status is a 5xx server error, since it signals
+	 * a server failure. Exceptions resulting in other statuses, for example, 4xx
+	 * client errors, are not recorded as errors.
 	 * <li>extract the {@link ErrorResponse#getBody() body} from
 	 * {@link ErrorResponse} exceptions, if the {@code body} is {@code null}.
 	 * </ul>
@@ -634,7 +629,17 @@ public abstract class ResponseEntityExceptionHandler implements MessageSourceAwa
 			request.setAttribute(WebUtils.ERROR_EXCEPTION_ATTRIBUTE, ex, WebRequest.SCOPE_REQUEST);
 		}
 
+		if (statusCode.is5xxServerError()) {
+			recordObservationError(ex, request);
+		}
+
 		return createResponseEntity(body, headers, statusCode, request);
+	}
+
+	private void recordObservationError(Exception ex, WebRequest request) {
+		if (request instanceof ServletWebRequest servletWebRequest) {
+			ServerHttpObservationFilter.recordHandledException(servletWebRequest.getRequest(), ex);
+		}
 	}
 
 	/**

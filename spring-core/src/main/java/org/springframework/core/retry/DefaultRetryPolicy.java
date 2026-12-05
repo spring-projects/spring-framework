@@ -1,27 +1,20 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.retry;
 
+import java.time.Duration;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.StringJoiner;
 import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.util.ClassUtils;
+import org.springframework.util.ExceptionTypeFilter;
 import org.springframework.util.backoff.BackOff;
 
 /**
@@ -37,44 +30,37 @@ class DefaultRetryPolicy implements RetryPolicy {
 
 	private final Set<Class<? extends Throwable>> excludes;
 
+	private final ExceptionTypeFilter exceptionFilter;
+
 	private final @Nullable Predicate<Throwable> predicate;
+
+	private final Duration timeout;
 
 	private final BackOff backOff;
 
 
-
 	DefaultRetryPolicy(Set<Class<? extends Throwable>> includes, Set<Class<? extends Throwable>> excludes,
-			@Nullable Predicate<Throwable> predicate, BackOff backOff) {
+			@Nullable Predicate<Throwable> predicate, Duration timeout, BackOff backOff) {
 
-		this.includes = includes;
-		this.excludes = excludes;
+		// Defensive copies, since the Builder's sets may be modified after build().
+		this.includes = new LinkedHashSet<>(includes);
+		this.excludes = new LinkedHashSet<>(excludes);
+		this.exceptionFilter = new ExceptionTypeFilter(this.includes, this.excludes);
 		this.predicate = predicate;
+		this.timeout = timeout;
 		this.backOff = backOff;
 	}
 
 
 	@Override
 	public boolean shouldRetry(Throwable throwable) {
-		if (!this.excludes.isEmpty()) {
-			for (Class<? extends Throwable> excludedType : this.excludes) {
-				if (excludedType.isInstance(throwable)) {
-					return false;
-				}
-			}
-		}
-		if (!this.includes.isEmpty()) {
-			boolean included = false;
-			for (Class<? extends Throwable> includedType : this.includes) {
-				if (includedType.isInstance(throwable)) {
-					included = true;
-					break;
-				}
-			}
-			if (!included) {
-				return false;
-			}
-		}
-		return this.predicate == null || this.predicate.test(throwable);
+		return (this.exceptionFilter.match(throwable, true) &&
+				(this.predicate == null || this.predicate.test(throwable)));
+	}
+
+	@Override
+	public Duration getTimeout() {
+		return this.timeout;
 	}
 
 	@Override
@@ -94,6 +80,9 @@ class DefaultRetryPolicy implements RetryPolicy {
 		if (this.predicate != null) {
 			result.add("predicate=" + this.predicate.getClass().getSimpleName());
 		}
+		if (!this.timeout.isZero()) {
+			result.add("timeout=" + this.timeout);
+		}
 		result.add("backOff=" + this.backOff);
 		return result.toString();
 	}
@@ -102,8 +91,7 @@ class DefaultRetryPolicy implements RetryPolicy {
 	private static String names(Set<Class<? extends Throwable>> types) {
 		StringJoiner result = new StringJoiner(", ", "[", "]");
 		for (Class<? extends Throwable> type : types) {
-			String name = type.getCanonicalName();
-			result.add(name != null? name : type.getName());
+			result.add(ClassUtils.getCanonicalName(type));
 		}
 		return result.toString();
 	}

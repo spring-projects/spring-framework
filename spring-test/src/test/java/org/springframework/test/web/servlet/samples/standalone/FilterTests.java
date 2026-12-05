@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.samples.standalone;
@@ -65,10 +54,10 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
  * Tests with {@link Filter}'s.
  * @author Rob Winch
  */
-public class FilterTests {
+class FilterTests {
 
 	@Test
-	public void whenFiltersCompleteMvcProcessesRequest() throws Exception {
+	void whenFiltersCompleteMvcProcessesRequest() throws Exception {
 		standaloneSetup(new PersonController())
 			.addFilters(new ContinueFilter()).build()
 			.perform(post("/persons").param("name", "Andy"))
@@ -81,7 +70,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filtersProcessRequest() throws Exception {
+	void filtersProcessRequest() throws Exception {
 		standaloneSetup(new PersonController())
 			.addFilters(new ContinueFilter(), new RedirectFilter()).build()
 			.perform(post("/persons").param("name", "Andy"))
@@ -89,7 +78,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filterMappedBySuffix() throws Exception {
+	void filterMappedBySuffix() throws Exception {
 		standaloneSetup(new PersonController())
 			.addFilter(new RedirectFilter(), "*.html").build()
 			.perform(post("/persons.html").param("name", "Andy"))
@@ -97,7 +86,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filterWithExactMapping() throws Exception {
+	void filterWithExactMapping() throws Exception {
 		standaloneSetup(new PersonController())
 			.addFilter(new RedirectFilter(), "/p", "/persons").build()
 			.perform(post("/persons").param("name", "Andy"))
@@ -105,7 +94,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filterSkipped() throws Exception {
+	void filterSkipped() throws Exception {
 		standaloneSetup(new PersonController())
 			.addFilter(new RedirectFilter(), "/p", "/person").build()
 			.perform(post("/persons").param("name", "Andy"))
@@ -118,7 +107,7 @@ public class FilterTests {
 	}
 
 	@Test
-	public void filterWrapsRequestResponse() throws Exception {
+	void filterWrapsRequestResponse() throws Exception {
 		standaloneSetup(new PersonController())
 			.addFilters(new WrappingRequestResponseFilter()).build()
 			.perform(post("/user"))
@@ -126,7 +115,7 @@ public class FilterTests {
 	}
 
 	@Test // SPR-16067, SPR-16695
-	public void filterWrapsRequestResponseAndPerformsAsyncDispatch() throws Exception {
+	void filterWrapsRequestResponseAndPerformsAsyncDispatch() throws Exception {
 		MockMvc mockMvc = standaloneSetup(new PersonController())
 				.addFilters(new WrappingRequestResponseFilter(), new ShallowEtagHeaderFilter())
 				.build();

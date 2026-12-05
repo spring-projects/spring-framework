@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.config.annotation;
@@ -47,6 +36,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * @author Rossen Stoyanchev
  * @author Keith Donald
  * @author David Syer
+ * @author Brian Clozel
  * @since 3.1
  */
 public interface WebMvcConfigurer {
@@ -177,7 +167,7 @@ public interface WebMvcConfigurer {
 	 * @param builder the builder to configure
 	 * @since 7.0
 	 */
-	default void configureMessageConverters(HttpMessageConverters.Builder builder) {
+	default void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
 	}
 
 	/**
@@ -195,7 +185,7 @@ public interface WebMvcConfigurer {
 	 * {@link #extendMessageConverters(java.util.List)} to modify the configured
 	 * list of message converters.
 	 * @param converters initially an empty list of converters
-	 * @deprecated since 7.0 in favor of configuring converters on {@link #configureMessageConverters(HttpMessageConverters.Builder)}
+	 * @deprecated since 7.0 in favor of configuring converters on {@link #configureMessageConverters(HttpMessageConverters.ServerBuilder)}
 	 */
 	@Deprecated(since = "7.0", forRemoval = true)
 	default void configureMessageConverters(List<HttpMessageConverter<?>> converters) {
@@ -210,7 +200,7 @@ public interface WebMvcConfigurer {
 	 * the converters configured earlier will be preferred.
 	 * @param converters the list of configured converters to be extended
 	 * @since 4.1.3
-	 * @deprecated since 7.0 in favor of configuring converters on {@link #configureMessageConverters(HttpMessageConverters.Builder)}
+	 * @deprecated since 7.0 in favor of configuring converters on {@link #configureMessageConverters(HttpMessageConverters.ServerBuilder)}
 	 */
 	@Deprecated(since = "7.0", forRemoval = true)
 	default void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
@@ -243,6 +233,19 @@ public interface WebMvcConfigurer {
 	 * @see WebMvcConfigurationSupport#addDefaultHandlerExceptionResolvers(List, org.springframework.web.accept.ContentNegotiationManager)
 	 */
 	default void extendHandlerExceptionResolvers(List<HandlerExceptionResolver> resolvers) {
+	}
+
+	/**
+	 * Configure how RFC 9457 problem details are produced and rendered, for
+	 * example to render exceptions that are not handled by any
+	 * {@code @ExceptionHandler} method as problem details.
+	 * <p>Note that this applies to the default {@code ExceptionHandlerExceptionResolver}.
+	 * It does not apply if {@link #configureHandlerExceptionResolvers} is used to
+	 * replace the default resolvers.
+	 * @since 7.1
+	 * @see #addErrorResponseInterceptors
+	 */
+	default void configureProblemDetails(ProblemDetailsConfigurer configurer) {
 	}
 
 	/**

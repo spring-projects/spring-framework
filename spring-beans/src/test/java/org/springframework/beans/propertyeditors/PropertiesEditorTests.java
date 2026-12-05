@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.propertyeditors;
@@ -42,7 +31,7 @@ class PropertiesEditorTests {
 		pe.setAsText(s);
 		Properties p = (Properties) pe.getValue();
 		assertThat(p.entrySet().size()).as("contains one entry").isEqualTo(1);
-		assertThat(p.get("foo").equals("bar")).as("foo=bar").isTrue();
+		assertThat(p.get("foo")).as("foo=bar").isEqualTo("bar");
 	}
 
 	@Test
@@ -53,8 +42,8 @@ class PropertiesEditorTests {
 		pe.setAsText(s);
 		Properties p = (Properties) pe.getValue();
 		assertThat(p.entrySet().size()).as("contains two entries").isEqualTo(2);
-		assertThat(p.get("foo").equals("bar with whitespace")).as("foo=bar with whitespace").isTrue();
-		assertThat(p.get("me").equals("mi")).as("me=mi").isTrue();
+		assertThat(p.get("foo")).as("foo=bar with whitespace").isEqualTo("bar with whitespace");
+		assertThat(p.get("me")).as("me=mi").isEqualTo("mi");
 	}
 
 	@Test
@@ -67,9 +56,9 @@ class PropertiesEditorTests {
 		pe.setAsText(s);
 		Properties p = (Properties) pe.getValue();
 		assertThat(p.entrySet().size()).as("contains two entries").isEqualTo(3);
-		assertThat(p.get("foo").equals("bar")).as("foo=bar").isTrue();
-		assertThat(p.get("me").equals("mi")).as("me=mi").isTrue();
-		assertThat(p.get("x").equals("y=z")).as("x='y=z'").isTrue();
+		assertThat(p.get("foo")).as("foo=bar").isEqualTo("bar");
+		assertThat(p.get("me")).as("me=mi").isEqualTo("mi");
+		assertThat(p.get("x")).as("x='y=z'").isEqualTo("y=z");
 	}
 
 	@Test
@@ -79,9 +68,9 @@ class PropertiesEditorTests {
 		pe.setAsText(s);
 		Properties p = (Properties) pe.getValue();
 		assertThat(p.entrySet().size()).as("contains two entries").isEqualTo(3);
-		assertThat(p.get("foo").equals("bar")).as("foo=bar").isTrue();
-		assertThat(p.get("me").equals("mi")).as("me=mi").isTrue();
-		assertThat(p.get("x").equals("")).as("x='y=z'").isTrue();
+		assertThat(p.get("foo")).as("foo=bar").isEqualTo("bar");
+		assertThat(p.get("me")).as("me=mi").isEqualTo("mi");
+		assertThat(p.get("x")).as("x='y=z'").isEqualTo("");
 	}
 
 	@Test
@@ -91,8 +80,8 @@ class PropertiesEditorTests {
 		pe.setAsText(s);
 		Properties p = (Properties) pe.getValue();
 		assertThat(p.entrySet().size()).as("contains three entries").isEqualTo(3);
-		assertThat(p.get("foo").equals("")).as("foo is empty").isTrue();
-		assertThat(p.get("me").equals("mi")).as("me=mi").isTrue();
+		assertThat(p.get("foo")).as("foo is empty").isEqualTo("");
+		assertThat(p.get("me")).as("me=mi").isEqualTo("mi");
 	}
 
 	/**
@@ -112,8 +101,8 @@ class PropertiesEditorTests {
 		pe.setAsText(s);
 		Properties p = (Properties) pe.getValue();
 		assertThat(p.entrySet().size()).as("contains three entries").isEqualTo(3);
-		assertThat(p.get("foo").equals("bar")).as("foo is bar").isTrue();
-		assertThat(p.get("me").equals("mi")).as("me=mi").isTrue();
+		assertThat(p.get("foo")).as("foo is bar").isEqualTo("bar");
+		assertThat(p.get("me")).as("me=mi").isEqualTo("mi");
 	}
 
 	/**

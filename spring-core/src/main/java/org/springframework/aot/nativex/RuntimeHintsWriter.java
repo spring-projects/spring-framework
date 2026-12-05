@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aot.nativex;
@@ -28,8 +17,9 @@ import org.springframework.core.SpringVersion;
  * GraalVM {@code native-image} compiler, typically named {@code reachability-metadata.json}.
  *
  * @author Brian Clozel
+ * @author Stephane Nicoll
  * @since 7.0
- * @see <a href="https://www.graalvm.org/jdk23/reference-manual/native-image/metadata/#specifying-metadata-with-json">GraalVM Reachability Metadata</a>
+ * @see <a href="https://www.graalvm.org/jdk25/reference-manual/native-image/metadata">GraalVM Reachability Metadata</a>
  */
 class RuntimeHintsWriter {
 
@@ -50,14 +40,6 @@ class RuntimeHintsWriter {
 		List<Map<String, Object>> resourceHints = new ResourceHintsAttributes().resources(hints.resources());
 		if (!resourceHints.isEmpty()) {
 			document.put("resources", resourceHints);
-		}
-		List<Map<String, Object>> resourceBundles = new ResourceHintsAttributes().resourceBundles(hints.resources());
-		if (!resourceBundles.isEmpty()) {
-			document.put("bundles", resourceBundles);
-		}
-		List<Map<String, Object>> serialization = new SerializationHintsAttributes().toAttributes(hints.serialization());
-		if (!serialization.isEmpty()) {
-			document.put("serialization", serialization);
 		}
 
 		writer.writeObject(document);

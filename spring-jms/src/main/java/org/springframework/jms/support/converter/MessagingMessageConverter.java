@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jms.support.converter;
@@ -117,6 +106,9 @@ public class MessagingMessageConverter implements MessageConverter, Initializing
 	public Object fromMessage(jakarta.jms.Message message) throws JMSException, MessageConversionException {
 		Map<String, Object> mappedHeaders = extractHeaders(message);
 		Object convertedObject = extractPayload(message);
+		if (convertedObject == null) {
+			throw new MessageConversionException("Cannot convert JMS message with no body to a Message with a payload");
+		}
 		MessageBuilder<Object> builder = (convertedObject instanceof org.springframework.messaging.Message springMessage ?
 				MessageBuilder.fromMessage(springMessage) : MessageBuilder.withPayload(convertedObject));
 		return builder.copyHeadersIfAbsent(mappedHeaders).build();
@@ -124,8 +116,9 @@ public class MessagingMessageConverter implements MessageConverter, Initializing
 
 	/**
 	 * Extract the payload of the specified {@link jakarta.jms.Message}.
+	 * @return the extracted payload, or {@code null} if the message has no body
 	 */
-	protected Object extractPayload(jakarta.jms.Message message) throws JMSException {
+	protected @Nullable Object extractPayload(jakarta.jms.Message message) throws JMSException {
 		return this.payloadConverter.fromMessage(message);
 	}
 

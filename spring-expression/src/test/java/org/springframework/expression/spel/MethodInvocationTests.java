@@ -1,22 +1,10 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel;
 
-import java.lang.annotation.Annotation;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.reflect.Method;
@@ -183,7 +171,7 @@ class MethodInvocationTests extends AbstractExpressionTests {
 		StandardEvaluationContext context = new StandardEvaluationContext();
 		context.setRootObject(new TestObject());
 		LocalFilter filter = new LocalFilter();
-		context.registerMethodFilter(TestObject.class,filter);
+		context.registerMethodFilter(TestObject.class, filter);
 
 		// Filter will be called but not do anything, so first doit() will be invoked
 		SpelExpression expr = (SpelExpression) parser.parseExpression("doit(1)");
@@ -209,7 +197,7 @@ class MethodInvocationTests extends AbstractExpressionTests {
 
 		// check de-registration works
 		filter.filterCalled = false;
-		context.registerMethodFilter(TestObject.class,null);//clear filter
+		context.registerMethodFilter(TestObject.class, null); // clear filter
 		context.setRootObject(new TestObject());
 		expr = (SpelExpression) parser.parseExpression("doit(1)");
 		result = expr.getValue(context, String.class);
@@ -447,32 +435,20 @@ class MethodInvocationTests extends AbstractExpressionTests {
 	// Simple filter
 	static class LocalFilter implements MethodFilter {
 
-		public boolean removeIfNotAnnotated = false;
+		boolean removeIfNotAnnotated = false;
 
-		public boolean filterCalled = false;
+		boolean filterCalled = false;
 
 		private boolean isAnnotated(Method method) {
-			Annotation[] anns = method.getAnnotations();
-			if (anns == null) {
-				return false;
-			}
-			for (Annotation ann : anns) {
-				String name = ann.annotationType().getName();
-				if (name.endsWith("Anno")) {
-					return true;
-				}
-			}
-			return false;
+			return method.isAnnotationPresent(Anno.class);
 		}
 
 		@Override
 		public List<Method> filter(List<Method> methods) {
-			filterCalled = true;
+			this.filterCalled = true;
 			List<Method> forRemoval = new ArrayList<>();
-			for (Method method: methods) {
-				if (removeIfNotAnnotated && !isAnnotated(method)) {
-					forRemoval.add(method);
-				}
+			if (this.removeIfNotAnnotated) {
+				methods.stream().filter(method -> !isAnnotated(method)).forEach(forRemoval::add);
 			}
 			for (Method method: forRemoval) {
 				methods.remove(method);
@@ -495,7 +471,7 @@ class MethodInvocationTests extends AbstractExpressionTests {
 
 		@Anno
 		public String doit(double d) {
-			return "double "+d;
+			return "double " + d;
 		}
 	}
 

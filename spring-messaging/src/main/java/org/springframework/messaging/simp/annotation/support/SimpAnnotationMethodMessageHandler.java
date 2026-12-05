@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.messaging.simp.annotation.support;
@@ -25,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import org.apache.commons.logging.Log;
 import org.jspecify.annotations.Nullable;
@@ -94,7 +84,7 @@ import org.springframework.validation.Validator;
 public class SimpAnnotationMethodMessageHandler extends AbstractMethodMessageHandler<SimpMessageMappingInfo>
 		implements EmbeddedValueResolverAware, SmartLifecycle {
 
-	private static final boolean reactorPresent = ClassUtils.isPresent(
+	private static final boolean REACTOR_PRESENT = ClassUtils.isPresent(
 			"reactor.core.publisher.Flux", SimpAnnotationMethodMessageHandler.class.getClassLoader());
 
 
@@ -117,6 +107,8 @@ public class SimpAnnotationMethodMessageHandler extends AbstractMethodMessageHan
 	private @Nullable StringValueResolver valueResolver;
 
 	private @Nullable MessageHeaderInitializer headerInitializer;
+
+	private @Nullable Predicate<String> headerFilter;
 
 	private @Nullable Integer phase;
 
@@ -269,6 +261,22 @@ public class SimpAnnotationMethodMessageHandler extends AbstractMethodMessageHan
 	}
 
 	/**
+	 * Add a filter to determine which headers from the input message should be
+	 * propagated to the output message. Applies to return value handling of
+	 * {@code @SendTo}, {@code @SendToUser}, and {@code @SubscribeMapping}
+	 * controller methods. The filter is applied to the "native headers" submap.
+	 * Multiple filters are combined with {@link Predicate#or(Predicate)}.
+	 * <p>By default, no headers are propagated if this is not set.
+	 * @since 7.0.4
+	 * @see SendToMethodReturnValueHandler#addHeaderFilter(Predicate)
+	 * @see SubscriptionMethodReturnValueHandler#addHeaderFilter(Predicate)
+	 */
+	public void addHeaderFilter(Predicate<String> filter) {
+		Assert.notNull(filter, "'headerFilter' predicate must not be null");
+		this.headerFilter = (this.headerFilter != null ? this.headerFilter.or(filter) : filter);
+	}
+
+	/**
 	 * Set the phase that this handler should run in.
 	 * <p>By default, this is {@link SmartLifecycle#DEFAULT_PHASE}, but with
 	 * {@code @EnableWebSocketMessageBroker} configuration it is set to 0.
@@ -344,7 +352,7 @@ public class SimpAnnotationMethodMessageHandler extends AbstractMethodMessageHan
 		// Single-purpose return value types
 
 		handlers.add(new CompletableFutureReturnValueHandler());
-		if (reactorPresent) {
+		if (REACTOR_PRESENT) {
 			handlers.add(new ReactiveReturnValueHandler());
 		}
 
@@ -353,11 +361,17 @@ public class SimpAnnotationMethodMessageHandler extends AbstractMethodMessageHan
 		SendToMethodReturnValueHandler sendToHandler =
 				new SendToMethodReturnValueHandler(this.brokerTemplate, true);
 		sendToHandler.setHeaderInitializer(this.headerInitializer);
+		if (this.headerFilter != null) {
+			sendToHandler.addHeaderFilter(this.headerFilter);
+		}
 		handlers.add(sendToHandler);
 
 		SubscriptionMethodReturnValueHandler subscriptionHandler =
 				new SubscriptionMethodReturnValueHandler(this.clientMessagingTemplate);
 		subscriptionHandler.setHeaderInitializer(this.headerInitializer);
+		if (this.headerFilter != null) {
+			subscriptionHandler.addHeaderFilter(this.headerFilter);
+		}
 		handlers.add(subscriptionHandler);
 
 		// Custom return value types
@@ -368,6 +382,9 @@ public class SimpAnnotationMethodMessageHandler extends AbstractMethodMessageHan
 
 		sendToHandler = new SendToMethodReturnValueHandler(this.brokerTemplate, false);
 		sendToHandler.setHeaderInitializer(this.headerInitializer);
+		if (this.headerFilter != null) {
+			sendToHandler.addHeaderFilter(this.headerFilter);
+		}
 		handlers.add(sendToHandler);
 
 		return handlers;

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.request;
@@ -215,9 +204,7 @@ public abstract class MockMvcRequestBuilders {
 	 * @since 5.0
 	 */
 	public static MockMultipartHttpServletRequestBuilder multipart(String uriTemplate, @Nullable Object... uriVariables) {
-		MockMultipartHttpServletRequestBuilder builder = new MockMultipartHttpServletRequestBuilder();
-		builder.uri(uriTemplate, uriVariables);
-		return builder;
+		return new MockMultipartHttpServletRequestBuilder().uri(uriTemplate, uriVariables);
 	}
 
 	/**
@@ -229,9 +216,7 @@ public abstract class MockMvcRequestBuilders {
 	 * @since 5.3.22
 	 */
 	public static MockMultipartHttpServletRequestBuilder multipart(HttpMethod httpMethod, String uriTemplate, @Nullable Object... uriVariables) {
-		MockMultipartHttpServletRequestBuilder builder = new MockMultipartHttpServletRequestBuilder(httpMethod);
-		builder.uri(uriTemplate, uriVariables);
-		return builder;
+		return new MockMultipartHttpServletRequestBuilder(httpMethod).uri(uriTemplate, uriVariables);
 	}
 
 	/**
@@ -240,9 +225,7 @@ public abstract class MockMvcRequestBuilders {
 	 * @since 5.0
 	 */
 	public static MockMultipartHttpServletRequestBuilder multipart(URI uri) {
-		MockMultipartHttpServletRequestBuilder builder = new MockMultipartHttpServletRequestBuilder();
-		builder.uri(uri);
-		return builder;
+		return new MockMultipartHttpServletRequestBuilder().uri(uri);
 	}
 
 	/**
@@ -253,9 +236,7 @@ public abstract class MockMvcRequestBuilders {
 	 * @since 5.3.21
 	 */
 	public static MockMultipartHttpServletRequestBuilder multipart(HttpMethod httpMethod, URI uri) {
-		MockMultipartHttpServletRequestBuilder builder = new MockMultipartHttpServletRequestBuilder(httpMethod);
-		builder.uri(uri);
-		return builder;
+		return new MockMultipartHttpServletRequestBuilder(httpMethod).uri(uri);
 	}
 
 	/**

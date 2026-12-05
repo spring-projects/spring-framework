@@ -1,22 +1,11 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.htmlunit;
 
-import java.net.URL;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -38,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
  * @author Rob Winch
  * @since 4.2
  */
-public class MockWebResponseBuilderTests {
+class MockWebResponseBuilderTests {
 
 	private final MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -48,27 +37,27 @@ public class MockWebResponseBuilderTests {
 
 
 	@BeforeEach
-	public void setup() throws Exception {
-		this.webRequest = new WebRequest(new URL("http://company.example:80/test/this/here"));
+	void setup() throws Exception {
+		this.webRequest = new WebRequest(URI.create("http://company.example:80/test/this/here").toURL());
 		this.responseBuilder = new MockWebResponseBuilder(System.currentTimeMillis(), this.webRequest, this.response);
 	}
 
 
 	@Test
-	public void constructorWithNullWebRequest() {
+	void constructorWithNullWebRequest() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				new MockWebResponseBuilder(0L, null, this.response));
 	}
 
 	@Test
-	public void constructorWithNullResponse() {
+	void constructorWithNullResponse() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				new MockWebResponseBuilder(0L,
-						new WebRequest(new URL("http://company.example:80/test/this/here")), null));
+						new WebRequest(URI.create("http://company.example:80/test/this/here").toURL()), null));
 	}
 
 	@Test
-	public void buildContent() throws Exception {
+	void buildContent() throws Exception {
 		this.response.getWriter().write("expected content");
 		WebResponse webResponse = this.responseBuilder.build();
 
@@ -76,7 +65,7 @@ public class MockWebResponseBuilderTests {
 	}
 
 	@Test
-	public void buildContentCharset() throws Exception {
+	void buildContentCharset() throws Exception {
 		this.response.addHeader("Content-Type", "text/html; charset=UTF-8");
 		WebResponse webResponse = this.responseBuilder.build();
 
@@ -84,7 +73,7 @@ public class MockWebResponseBuilderTests {
 	}
 
 	@Test
-	public void buildContentType() throws Exception {
+	void buildContentType() throws Exception {
 		this.response.addHeader("Content-Type", "text/html; charset-UTF-8");
 		WebResponse webResponse = this.responseBuilder.build();
 
@@ -92,7 +81,7 @@ public class MockWebResponseBuilderTests {
 	}
 
 	@Test
-	public void buildResponseHeaders() throws Exception {
+	void buildResponseHeaders() throws Exception {
 		this.response.addHeader("Content-Type", "text/html");
 		this.response.addHeader("X-Test", "value");
 		Cookie cookie = new Cookie("cookieA", "valueA");
@@ -120,7 +109,7 @@ public class MockWebResponseBuilderTests {
 	}
 
 	@Test  // SPR-14169
-	public void buildResponseHeadersNullDomainDefaulted() throws Exception {
+	void buildResponseHeadersNullDomainDefaulted() throws Exception {
 		Cookie cookie = new Cookie("cookieA", "valueA");
 		this.response.addCookie(cookie);
 		WebResponse webResponse = this.responseBuilder.build();
@@ -133,7 +122,7 @@ public class MockWebResponseBuilderTests {
 	}
 
 	@Test
-	public void buildStatus() throws Exception {
+	void buildStatus() throws Exception {
 		WebResponse webResponse = this.responseBuilder.build();
 
 		assertThat(webResponse.getStatusCode()).isEqualTo(200);
@@ -141,7 +130,7 @@ public class MockWebResponseBuilderTests {
 	}
 
 	@Test
-	public void buildStatusNotOk() throws Exception {
+	void buildStatusNotOk() throws Exception {
 		this.response.setStatus(401);
 		WebResponse webResponse = this.responseBuilder.build();
 
@@ -150,7 +139,7 @@ public class MockWebResponseBuilderTests {
 	}
 
 	@Test
-	public void buildStatusWithCustomMessage() throws Exception {
+	void buildStatusWithCustomMessage() throws Exception {
 		this.response.sendError(401, "Custom");
 		WebResponse webResponse = this.responseBuilder.build();
 
@@ -159,7 +148,7 @@ public class MockWebResponseBuilderTests {
 	}
 
 	@Test
-	public void buildWebRequest() throws Exception {
+	void buildWebRequest() throws Exception {
 		WebResponse webResponse = this.responseBuilder.build();
 
 		assertThat(webResponse.getWebRequest()).isEqualTo(this.webRequest);

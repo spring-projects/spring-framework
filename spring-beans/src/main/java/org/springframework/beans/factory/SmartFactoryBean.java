@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory;
@@ -31,8 +20,11 @@ import org.jspecify.annotations.Nullable;
  * <p>As of 7.0, this interface also allows for exposing additional object
  * types for dependency injection through implementing a pair of methods:
  * {@link #getObject(Class)} as well as {@link #supportsType(Class)}.
- * The primary {@link #getObjectType()} will be exposed for regular access.
- * Only if a specific type is requested, additional types are considered.
+ * The primary {@link #getObjectType()} will be exposed for regular access;
+ * only if a specific type is requested, additional types are considered.
+ * The container will not cache {@code SmartFactoryBean}-produced objects;
+ * make sure that the {@code getObject} implementation is thread-safe for
+ * repeated invocations.
  *
  * <p><b>NOTE:</b> This interface is a special purpose interface, mainly for
  * internal use within the framework and within collaborating frameworks.
@@ -62,7 +54,7 @@ public interface SmartFactoryBean<T> extends FactoryBean<T> {
 	 * @see #supportsType(Class)
 	 */
 	@SuppressWarnings("unchecked")
-	default <S> @Nullable S getObject(Class<S> type) throws Exception{
+	default <S> @Nullable S getObject(Class<S> type) throws Exception {
 		Class<?> objectType = getObjectType();
 		return (objectType != null && type.isAssignableFrom(objectType) ? (S) getObject() : null);
 	}

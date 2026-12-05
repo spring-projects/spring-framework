@@ -1,22 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.support.incrementer;
 
 import javax.sql.DataSource;
+
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.util.Assert;
 
@@ -31,7 +22,7 @@ import org.springframework.util.Assert;
 public abstract class AbstractColumnMaxValueIncrementer extends AbstractDataFieldMaxValueIncrementer {
 
 	/** The name of the column for this sequence. */
-	private String columnName;
+	private @Nullable String columnName;
 
 	/** The number of keys buffered in a cache. */
 	private int cacheSize = 1;
@@ -43,7 +34,6 @@ public abstract class AbstractColumnMaxValueIncrementer extends AbstractDataFiel
 	 * @see #setIncrementerName
 	 * @see #setColumnName
 	 */
-	@SuppressWarnings("NullAway.Init")
 	public AbstractColumnMaxValueIncrementer() {
 	}
 
@@ -63,14 +53,14 @@ public abstract class AbstractColumnMaxValueIncrementer extends AbstractDataFiel
 	/**
 	 * Set the name of the column in the sequence table.
 	 */
-	public void setColumnName(String columnName) {
+	public void setColumnName(@Nullable String columnName) {
 		this.columnName = columnName;
 	}
 
 	/**
 	 * Return the name of the column in the sequence table.
 	 */
-	public String getColumnName() {
+	public @Nullable String getColumnName() {
 		return this.columnName;
 	}
 

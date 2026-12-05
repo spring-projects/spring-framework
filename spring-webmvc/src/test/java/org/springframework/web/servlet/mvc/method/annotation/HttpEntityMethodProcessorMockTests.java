@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -22,7 +11,7 @@ import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.Collections;
@@ -79,6 +68,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_OCTET_STREAM;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
@@ -96,9 +86,6 @@ import static org.springframework.web.servlet.HandlerMapping.PRODUCIBLE_MEDIA_TY
  * @author Brian Clozel
  */
 class HttpEntityMethodProcessorMockTests {
-
-	private static final ZoneId GMT = ZoneId.of("GMT");
-
 
 	private HttpEntityMethodProcessor processor;
 
@@ -290,10 +277,8 @@ class HttpEntityMethodProcessorMockTests {
 		verify(jsonMessageConverter).write(eq(ex.getBody()), eq(APPLICATION_PROBLEM_JSON), isA(HttpOutputMessage.class));
 
 		assertThat(ex.getBody()).isNotNull()
-				.extracting(ProblemDetail::getInstance).isNotNull()
-				.extracting(URI::toString)
-				.as("Instance was not set to the request path")
-				.isEqualTo(servletRequest.getRequestURI());
+				.extracting(ProblemDetail::getInstance).isNull();
+
 
 		// But if instance is set, it should be respected
 		ex.getBody().setInstance(URI.create("/something/else"));
@@ -318,11 +303,7 @@ class HttpEntityMethodProcessorMockTests {
 		assertThat(webRequest.getNativeResponse(HttpServletResponse.class).getStatus()).isEqualTo(400);
 		verify(jsonMessageConverter).write(eq(problemDetail), eq(APPLICATION_PROBLEM_JSON), isA(HttpOutputMessage.class));
 
-		assertThat(problemDetail)
-				.extracting(ProblemDetail::getInstance).isNotNull()
-				.extracting(URI::toString)
-				.as("Instance was not set to the request path")
-				.isEqualTo(servletRequest.getRequestURI());
+		assertThat(problemDetail.getInstance()).isNull();
 
 
 		// But if instance is set, it should be respected
@@ -476,7 +457,7 @@ class HttpEntityMethodProcessorMockTests {
 	void shouldHandleLastModifiedWithHttp304() throws Exception {
 		long currentTime = new Date().getTime();
 		long oneMinuteAgo = currentTime - (1000 * 60);
-		ZonedDateTime dateTime = ofEpochMilli(currentTime).atZone(GMT);
+		ZonedDateTime dateTime = ofEpochMilli(currentTime).atZone(ZoneOffset.UTC);
 		servletRequest.addHeader(HttpHeaders.IF_MODIFIED_SINCE, RFC_1123_DATE_TIME.format(dateTime));
 		ResponseEntity<String> returnValue = ResponseEntity.ok().lastModified(oneMinuteAgo).body("body");
 
@@ -536,7 +517,7 @@ class HttpEntityMethodProcessorMockTests {
 		long currentTime = new Date().getTime();
 		long oneMinuteAgo = currentTime - (1000 * 60);
 		String etagValue = "\"deadb33f8badf00d\"";
-		ZonedDateTime dateTime = ofEpochMilli(currentTime).atZone(GMT);
+		ZonedDateTime dateTime = ofEpochMilli(currentTime).atZone(ZoneOffset.UTC);
 		servletRequest.addHeader(HttpHeaders.IF_MODIFIED_SINCE, RFC_1123_DATE_TIME.format(dateTime));
 		servletRequest.addHeader(HttpHeaders.IF_NONE_MATCH, etagValue);
 		ResponseEntity<String> returnValue = ResponseEntity.ok()
@@ -568,7 +549,7 @@ class HttpEntityMethodProcessorMockTests {
 		long oneMinuteAgo = currentTime - (1000 * 60);
 		String etagValue = "\"deadb33f8badf00d\"";
 		String changedEtagValue = "\"changed-etag-value\"";
-		ZonedDateTime dateTime = ofEpochMilli(currentTime).atZone(GMT);
+		ZonedDateTime dateTime = ofEpochMilli(currentTime).atZone(ZoneOffset.UTC);
 		servletRequest.addHeader(HttpHeaders.IF_MODIFIED_SINCE, RFC_1123_DATE_TIME.format(dateTime));
 		servletRequest.addHeader(HttpHeaders.IF_NONE_MATCH, etagValue);
 		ResponseEntity<String> returnValue = ResponseEntity.ok()
@@ -624,7 +605,7 @@ class HttpEntityMethodProcessorMockTests {
 	void shouldHandleIfNoneMatchIfUnmodifiedSince() throws Exception {
 		String etagValue = "\"some-etag\"";
 		servletRequest.addHeader(HttpHeaders.IF_NONE_MATCH, etagValue);
-		ZonedDateTime dateTime = ofEpochMilli(new Date().getTime()).atZone(GMT);
+		ZonedDateTime dateTime = ofEpochMilli(new Date().getTime()).atZone(ZoneOffset.UTC);
 		servletRequest.addHeader(HttpHeaders.IF_UNMODIFIED_SINCE, RFC_1123_DATE_TIME.format(dateTime));
 		ResponseEntity<String> returnValue = ResponseEntity.ok().eTag(etagValue).body("body");
 
@@ -664,6 +645,48 @@ class HttpEntityMethodProcessorMockTests {
 		then(resourceRegionMessageConverter).should(times(1)).write(
 				anyCollection(), eq(APPLICATION_OCTET_STREAM),
 				argThat(outputMessage -> "bytes".equals(outputMessage.getHeaders().getFirst(HttpHeaders.ACCEPT_RANGES))));
+		assertThat(servletResponse.getStatus()).isEqualTo(206);
+	}
+
+	@Test
+	void shouldIgnoreResourceByteRangeWhenIfRangeETagDoesNotMatch() throws Exception {
+		ByteArrayResource resource = new ByteArrayResource("Content".getBytes(StandardCharsets.UTF_8));
+		ResponseEntity<Resource> returnValue = ResponseEntity.ok().eTag("\"current\"").body(resource);
+		servletRequest.addHeader(HttpHeaders.RANGE, "bytes=0-5");
+		servletRequest.addHeader(HttpHeaders.IF_RANGE, "\"stale\"");
+
+		when(resourceMessageConverter.canWrite(ByteArrayResource.class, null)).thenReturn(true);
+		when(resourceMessageConverter.getSupportedMediaTypes(any()))
+				.thenReturn(Collections.singletonList(MediaType.ALL));
+		when(resourceMessageConverter.canWrite(ByteArrayResource.class, APPLICATION_OCTET_STREAM))
+				.thenReturn(true);
+
+		processor.handleReturnValue(
+				returnValue, returnTypeResponseEntityResource, mavContainer, webRequest);
+
+		verify(resourceMessageConverter).write(
+				isA(ByteArrayResource.class), eq(APPLICATION_OCTET_STREAM), any(HttpOutputMessage.class));
+		verify(resourceRegionMessageConverter, never()).write(anyCollection(), any(), any());
+		assertThat(servletResponse.getStatus()).isEqualTo(200);
+		assertThat(servletResponse.getHeader(HttpHeaders.CONTENT_RANGE)).isNull();
+	}
+
+	@Test
+	void shouldHandleResourceByteRangeWhenIfRangeETagMatches() throws Exception {
+		ResponseEntity<Resource> returnValue = ResponseEntity.ok().eTag("\"current\"")
+				.body(new ByteArrayResource("Content".getBytes(StandardCharsets.UTF_8)));
+		servletRequest.addHeader(HttpHeaders.RANGE, "bytes=0-5");
+		servletRequest.addHeader(HttpHeaders.IF_RANGE, "\"current\"");
+
+		when(resourceRegionMessageConverter.canWrite(any(), eq(null))).thenReturn(true);
+		when(resourceRegionMessageConverter.canWrite(any(), eq(APPLICATION_OCTET_STREAM)))
+				.thenReturn(true);
+
+		processor.handleReturnValue(
+				returnValue, returnTypeResponseEntityResource, mavContainer, webRequest);
+
+		verify(resourceRegionMessageConverter).write(
+				anyCollection(), eq(APPLICATION_OCTET_STREAM), any(HttpOutputMessage.class));
 		assertThat(servletResponse.getStatus()).isEqualTo(206);
 	}
 
@@ -731,7 +754,7 @@ class HttpEntityMethodProcessorMockTests {
 	@Test
 	void shouldNotFailPreconditionForPutRequests() throws Exception {
 		servletRequest.setMethod("PUT");
-		ZonedDateTime dateTime = ofEpochMilli(new Date().getTime()).atZone(GMT);
+		ZonedDateTime dateTime = ofEpochMilli(new Date().getTime()).atZone(ZoneOffset.UTC);
 		servletRequest.addHeader(HttpHeaders.IF_UNMODIFIED_SINCE, RFC_1123_DATE_TIME.format(dateTime));
 
 		long justModified = dateTime.plusSeconds(1).toEpochSecond() * 1000;
@@ -826,7 +849,7 @@ class HttpEntityMethodProcessorMockTests {
 		}
 		if (lastModified != -1) {
 			assertThat(servletResponse.getHeaderValues(HttpHeaders.LAST_MODIFIED)).hasSize(1);
-			assertThat((servletResponse.getDateHeader(HttpHeaders.LAST_MODIFIED) / 1000)).isEqualTo((lastModified / 1000));
+			assertThat(servletResponse.getDateHeader(HttpHeaders.LAST_MODIFIED) / 1000).isEqualTo((lastModified / 1000));
 		}
 	}
 

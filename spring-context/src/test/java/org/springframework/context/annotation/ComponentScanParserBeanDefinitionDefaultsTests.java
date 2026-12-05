@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.context.annotation;
@@ -43,7 +32,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testDefaultLazyInit() {
+	void defaultLazyInit() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultWithNoOverridesTests.xml");
@@ -54,7 +43,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testLazyInitTrue() {
+	void lazyInitTrue() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultLazyInitTrueTests.xml");
@@ -67,7 +56,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testLazyInitFalse() {
+	void lazyInitFalse() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultLazyInitFalseTests.xml");
@@ -78,7 +67,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testDefaultAutowire() {
+	void defaultAutowire() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultWithNoOverridesTests.xml");
@@ -90,7 +79,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testAutowireNo() {
+	void autowireNo() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultAutowireNoTests.xml");
@@ -102,7 +91,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testAutowireConstructor() {
+	void autowireConstructor() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultAutowireConstructorTests.xml");
@@ -115,7 +104,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testAutowireByType() {
+	void autowireByType() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultAutowireByTypeTests.xml");
@@ -124,7 +113,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testAutowireByName() {
+	void autowireByName() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultAutowireByNameTests.xml");
@@ -137,7 +126,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testDefaultDependencyCheck() {
+	void defaultDependencyCheck() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultWithNoOverridesTests.xml");
@@ -149,7 +138,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testDefaultInitAndDestroyMethodsNotDefined() {
+	void defaultInitAndDestroyMethodsNotDefined() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultWithNoOverridesTests.xml");
@@ -161,7 +150,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testDefaultInitAndDestroyMethodsDefined() {
+	void defaultInitAndDestroyMethodsDefined() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultInitAndDestroyMethodsTests.xml");
@@ -173,7 +162,7 @@ class ComponentScanParserBeanDefinitionDefaultsTests {
 	}
 
 	@Test
-	void testDefaultNonExistingInitAndDestroyMethodsDefined() {
+	void defaultNonExistingInitAndDestroyMethodsDefined() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(context);
 		reader.loadBeanDefinitions(LOCATION_PREFIX + "defaultNonExistingInitAndDestroyMethodsTests.xml");

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.json;
@@ -19,7 +8,6 @@ package org.springframework.test.json;
 import org.assertj.core.api.AssertProvider;
 import org.jspecify.annotations.Nullable;
 
-import org.springframework.test.http.HttpMessageContentConverter;
 import org.springframework.util.Assert;
 
 /**
@@ -34,19 +22,19 @@ public final class JsonContent implements AssertProvider<JsonContentAssert> {
 
 	private final String json;
 
-	private final @Nullable HttpMessageContentConverter contentConverter;
+	private final @Nullable JsonConverterDelegate converterDelegate;
 
 
 	/**
 	 * Create a new {@code JsonContent} instance with the message converter to
 	 * use to deserialize content.
 	 * @param json the actual JSON content
-	 * @param contentConverter the content converter to use
+	 * @param converterDelegate the content converter to use
 	 */
-	public JsonContent(String json, @Nullable HttpMessageContentConverter contentConverter) {
+	public JsonContent(String json, @Nullable JsonConverterDelegate converterDelegate) {
 		Assert.notNull(json, "JSON must not be null");
 		this.json = json;
-		this.contentConverter = contentConverter;
+		this.converterDelegate = converterDelegate;
 	}
 
 	/**
@@ -54,7 +42,7 @@ public final class JsonContent implements AssertProvider<JsonContentAssert> {
 	 * @param json the actual JSON content
 	 */
 	public JsonContent(String json) {
-		this(json, null);
+		this(json, (JsonConverterDelegate) null);
 	}
 
 
@@ -75,10 +63,11 @@ public final class JsonContent implements AssertProvider<JsonContentAssert> {
 	}
 
 	/**
-	 * Return the {@link HttpMessageContentConverter} to use to deserialize content.
+	 * Return the {@link JsonConverterDelegate} to use to decode JSON content.
+	 * @since 7.0
 	 */
-	@Nullable HttpMessageContentConverter getContentConverter() {
-		return this.contentConverter;
+	public @Nullable JsonConverterDelegate getJsonConverterDelegate() {
+		return this.converterDelegate;
 	}
 
 	@Override

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.bean.override.mockito;
@@ -63,17 +52,17 @@ public class MockitoResetTestExecutionListener extends AbstractTestExecutionList
 	 * @see #mockitoInitialized
 	 * @see #isEnabled()
 	 */
-	private static final boolean mockitoPresent = ClassUtils.isPresent("org.mockito.Mockito",
+	private static final boolean MOCKITO_PRESENT = ClassUtils.isPresent("org.mockito.Mockito",
 			MockitoResetTestExecutionListener.class.getClassLoader());
 
 	/**
 	 * Boolean flag which tracks whether Mockito has been successfully initialized
 	 * in the current environment.
-	 * <p>Even if {@link #mockitoPresent} evaluates to {@code true}, this flag
+	 * <p>Even if {@link #MOCKITO_PRESENT} evaluates to {@code true}, this flag
 	 * may eventually evaluate to {@code false} &mdash; for example, in a GraalVM
 	 * native image if the necessary reachability metadata has not been registered
 	 * for the {@link org.mockito.plugins.MockMaker} in use.
-	 * @see #mockitoPresent
+	 * @see #MOCKITO_PRESENT
 	 * @see #isEnabled()
 	 */
 	private static volatile @Nullable Boolean mockitoInitialized;
@@ -92,14 +81,14 @@ public class MockitoResetTestExecutionListener extends AbstractTestExecutionList
 
 	@Override
 	public void beforeTestMethod(TestContext testContext) {
-		if (isEnabled()) {
+		if (isEnabled() && testContext.hasApplicationContext()) {
 			resetMocks(testContext.getApplicationContext(), MockReset.BEFORE);
 		}
 	}
 
 	@Override
 	public void afterTestMethod(TestContext testContext) {
-		if (isEnabled()) {
+		if (isEnabled() && testContext.hasApplicationContext()) {
 			resetMocks(testContext.getApplicationContext(), MockReset.AFTER);
 		}
 	}
@@ -113,14 +102,15 @@ public class MockitoResetTestExecutionListener extends AbstractTestExecutionList
 
 	private static void resetMocks(ConfigurableApplicationContext applicationContext, MockReset reset) {
 		ConfigurableListableBeanFactory beanFactory = applicationContext.getBeanFactory();
-		String[] beanNames = beanFactory.getBeanDefinitionNames();
 		Set<String> instantiatedSingletons = new HashSet<>(Arrays.asList(beanFactory.getSingletonNames()));
-		for (String beanName : beanNames) {
-			BeanDefinition beanDefinition = beanFactory.getBeanDefinition(beanName);
-			if (beanDefinition.isSingleton() && instantiatedSingletons.contains(beanName)) {
-				Object bean = getBean(beanFactory, beanName);
-				if (bean != null && reset == MockReset.get(bean)) {
-					Mockito.reset(bean);
+		for (String beanName : beanFactory.getBeanDefinitionNames()) {
+			if (instantiatedSingletons.contains(beanName)) {
+				BeanDefinition beanDefinition = beanFactory.getBeanDefinition(beanName);
+				if (beanDefinition.isSingleton()) {
+					Object bean = getBean(beanFactory, beanName);
+					if (bean != null && reset == MockReset.get(bean)) {
+						Mockito.reset(bean);
+					}
 				}
 			}
 		}
@@ -158,11 +148,11 @@ public class MockitoResetTestExecutionListener extends AbstractTestExecutionList
 
 	/**
 	 * Determine if this listener is enabled in the current environment.
-	 * @see #mockitoPresent
+	 * @see #MOCKITO_PRESENT
 	 * @see #mockitoInitialized
 	 */
 	private static boolean isEnabled() {
-		if (!mockitoPresent) {
+		if (!MOCKITO_PRESENT) {
 			return false;
 		}
 		Boolean enabled = mockitoInitialized;

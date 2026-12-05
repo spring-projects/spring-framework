@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.handler;
@@ -62,7 +51,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * @since 16.04.2003
  */
 @SuppressWarnings("removal")
-public abstract class AbstractUrlHandlerMapping extends AbstractHandlerMapping implements MatchableHandlerMapping {
+public abstract class AbstractUrlHandlerMapping extends AbstractHandlerMapping {
 
 	private @Nullable Object rootHandler;
 
@@ -319,7 +308,7 @@ public abstract class AbstractUrlHandlerMapping extends AbstractHandlerMapping i
 		pathWithinMapping = UrlPathHelper.defaultInstance.removeSemicolonContent(pathWithinMapping);
 		PathPattern.PathMatchInfo pathMatchInfo = pattern.matchAndExtract(path);
 		Map<String, String> uriVariables = (pathMatchInfo != null ? pathMatchInfo.getUriVariables(): null);
-		return buildPathExposingHandler(handler, pattern.getPatternString(), pathWithinMapping, uriVariables);
+		return buildPathExposingHandler(handler, pattern, pathWithinMapping, uriVariables);
 	}
 
 	/**
@@ -383,7 +372,7 @@ public abstract class AbstractUrlHandlerMapping extends AbstractHandlerMapping i
 					uriTemplateVariables.putAll(decodedVars);
 				}
 			}
-			if (logger.isTraceEnabled() && uriTemplateVariables.size() > 0) {
+			if (logger.isTraceEnabled() && !uriTemplateVariables.isEmpty()) {
 				logger.trace("URI variables " + uriTemplateVariables);
 			}
 			return buildPathExposingHandler(handler, bestMatch, pathWithinMapping, uriTemplateVariables);
@@ -419,12 +408,14 @@ public abstract class AbstractUrlHandlerMapping extends AbstractHandlerMapping i
 
 	/**
 	 * Build a handler object for the given raw handler, exposing the actual
-	 * handler, the {@link #PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE}, as well as
+	 * handler, the {@link #PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE},
+	 * the {@link #BEST_MATCHING_PATTERN_ATTRIBUTE}, as well as
 	 * the {@link #URI_TEMPLATE_VARIABLES_ATTRIBUTE} before executing the handler.
 	 * <p>The default implementation builds a {@link HandlerExecutionChain}
 	 * with a special interceptor that exposes the path attribute and URI
 	 * template variables
 	 * @param rawHandler the raw handler to expose
+	 * @param bestMatchingPattern the {@linkplain HandlerMapping#BEST_MATCHING_PATTERN_ATTRIBUTE best matching pattern}
 	 * @param pathWithinMapping the path to expose before executing the handler
 	 * @param uriTemplateVariables the URI template variables, can be {@code null} if no variables found
 	 * @return the final handler object
@@ -441,7 +432,32 @@ public abstract class AbstractUrlHandlerMapping extends AbstractHandlerMapping i
 	}
 
 	/**
+	 * Build a handler object for the given raw handler, exposing the actual
+	 * handler, the {@link #PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE},
+	 * the {@link #BEST_MATCHING_PATH_PATTERN_ATTRIBUTE}
+	 * the {@link #BEST_MATCHING_PATTERN_ATTRIBUTE}, as well as
+	 * the {@link #URI_TEMPLATE_VARIABLES_ATTRIBUTE} before executing the handler.
+	 * @param rawHandler the raw handler to expose
+	 * @param bestMatchingPattern the {@linkplain HandlerMapping#BEST_MATCHING_PATH_PATTERN_ATTRIBUTE best matching pattern}
+	 * @param pathWithinMapping the path to expose before executing the handler
+	 * @param uriTemplateVariables the URI template variables, can be {@code null} if no variables found
+	 * @return the final handler object
+	 * @since 7.1
+	 */
+	protected Object buildPathExposingHandler(Object rawHandler, PathPattern bestMatchingPattern,
+			String pathWithinMapping, @Nullable Map<String, String> uriTemplateVariables) {
+
+		HandlerExecutionChain chain = new HandlerExecutionChain(rawHandler);
+		chain.addInterceptor(new PathExposingHandlerInterceptor(bestMatchingPattern, pathWithinMapping));
+		if (!CollectionUtils.isEmpty(uriTemplateVariables)) {
+			chain.addInterceptor(new UriTemplateVariablesHandlerInterceptor(uriTemplateVariables));
+		}
+		return chain;
+	}
+
+	/**
 	 * Expose the path within the current mapping as request attribute.
+	 * @param bestMatchingPattern the best matching pattern
 	 * @param pathWithinMapping the path within the current mapping
 	 * @param request the request to expose the path to
 	 * @see #PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE
@@ -456,6 +472,22 @@ public abstract class AbstractUrlHandlerMapping extends AbstractHandlerMapping i
 	}
 
 	/**
+	 * Expose the path within the current mapping as request attribute.
+	 * @param bestMatchingPattern the best matching pattern
+	 * @param pathWithinMapping the path within the current mapping
+	 * @param request the request to expose the path to
+	 * @since 7.1
+	 * @see #PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE
+	 * @see #BEST_MATCHING_PATH_PATTERN_ATTRIBUTE
+	 */
+	protected void exposePathWithinMapping(PathPattern bestMatchingPattern, String pathWithinMapping,
+			HttpServletRequest request) {
+
+		request.setAttribute(BEST_MATCHING_PATH_PATTERN_ATTRIBUTE, bestMatchingPattern);
+		exposePathWithinMapping(bestMatchingPattern.getPatternString(), pathWithinMapping, request);
+	}
+
+	/**
 	 * Expose the URI templates variables as request attribute.
 	 * @param uriTemplateVariables the URI template variables
 	 * @param request the request to expose the path to
@@ -464,19 +496,6 @@ public abstract class AbstractUrlHandlerMapping extends AbstractHandlerMapping i
 	protected void exposeUriTemplateVariables(Map<String, String> uriTemplateVariables, HttpServletRequest request) {
 		request.setAttribute(URI_TEMPLATE_VARIABLES_ATTRIBUTE, uriTemplateVariables);
 	}
-
-	@SuppressWarnings("removal")
-	@Override
-	@Deprecated(since = "7.0", forRemoval = true)
-	public @Nullable RequestMatchResult match(HttpServletRequest request, String pattern) {
-		Assert.state(getPatternParser() == null, "This HandlerMapping uses PathPatterns.");
-		String lookupPath = UrlPathHelper.getResolvedLookupPath(request);
-		if (getPathMatcher().match(pattern, lookupPath)) {
-			return new RequestMatchResult(pattern, lookupPath, getPathMatcher());
-		}
-		return null;
-	}
-
 
 	/**
 	 * Return the handler mappings as a read-only Map, with the registered path
@@ -508,23 +527,39 @@ public abstract class AbstractUrlHandlerMapping extends AbstractHandlerMapping i
 
 	/**
 	 * Special interceptor for exposing the
-	 * {@link AbstractUrlHandlerMapping#PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE} attribute.
+	 * {@link AbstractUrlHandlerMapping#PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE} and,
+	 * when parsed patterns are in use, the
+	 * {@link AbstractUrlHandlerMapping#BEST_MATCHING_PATH_PATTERN_ATTRIBUTE} attribute.
 	 * @see AbstractUrlHandlerMapping#exposePathWithinMapping
 	 */
 	private class PathExposingHandlerInterceptor implements HandlerInterceptor {
 
 		private final String bestMatchingPattern;
 
+		private final @Nullable PathPattern bestMatchingPathPattern;
+
 		private final String pathWithinMapping;
 
 		public PathExposingHandlerInterceptor(String bestMatchingPattern, String pathWithinMapping) {
 			this.bestMatchingPattern = bestMatchingPattern;
+			this.bestMatchingPathPattern = null;
+			this.pathWithinMapping = pathWithinMapping;
+		}
+
+		public PathExposingHandlerInterceptor(PathPattern bestMatchingPattern, String pathWithinMapping) {
+			this.bestMatchingPattern = bestMatchingPattern.getPatternString();
+			this.bestMatchingPathPattern = bestMatchingPattern;
 			this.pathWithinMapping = pathWithinMapping;
 		}
 
 		@Override
 		public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-			exposePathWithinMapping(this.bestMatchingPattern, this.pathWithinMapping, request);
+			if (this.bestMatchingPathPattern != null) {
+				exposePathWithinMapping(this.bestMatchingPathPattern, this.pathWithinMapping, request);
+			}
+			else {
+				exposePathWithinMapping(this.bestMatchingPattern, this.pathWithinMapping, request);
+			}
 			request.setAttribute(BEST_MATCHING_HANDLER_ATTRIBUTE, handler);
 			request.setAttribute(INTROSPECT_TYPE_LEVEL_MAPPING, supportsTypeLevelMappings());
 			return true;

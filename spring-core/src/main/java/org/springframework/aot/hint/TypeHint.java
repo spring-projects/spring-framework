@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aot.hint;
@@ -53,6 +42,8 @@ public final class TypeHint implements ConditionalHint {
 
 	private final Set<MemberCategory> memberCategories;
 
+	private final boolean javaSerialization;
+
 
 	private TypeHint(Builder builder) {
 		this.type = builder.type;
@@ -61,6 +52,7 @@ public final class TypeHint implements ConditionalHint {
 		this.fields = builder.fields.stream().map(FieldHint::new).collect(Collectors.toSet());
 		this.constructors = builder.constructors.values().stream().map(ExecutableHint.Builder::build).collect(Collectors.toSet());
 		this.methods = builder.methods.values().stream().map(ExecutableHint.Builder::build).collect(Collectors.toSet());
+		this.javaSerialization = builder.javaSerialization;
 	}
 
 	/**
@@ -120,6 +112,15 @@ public final class TypeHint implements ConditionalHint {
 		return this.memberCategories;
 	}
 
+	/**
+	 * Return whether this hint registers the type for Java serialization.
+	 * @return whether the type is registered for Java serialization
+	 * @since 7.0.6
+	 */
+	public boolean hasJavaSerialization() {
+		return this.javaSerialization;
+	}
+
 	@Override
 	public String toString() {
 		return TypeHint.class.getSimpleName() + "[type=" + this.type + "]";
@@ -152,6 +153,8 @@ public final class TypeHint implements ConditionalHint {
 		private final Map<ExecutableKey, ExecutableHint.Builder> methods = new HashMap<>();
 
 		private final Set<MemberCategory> memberCategories = new HashSet<>();
+
+		private boolean javaSerialization;
 
 		Builder(TypeReference type) {
 			this.type = type;
@@ -257,6 +260,17 @@ public final class TypeHint implements ConditionalHint {
 		 */
 		public Builder withMembers(MemberCategory... memberCategories) {
 			this.memberCategories.addAll(Arrays.asList(memberCategories));
+			return this;
+		}
+
+		/**
+		 * Specify if this type should be registered for Java serialization.
+		 * @param javaSerialization whether to register this type for Java serialization.
+		 * @return {@code this}, to facilitate method chaining
+		 * @since 7.0.6
+		 */
+		public Builder withJavaSerialization(boolean javaSerialization) {
+			this.javaSerialization = javaSerialization;
 			return this;
 		}
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.server.adapter;
@@ -86,8 +75,7 @@ public class HttpWebHandlerAdapter extends WebHandlerDecorator implements HttpHa
 
 	private WebSessionManager sessionManager = new DefaultWebSessionManager();
 
-	@SuppressWarnings("NullAway.Init")
-	private ServerCodecConfigurer codecConfigurer;
+	private @Nullable ServerCodecConfigurer codecConfigurer;
 
 	private LocaleContextResolver localeContextResolver = new AcceptHeaderLocaleContextResolver();
 
@@ -96,6 +84,8 @@ public class HttpWebHandlerAdapter extends WebHandlerDecorator implements HttpHa
 	private ObservationRegistry observationRegistry = ObservationRegistry.NOOP;
 
 	private ServerRequestObservationConvention observationConvention = DEFAULT_OBSERVATION_CONVENTION;
+
+	private @Nullable Boolean defaultHtmlEscape;
 
 	private @Nullable ApplicationContext applicationContext;
 
@@ -151,10 +141,12 @@ public class HttpWebHandlerAdapter extends WebHandlerDecorator implements HttpHa
 	 * Return the configured {@link ServerCodecConfigurer}.
 	 */
 	public ServerCodecConfigurer getCodecConfigurer() {
-		if (this.codecConfigurer == null) {
-			setCodecConfigurer(ServerCodecConfigurer.create());
+		ServerCodecConfigurer codecConfigurer = this.codecConfigurer;
+		if (codecConfigurer == null) {
+			codecConfigurer = ServerCodecConfigurer.create();
+			setCodecConfigurer(codecConfigurer);
 		}
-		return this.codecConfigurer;
+		return codecConfigurer;
 	}
 
 	/**
@@ -232,6 +224,26 @@ public class HttpWebHandlerAdapter extends WebHandlerDecorator implements HttpHa
 	}
 
 	/**
+	 * Configure whether default HTML escaping is enabled for the web application.
+	 * The setting is then exposed as the exchanger attribute
+	 * {@link ServerWebExchange#HTML_ESCAPE_ATTRIBUTE}.
+	 * @param defaultHtmlEscape whether to enable default HTML escaping
+	 * @since 7.0.6
+	 */
+	public void setDefaultHtmlEscape(Boolean defaultHtmlEscape) {
+		this.defaultHtmlEscape = defaultHtmlEscape;
+	}
+
+	/**
+	 * Return the configured default HTML escape setting,
+	 * or {@code null} if not configured.
+	 * @since 7.0.6
+	 */
+	public @Nullable Boolean getDefaultHtmlEscape() {
+		return this.defaultHtmlEscape;
+	}
+
+	/**
 	 * Configure the {@code ApplicationContext} associated with the web application,
 	 * if it was initialized with one via
 	 * {@link org.springframework.web.server.adapter.WebHttpHandlerBuilder#applicationContext(ApplicationContext)}.
@@ -249,6 +261,7 @@ public class HttpWebHandlerAdapter extends WebHandlerDecorator implements HttpHa
 	public @Nullable ApplicationContext getApplicationContext() {
 		return this.applicationContext;
 	}
+
 
 	/**
 	 * This method must be invoked after all properties have been set to
@@ -289,6 +302,10 @@ public class HttpWebHandlerAdapter extends WebHandlerDecorator implements HttpHa
 				exchange.getRequest(), exchange.getResponse(), exchange.getAttributes());
 		exchange.getAttributes().put(
 				ServerRequestObservationContext.CURRENT_OBSERVATION_CONTEXT_ATTRIBUTE, observationContext);
+
+		if (this.defaultHtmlEscape != null) {
+			exchange.getAttributes().put(ServerWebExchange.HTML_ESCAPE_ATTRIBUTE, this.defaultHtmlEscape);
+		}
 
 		return getDelegate().handle(exchange)
 				.doOnSuccess(aVoid -> logResponse(exchange))
@@ -335,15 +352,14 @@ public class HttpWebHandlerAdapter extends WebHandlerDecorator implements HttpHa
 		ServerHttpResponse response = exchange.getResponse();
 		String logPrefix = exchange.getLogPrefix();
 
-		// Sometimes a remote call error can look like a disconnected client.
-		// Try to set the response first before the "isDisconnectedClient" check.
-
-		if (response.setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR)) {
-			logger.error(logPrefix + "500 Server Error for " + formatRequest(request), ex);
+		if (disconnectedClientHelper.checkAndLogClientDisconnectedException(ex)) {
+			// Attempt to send 500 in case of onward (rather than client) connection issue
+			response.setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
+			observationContext.setConnectionAborted(true);
 			return Mono.empty();
 		}
-		else if (disconnectedClientHelper.checkAndLogClientDisconnectedException(ex)) {
-			observationContext.setConnectionAborted(true);
+		else if (response.setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR)) {
+			logger.error(logPrefix + "500 Server Error for " + formatRequest(request), ex);
 			return Mono.empty();
 		}
 		else {

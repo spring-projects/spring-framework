@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.orm.jpa.vendor;
@@ -23,9 +12,10 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.spi.PersistenceProvider;
 import jakarta.persistence.spi.PersistenceUnitInfo;
-import jakarta.persistence.spi.PersistenceUnitTransactionType;
+import jakarta.transaction.TransactionManager;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
+import org.hibernate.StatelessSession;
 import org.hibernate.cfg.AvailableSettings;
 import org.hibernate.dialect.DB2Dialect;
 import org.hibernate.dialect.H2Dialect;
@@ -39,9 +29,17 @@ import org.hibernate.dialect.SybaseDialect;
 import org.hibernate.resource.jdbc.spi.PhysicalConnectionHandlingMode;
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.beans.factory.BeanFactory;
+import org.springframework.beans.factory.BeanFactoryAware;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.orm.jpa.hibernate.ConfigurableJtaPlatform;
+import org.springframework.orm.jpa.hibernate.SpringBeanContainer;
+import org.springframework.orm.jpa.persistenceunit.SmartPersistenceUnitInfo;
+import org.springframework.transaction.jta.JtaTransactionManager;
+
 /**
  * {@link org.springframework.orm.jpa.JpaVendorAdapter} implementation for Hibernate.
- * Compatible with Hibernate ORM 7.0.
+ * Compatible with Hibernate ORM 7.0-7.4 and 8.0.
  *
  * <p>Exposes Hibernate's persistence provider and Hibernate's Session as extended
  * EntityManager interface, and adapts {@link AbstractJpaVendorAdapter}'s common
@@ -64,21 +62,19 @@ import org.jspecify.annotations.Nullable;
  * @since 2.0
  * @see HibernateJpaDialect
  */
-public class HibernateJpaVendorAdapter extends AbstractJpaVendorAdapter {
+public class HibernateJpaVendorAdapter extends AbstractJpaVendorAdapter implements BeanFactoryAware {
 
 	private final HibernateJpaDialect jpaDialect = new HibernateJpaDialect();
 
 	private final PersistenceProvider persistenceProvider;
 
-	private final Class<? extends EntityManagerFactory> entityManagerFactoryInterface;
+	private @Nullable Object jtaTransactionManager;
 
-	private final Class<? extends EntityManager> entityManagerInterface;
+	private @Nullable BeanFactory beanFactory;
 
 
 	public HibernateJpaVendorAdapter() {
 		this.persistenceProvider = new SpringHibernateJpaPersistenceProvider();
-		this.entityManagerFactoryInterface = SessionFactory.class;  // as of Spring 5.3
-		this.entityManagerInterface = Session.class;  // as of Spring 5.3
 	}
 
 
@@ -109,6 +105,29 @@ public class HibernateJpaVendorAdapter extends AbstractJpaVendorAdapter {
 		this.jpaDialect.setPrepareConnection(prepareConnection);
 	}
 
+	/**
+	 * Set the Spring {@link org.springframework.transaction.jta.JtaTransactionManager}
+	 * or the JTA {@link jakarta.transaction.TransactionManager} to be used with Hibernate,
+	 * if any. Implicitly sets up {@code JtaPlatform}.
+	 * @since 7.0.4
+	 * @see AvailableSettings#JTA_PLATFORM
+	 */
+	public void setJtaTransactionManager(Object jtaTransactionManager) {
+		this.jtaTransactionManager = jtaTransactionManager;
+	}
+
+	/**
+	 * Set the Spring {@link ConfigurableListableBeanFactory} to use for a default
+	 * Hibernate setup with {@link SpringBeanContainer}. This enables autowiring of
+	 * Hibernate attribute converters and entity listeners.
+	 * @since 7.0.4
+	 * @see AvailableSettings#BEAN_CONTAINER
+	 */
+	@Override
+	public void setBeanFactory(BeanFactory beanFactory) {
+		this.beanFactory = beanFactory;
+	}
+
 
 	@Override
 	public PersistenceProvider getPersistenceProvider() {
@@ -120,11 +139,10 @@ public class HibernateJpaVendorAdapter extends AbstractJpaVendorAdapter {
 		return "org.hibernate";
 	}
 
-	@SuppressWarnings("removal")
 	@Override
 	public Map<String, Object> getJpaPropertyMap(PersistenceUnitInfo pui) {
 		return buildJpaPropertyMap(this.jpaDialect.prepareConnection &&
-				pui.getTransactionType() != PersistenceUnitTransactionType.JTA);
+				(pui instanceof SmartPersistenceUnitInfo spui && !spui.isConfiguredForJta()));
 	}
 
 	@Override
@@ -163,7 +181,31 @@ public class HibernateJpaVendorAdapter extends AbstractJpaVendorAdapter {
 					PhysicalConnectionHandlingMode.DELAYED_ACQUISITION_AND_HOLD);
 		}
 
-		// For SpringBeanContainer to be called on Hibernate 6.2
+		// Derive Hibernate JtaPlatform from Spring (Jta)TransactionManager setup.
+		if (this.jtaTransactionManager != null) {
+			if (this.jtaTransactionManager instanceof JtaTransactionManager springJtaTm) {
+				if (springJtaTm.getTransactionManager() == null) {
+					throw new IllegalArgumentException(
+							"Can only apply JtaTransactionManager which has a TransactionManager reference set");
+				}
+				jpaProperties.put(AvailableSettings.JTA_PLATFORM, new ConfigurableJtaPlatform(
+						springJtaTm.getTransactionManager(), springJtaTm.getUserTransaction(),
+						springJtaTm.getTransactionSynchronizationRegistry()));
+			}
+			else if (this.jtaTransactionManager instanceof TransactionManager jtaTm) {
+				jpaProperties.put(AvailableSettings.JTA_PLATFORM, new ConfigurableJtaPlatform(jtaTm, null, null));
+			}
+			else {
+				throw new IllegalArgumentException(
+						"Unknown transaction manager type: " + this.jtaTransactionManager.getClass().getName());
+			}
+		}
+
+		// This enables autowiring of Hibernate attribute converters and entity listeners.
+		if (this.beanFactory instanceof ConfigurableListableBeanFactory clbf) {
+			jpaProperties.put(AvailableSettings.BEAN_CONTAINER, new SpringBeanContainer(clbf));
+		}
+		// For SpringBeanContainer to actually be called at runtime.
 		jpaProperties.put("hibernate.cdi.extensions", "true");
 
 		return jpaProperties;
@@ -199,6 +241,7 @@ public class HibernateJpaVendorAdapter extends AbstractJpaVendorAdapter {
 	 * @since 7.0
 	 * @see #determineDatabaseDialectClass
 	 */
+	@SuppressWarnings("removal")
 	protected @Nullable String determineDatabaseDialectName(Database database) {
 		return switch (database) {
 			case DERBY -> "org.hibernate.community.dialect.DerbyDialect";
@@ -213,12 +256,17 @@ public class HibernateJpaVendorAdapter extends AbstractJpaVendorAdapter {
 
 	@Override
 	public Class<? extends EntityManagerFactory> getEntityManagerFactoryInterface() {
-		return this.entityManagerFactoryInterface;
+		return SessionFactory.class;
 	}
 
 	@Override
 	public Class<? extends EntityManager> getEntityManagerInterface() {
-		return this.entityManagerInterface;
+		return Session.class;
+	}
+
+	@Override
+	public Class<?> getEntityAgentInterface() {
+		return StatelessSession.class;
 	}
 
 }

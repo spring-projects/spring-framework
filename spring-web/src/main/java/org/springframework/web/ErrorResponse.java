@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web;
@@ -24,20 +13,21 @@ import org.jspecify.annotations.Nullable;
 
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRequest;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 
 /**
  * Representation of a complete RFC 9457 error response including status,
- * headers, and an RFC 9457 formatted {@link ProblemDetail} body. Allows any
- * exception to expose HTTP error response information.
+ * headers, and an RFC 9457 formatted {@link ProblemDetail} body.
+ * Allows any exception to expose HTTP error response information.
  *
  * <p>{@link ErrorResponseException} is a default implementation of this
  * interface and a convenient base class for other exceptions to use.
  *
  * <p>{@code ErrorResponse} is supported as a return value from
- * {@code @ExceptionHandler} methods that render directly to the response, for example,
- * by being marked {@code @ResponseBody}, or declared in an
+ * {@code @ExceptionHandler} methods that render directly to the response,
+ * for example, by being marked {@code @ResponseBody}, or declared in an
  * {@code @RestController} or {@code RestControllerAdvice} class.
  *
  * @author Rossen Stoyanchev
@@ -334,7 +324,6 @@ public interface ErrorResponse {
 			response.updateAndGetBody(messageSource, locale);
 			return response;
 		}
-
 	}
 
 
@@ -342,9 +331,14 @@ public interface ErrorResponse {
 	 * Callback to perform an action before an RFC-9457 {@link ProblemDetail}
 	 * response is rendered.
 	 *
+	 * <p>Implementations that need the current request, for example to read
+	 * request headers or parameters, can override
+	 * {@link #handleError(ProblemDetail, ErrorResponse, HttpRequest)}.
+	 *
 	 * @author Rossen Stoyanchev
 	 * @since 6.2
 	 */
+	@FunctionalInterface
 	interface Interceptor {
 
 		/**
@@ -355,6 +349,19 @@ public interface ErrorResponse {
 		 */
 		void handleError(ProblemDetail detail, @Nullable ErrorResponse errorResponse);
 
+		/**
+		 * Variant of {@link #handleError(ProblemDetail, ErrorResponse)} with
+		 * access to the current request.
+		 * <p>This is the method invoked by the framework. By default, it
+		 * delegates to {@link #handleError(ProblemDetail, ErrorResponse)}.
+		 * @param detail the {@code ProblemDetail} to be rendered
+		 * @param errorResponse the {@code ErrorResponse}, or {@code null} if there isn't one
+		 * @param request the current HTTP request
+		 * @since 7.1
+		 */
+		default void handleError(ProblemDetail detail, @Nullable ErrorResponse errorResponse, HttpRequest request) {
+			handleError(detail, errorResponse);
+		}
 	}
 
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.socket;
@@ -30,8 +19,9 @@ import org.springframework.util.LinkedCaseInsensitiveMap;
 import org.springframework.util.StringUtils;
 
 /**
- * Represents a WebSocket extension as defined in the RFC 6455.
- * WebSocket extensions add protocol features to the WebSocket protocol. The extensions
+ * Represents a WebSocket extension as defined in RFC 6455.
+ *
+ * <p>WebSocket extensions add protocol features to the WebSocket protocol. The extensions
  * used within a session are negotiated during the handshake phase as follows:
  * <ul>
  * <li>the client may ask for specific extensions in the HTTP handshake request</li>
@@ -39,10 +29,10 @@ import org.springframework.util.StringUtils;
  * </ul>
  *
  * <p>WebSocket Extension HTTP headers may include parameters and follow
- * <a href="https://tools.ietf.org/html/rfc7230#section-3.2">RFC 7230 section 3.2</a></p>
+ * <a href="https://tools.ietf.org/html/rfc7230#section-3.2">RFC 7230 section 3.2</a>
  *
- * <p>Note that the order of extensions in HTTP headers defines their order of execution,
- * for example, extensions "foo, bar" will be executed as "bar(foo(message))".</p>
+ * <p>Note that the order of extensions in HTTP headers defines their order of execution &mdash;
+ * for example, extensions "foo, bar" will be executed as "bar(foo(message))".
  *
  * @author Brian Clozel
  * @author Juergen Hoeller
@@ -103,11 +93,8 @@ public class WebSocketExtension {
 		if (this == other) {
 			return true;
 		}
-		if (other == null || !WebSocketExtension.class.isAssignableFrom(other.getClass())) {
-			return false;
-		}
-		WebSocketExtension otherExt = (WebSocketExtension) other;
-		return (this.name.equals(otherExt.name) && this.parameters.equals(otherExt.parameters));
+		return (other instanceof WebSocketExtension that &&
+				this.name.equals(that.name) && this.parameters.equals(that.parameters));
 	}
 
 	@Override

@@ -1,25 +1,16 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.accept;
 
 import java.net.URI;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -46,6 +37,14 @@ import org.springframework.util.Assert;
  * @since 7.0
  */
 public class StandardApiVersionDeprecationHandler implements ApiVersionDeprecationHandler {
+
+	/**
+	 * HTTP-date in the preferred IMF-fixdate format: GMT with a two-digit day.
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc9110#section-5.6.7">RFC 9110, Section 5.6.7</a>
+	 */
+	private static final DateTimeFormatter HTTP_DATE_FORMATTER =
+			DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US).withZone(ZoneId.of("GMT"));
+
 
 	private final ApiVersionParser<?> versionParser;
 
@@ -87,7 +86,8 @@ public class StandardApiVersionDeprecationHandler implements ApiVersionDeprecati
 
 	@Override
 	public void handleVersion(
-			Comparable<?> requestVersion, HttpServletRequest request, HttpServletResponse response) {
+			Comparable<?> requestVersion, Object handler,
+			HttpServletRequest request, HttpServletResponse response) {
 
 		for (VersionInfo info : this.infos.values()) {
 			if (info.match(requestVersion, request)) {
@@ -238,7 +238,7 @@ public class StandardApiVersionDeprecationHandler implements ApiVersionDeprecati
 		public VersionInfo withSunsetDate(ZonedDateTime sunsetDate) {
 			return new VersionInfo(version(), requestPredicate(),
 					deprecationDate(), deprecationLink(),
-					sunsetDate.format(DateTimeFormatter.RFC_1123_DATE_TIME), sunsetLink());
+					HTTP_DATE_FORMATTER.format(sunsetDate), sunsetLink());
 		}
 
 		public VersionInfo withSunsetLink(URI uri, MediaType mediaType) {

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.convert;
@@ -20,6 +9,7 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -133,32 +123,48 @@ public final class Property {
 
 	private String resolveName() {
 		if (this.readMethod != null) {
-			int index = this.readMethod.getName().indexOf("get");
-			if (index != -1) {
-				index += 3;
+			String methodName = this.readMethod.getName();
+			int index;
+			// For a get/is-prefixed name, strip the prefix unless the method is a
+			// plain accessor for a data class property whose name starts with that
+			// prefix, for example, a record component named "issue"
+			if (methodName.startsWith("get")) {
+				index = (isPlainAccessor(this.readMethod) ? 0 : 3);
+			}
+			else if (methodName.startsWith("is")) {
+				index = (isPlainAccessor(this.readMethod) ? 0 : 2);
 			}
 			else {
-				index = this.readMethod.getName().indexOf("is");
-				if (index != -1) {
-					index += 2;
-				}
-				else {
-					// Record-style plain accessor method, for example, name()
-					index = 0;
-				}
+				// Plain accessor method for a data class, for example, a Java record
+				// component accessor such as name()
+				index = 0;
 			}
-			return StringUtils.uncapitalize(this.readMethod.getName().substring(index));
+			return StringUtils.uncapitalize(methodName.substring(index));
 		}
 		else if (this.writeMethod != null) {
-			int index = this.writeMethod.getName().indexOf("set");
-			if (index == -1) {
+			String methodName = this.writeMethod.getName();
+			if (!methodName.startsWith("set")) {
 				throw new IllegalArgumentException("Not a setter method");
 			}
-			index += 3;
-			return StringUtils.uncapitalize(this.writeMethod.getName().substring(index));
+			return StringUtils.uncapitalize(methodName.substring(3));
 		}
 		else {
-			throw new IllegalStateException("Property is neither readable nor writeable");
+			throw new IllegalStateException("Property is neither readable nor writable");
+		}
+	}
+
+	private static boolean isPlainAccessor(Method method) {
+		if (Modifier.isStatic(method.getModifiers()) ||
+				method.getParameterCount() > 0 || method.getReturnType() == void.class) {
+			return false;
+		}
+		try {
+			// Accessor method referring to instance field of same name?
+			Field field = method.getDeclaringClass().getDeclaredField(method.getName());
+			return !Modifier.isStatic(field.getModifiers());
+		}
+		catch (Exception ex) {
+			return false;
 		}
 	}
 
@@ -167,7 +173,7 @@ public final class Property {
 		MethodParameter write = resolveWriteMethodParameter();
 		if (write == null) {
 			if (read == null) {
-				throw new IllegalStateException("Property is neither readable nor writeable");
+				throw new IllegalStateException("Property is neither readable nor writable");
 			}
 			return read;
 		}

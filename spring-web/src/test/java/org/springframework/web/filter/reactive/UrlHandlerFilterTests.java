@@ -1,28 +1,19 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.filter.reactive;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import reactor.core.publisher.Mono;
 
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.server.ServerWebExchange;
@@ -42,7 +33,7 @@ import static org.mockito.Mockito.mock;
  *
  * @author Rossen Stoyanchev
  */
-public class UrlHandlerFilterTests {
+class UrlHandlerFilterTests {
 
 	@Test
 	void requestMutation() {
@@ -59,19 +50,23 @@ public class UrlHandlerFilterTests {
 	}
 
 	@Test
-	void redirect() {
-		HttpStatus status = HttpStatus.PERMANENT_REDIRECT;
-		UrlHandlerFilter filter = UrlHandlerFilter.trailingSlashHandler("/path/*").redirect(status).build();
+	void redirect() throws URISyntaxException {
+		testRedirect("/**", new URI(null, null, "/path/123/", "foo=bar", null), "/path/123?foo=bar");
+		// no way to create java.net.URI with leading slashes
+	}
 
-		String path = "/path/123";
-		MockServerHttpRequest original = MockServerHttpRequest.get(path + "/").build();
-		ServerWebExchange exchange = MockServerWebExchange.from(original);
+	private static void testRedirect(String pattern, URI uri, String location) {
+		HttpStatus status = HttpStatus.PERMANENT_REDIRECT;
+		UrlHandlerFilter filter = UrlHandlerFilter.trailingSlashHandler(pattern).redirect(status).build();
+
+		MockServerHttpRequest request = MockServerHttpRequest.method(HttpMethod.GET, uri).build();
+		ServerWebExchange exchange = MockServerWebExchange.from(request);
 
 		assertThatThrownBy(() -> invokeFilter(filter, exchange))
 				.hasMessageContaining("No argument value was captured");
 
 		assertThat(exchange.getResponse().getStatusCode()).isEqualTo(status);
-		assertThat(exchange.getResponse().getHeaders().getLocation()).isEqualTo(URI.create(path));
+		assertThat(exchange.getResponse().getHeaders().getLocation()).isEqualTo(URI.create(location));
 	}
 
 	@Test

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.client;
@@ -99,23 +88,29 @@ public abstract class ExchangeFunctions {
 			HttpMethod httpMethod = clientRequest.method();
 			URI url = clientRequest.url();
 
-			return this.connector
-					.connect(httpMethod, url, httpRequest -> clientRequest.writeTo(httpRequest, this.strategies))
-					.doOnRequest(n -> logRequest(clientRequest))
-					.doOnCancel(() -> logger.debug(clientRequest.logPrefix() + "Cancel signal (to close connection)"))
+			Mono<ClientHttpResponse> responseMono = this.connector
+					.connect(httpMethod, url, httpRequest -> clientRequest.writeTo(httpRequest, this.strategies));
+			if (logger.isDebugEnabled()) {
+				responseMono = responseMono
+						.doOnRequest(n -> logRequest(clientRequest))
+						.doOnCancel(() -> logger.debug(clientRequest.logPrefix() + "Cancel signal (to close connection)"));
+			}
+			return responseMono
 					.onErrorResume(WebClientUtils.WRAP_EXCEPTION_PREDICATE, t -> wrapException(t, clientRequest))
 					.map(httpResponse -> {
 						String logPrefix = getLogPrefix(clientRequest, httpResponse);
 						logResponse(httpResponse, logPrefix);
 						return new DefaultClientResponse(
-								httpResponse, this.strategies, logPrefix, httpMethod.name() + " " + url,
+								httpResponse, this.strategies, logPrefix,
+								WebClientUtils.getRequestDescription(httpMethod, url),
 								() -> createRequest(clientRequest));
 					});
 		}
 
 		private void logRequest(ClientRequest request) {
 			LogFormatUtils.traceDebug(logger, traceOn ->
-					request.logPrefix() + "HTTP " + request.method() + " " + request.url() +
+					request.logPrefix() + "HTTP " +
+							WebClientUtils.getRequestDescription(request.method(), request.url()) +
 							(traceOn ? ", headers=" + formatHeaders(request.headers()) : "")
 			);
 		}

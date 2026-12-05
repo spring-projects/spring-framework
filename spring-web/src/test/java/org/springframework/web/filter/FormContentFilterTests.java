@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.filter;
@@ -58,14 +47,14 @@ class FormContentFilterTests {
 
 
 	@Test
-	void wrapPutPatchAndDeleteOnly() throws Exception {
+	void wrapPutPatchQueryAndDeleteOnly() throws Exception {
 		for (HttpMethod method : HttpMethod.values()) {
 			MockHttpServletRequest request = new MockHttpServletRequest(method.name(), "/");
 			request.setContent("foo=bar".getBytes(StandardCharsets.ISO_8859_1));
 			request.setContentType("application/x-www-form-urlencoded; charset=ISO-8859-1");
 			this.filterChain = new MockFilterChain();
 			this.filter.doFilter(request, this.response, this.filterChain);
-			if (method == HttpMethod.PUT || method == HttpMethod.PATCH || method == HttpMethod.DELETE) {
+			if (method == HttpMethod.PUT || method == HttpMethod.PATCH || method == HttpMethod.DELETE || method == HttpMethod.QUERY) {
 				assertThat(this.filterChain.getRequest()).isNotSameAs(request);
 			}
 			else {
@@ -207,7 +196,7 @@ class FormContentFilterTests {
 	}
 
 	@Test  // SPR-15835
-	public void hiddenHttpMethodFilterFollowedByHttpPutFormContentFilter() throws Exception {
+	void hiddenHttpMethodFilterFollowedByHttpPutFormContentFilter() throws Exception {
 		this.request.addParameter("_method", "PUT");
 		this.request.addParameter("hiddenField", "testHidden");
 		this.filter.doFilter(this.request, this.response, this.filterChain);

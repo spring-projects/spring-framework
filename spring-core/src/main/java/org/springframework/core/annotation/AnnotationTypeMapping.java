@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.annotation;
@@ -32,6 +21,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.core.annotation.AnnotationTypeMapping.MirrorSets.MirrorSet;
+import org.springframework.util.ClassUtils;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 
@@ -88,9 +78,7 @@ final class AnnotationTypeMapping {
 		this.root = (source != null ? source.getRoot() : this);
 		this.distance = (source == null ? 0 : source.getDistance() + 1);
 		this.annotationType = annotationType;
-		this.metaTypes = merge(
-				source != null ? source.getMetaTypes() : null,
-				annotationType);
+		this.metaTypes = merge((source != null ? source.getMetaTypes() : null), annotationType);
 		this.annotation = annotation;
 		this.attributes = AttributeMethods.forAnnotationType(annotationType);
 		this.mirrorSets = new MirrorSets();
@@ -131,7 +119,7 @@ final class AnnotationTypeMapping {
 	}
 
 	private Method resolveAliasTarget(Method attribute, AliasFor aliasFor, boolean checkAliasPair) {
-		if (StringUtils.hasText(aliasFor.value()) && StringUtils.hasText(aliasFor.attribute())) {
+		if (StringUtils.hasLength(aliasFor.value()) && StringUtils.hasLength(aliasFor.attribute())) {
 			throw new AnnotationConfigurationException(String.format(
 					"In @AliasFor declared on %s, attribute 'attribute' and its alias 'value' " +
 					"are present with values of '%s' and '%s', but only one is permitted.",
@@ -274,6 +262,17 @@ final class AnnotationTypeMapping {
 		// Uses @AliasFor for attribute overrides in meta-annotations?
 		if (!this.aliasedBy.isEmpty()) {
 			return true;
+		}
+
+		// Does an attribute value need to be resolved from a different annotation
+		// in the meta-annotation hierarchy? This can happen when an attribute is
+		// overridden via @AliasFor further up a multi-level annotation hierarchy
+		// whose root annotation does not redeclare the target attribute itself,
+		// in which case the override cannot be tracked via aliasMappings/aliasedBy.
+		for (int i = 0; i < this.annotationValueSource.length; i++) {
+			if (this.annotationValueSource[i] != null && this.annotationValueSource[i] != this) {
+				return true;
+			}
 		}
 
 		// Has nested annotations or arrays of annotations that are synthesizable?
@@ -651,7 +650,7 @@ final class AnnotationTypeMapping {
 						throw new AnnotationConfigurationException(String.format(
 								"Different @AliasFor mirror values for annotation [%s]%s; attribute '%s' " +
 								"and its alias '%s' are declared with values of [%s] and [%s].",
-								getAnnotationType().getName(), on,
+								ClassUtils.getCanonicalName(getAnnotationType()), on,
 								attributes.get(result).getName(),
 								attribute.getName(),
 								ObjectUtils.nullSafeToString(lastValue),

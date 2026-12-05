@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jms.listener;
@@ -151,7 +140,7 @@ import org.springframework.util.ErrorHandler;
 public abstract class AbstractMessageListenerContainer extends AbstractJmsListeningContainer
 		implements MessageListenerContainer {
 
-	private static final boolean micrometerJakartaPresent = ClassUtils.isPresent(
+	private static final boolean MICROMETER_JAKARTA_PRESENT = ClassUtils.isPresent(
 			"io.micrometer.jakarta9.instrument.jms.JmsInstrumentation",
 			AbstractMessageListenerContainer.class.getClassLoader());
 
@@ -700,7 +689,7 @@ public abstract class AbstractMessageListenerContainer extends AbstractJmsListen
 	 * @since 6.1
 	 */
 	protected Observation createObservation(Message message) {
-		if (micrometerJakartaPresent && this.observationRegistry != null) {
+		if (MICROMETER_JAKARTA_PRESENT && this.observationRegistry != null) {
 			return ObservationFactory.create(this.observationRegistry, message);
 		}
 		else {
@@ -785,7 +774,7 @@ public abstract class AbstractMessageListenerContainer extends AbstractJmsListen
 		Session sessionToClose = null;
 		try {
 			Session sessionToUse = session;
-			if (micrometerJakartaPresent && this.observationRegistry != null) {
+			if (MICROMETER_JAKARTA_PRESENT && this.observationRegistry != null) {
 				sessionToUse = MicrometerInstrumentation.instrumentSession(sessionToUse, this.observationRegistry);
 			}
 			if (!isExposeListenerSession()) {
@@ -1005,13 +994,14 @@ public abstract class AbstractMessageListenerContainer extends AbstractJmsListen
 	private static class MessageRejectedWhileStoppingException extends RuntimeException {
 	}
 
+
 	private abstract static class MicrometerInstrumentation {
 
 		static Session instrumentSession(Session session, ObservationRegistry registry) {
 			return JmsInstrumentation.instrumentSession(session, registry);
 		}
-
 	}
+
 
 	private abstract static class ObservationFactory {
 

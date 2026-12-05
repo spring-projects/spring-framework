@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory.config;
@@ -39,7 +28,7 @@ class PropertiesFactoryBeanTests {
 	private static final Resource TEST_PROPS_XML = qualifiedResource(CLASS, "test.properties.xml");
 
 	@Test
-	void testWithPropertiesFile() throws Exception {
+	void withPropertiesFile() throws Exception {
 		PropertiesFactoryBean pfb = new PropertiesFactoryBean();
 		pfb.setLocation(TEST_PROPS);
 		pfb.afterPropertiesSet();
@@ -48,7 +37,7 @@ class PropertiesFactoryBeanTests {
 	}
 
 	@Test
-	void testWithPropertiesXmlFile() throws Exception {
+	void withPropertiesXmlFile() throws Exception {
 		PropertiesFactoryBean pfb = new PropertiesFactoryBean();
 		pfb.setLocation(TEST_PROPS_XML);
 		pfb.afterPropertiesSet();
@@ -57,7 +46,7 @@ class PropertiesFactoryBeanTests {
 	}
 
 	@Test
-	void testWithLocalProperties() throws Exception {
+	void withLocalProperties() throws Exception {
 		PropertiesFactoryBean pfb = new PropertiesFactoryBean();
 		Properties localProps = new Properties();
 		localProps.setProperty("key2", "value2");
@@ -68,7 +57,7 @@ class PropertiesFactoryBeanTests {
 	}
 
 	@Test
-	void testWithPropertiesFileAndLocalProperties() throws Exception {
+	void withPropertiesFileAndLocalProperties() throws Exception {
 		PropertiesFactoryBean pfb = new PropertiesFactoryBean();
 		pfb.setLocation(TEST_PROPS);
 		Properties localProps = new Properties();
@@ -82,7 +71,7 @@ class PropertiesFactoryBeanTests {
 	}
 
 	@Test
-	void testWithPropertiesFileAndMultipleLocalProperties() throws Exception {
+	void withPropertiesFileAndMultipleLocalProperties() throws Exception {
 		PropertiesFactoryBean pfb = new PropertiesFactoryBean();
 		pfb.setLocation(TEST_PROPS);
 
@@ -111,7 +100,7 @@ class PropertiesFactoryBeanTests {
 	}
 
 	@Test
-	void testWithPropertiesFileAndLocalPropertiesAndLocalOverride() throws Exception {
+	void withPropertiesFileAndLocalPropertiesAndLocalOverride() throws Exception {
 		PropertiesFactoryBean pfb = new PropertiesFactoryBean();
 		pfb.setLocation(TEST_PROPS);
 		Properties localProps = new Properties();
@@ -126,7 +115,7 @@ class PropertiesFactoryBeanTests {
 	}
 
 	@Test
-	void testWithPrototype() throws Exception {
+	void withPrototype() throws Exception {
 		PropertiesFactoryBean pfb = new PropertiesFactoryBean();
 		pfb.setSingleton(false);
 		pfb.setLocation(TEST_PROPS);

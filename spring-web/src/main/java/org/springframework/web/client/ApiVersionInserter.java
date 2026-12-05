@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.client;
@@ -23,8 +12,19 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 
 /**
- * Contract to determine how to insert an API version into the URI or headers
- * of a request.
+ * Contract to insert an API version into the URI or headers of a request.
+ *
+ * <p>Use shortcut, static factory methods on this interface to create one of
+ * the built-in inserter type implementations:
+ * <ul>
+ * <li>{@link #useHeader(String)}
+ * <li>{@link #useQueryParam(String)}
+ * <li>{@link #useMediaTypeParam(String)}
+ * <li>{@link #usePathSegment(Integer)}
+ * </ul>
+ *
+ * <p>Use the {@link #builder()} for further options such as if you want to also
+ * configure an {@link ApiVersionFormatter}.
  *
  * @author Rossen Stoyanchev
  * @since 7.0
@@ -57,7 +57,7 @@ public interface ApiVersionInserter {
 	 * @param header the name of a header to hold the version
 	 */
 	static ApiVersionInserter useHeader(@Nullable String header) {
-		return new DefaultApiVersionInserterBuilder(header, null, null).build();
+		return new DefaultApiVersionInserterBuilder(header, null, null, null).build();
 	}
 
 	/**
@@ -65,7 +65,15 @@ public interface ApiVersionInserter {
 	 * @param queryParam the name of a query parameter to hold the version
 	 */
 	static ApiVersionInserter useQueryParam(@Nullable String queryParam) {
-		return new DefaultApiVersionInserterBuilder(null, queryParam, null).build();
+		return new DefaultApiVersionInserterBuilder(null, queryParam, null, null).build();
+	}
+
+	/**
+	 * Create an inserter to set a MediaType parameter on the "Content-Type" header.
+	 * @param mediaTypeParam the name of the media type parameter to hold the version
+	 */
+	static ApiVersionInserter useMediaTypeParam(@Nullable String mediaTypeParam) {
+		return new DefaultApiVersionInserterBuilder(null, null, mediaTypeParam, null).build();
 	}
 
 	/**
@@ -73,14 +81,14 @@ public interface ApiVersionInserter {
 	 * @param pathSegmentIndex the index of the path segment to hold the version
 	 */
 	static ApiVersionInserter usePathSegment(@Nullable Integer pathSegmentIndex) {
-		return new DefaultApiVersionInserterBuilder(null, null, pathSegmentIndex).build();
+		return new DefaultApiVersionInserterBuilder(null, null, null, pathSegmentIndex).build();
 	}
 
 	/**
 	 * Create a builder for an {@link ApiVersionInserter}.
 	 */
 	static Builder builder() {
-		return new DefaultApiVersionInserterBuilder(null, null, null);
+		return new DefaultApiVersionInserterBuilder(null, null, null, null);
 	}
 
 
@@ -100,6 +108,12 @@ public interface ApiVersionInserter {
 		 * @param queryParam the name of the query parameter to hold the version
 		 */
 		Builder useQueryParam(@Nullable String queryParam);
+
+		/**
+		 * Create an inserter to set a MediaType parameter on the "Content-Type" header.
+		 * @param param the name of the media type parameter to hold the version
+		 */
+		Builder useMediaTypeParam(@Nullable String param);
 
 		/**
 		 * Configure the inserter to insert a path segment.

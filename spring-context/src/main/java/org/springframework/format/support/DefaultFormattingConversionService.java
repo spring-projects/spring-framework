@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.format.support;
@@ -20,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.format.FormatterRegistry;
-import org.springframework.format.datetime.DateFormatterRegistrar;
+import org.springframework.format.datetime.DateTimeFormatAnnotationFormatterFactory;
 import org.springframework.format.datetime.standard.DateTimeFormatterRegistrar;
 import org.springframework.format.number.NumberFormatAnnotationFormatterFactory;
 import org.springframework.format.number.money.CurrencyUnitFormatter;
@@ -47,11 +36,11 @@ import org.springframework.util.StringValueResolver;
  */
 public class DefaultFormattingConversionService extends FormattingConversionService {
 
-	private static final boolean jsr354Present;
+	private static final boolean JSR_354_PRESENT;
 
 	static {
 		ClassLoader classLoader = DefaultFormattingConversionService.class.getClassLoader();
-		jsr354Present = ClassUtils.isPresent("javax.money.MonetaryAmount", classLoader);
+		JSR_354_PRESENT = ClassUtils.isPresent("javax.money.MonetaryAmount", classLoader);
 	}
 
 	/**
@@ -107,7 +96,7 @@ public class DefaultFormattingConversionService extends FormattingConversionServ
 		formatterRegistry.addFormatterForFieldAnnotation(new NumberFormatAnnotationFormatterFactory());
 
 		// Default handling of monetary values
-		if (jsr354Present) {
+		if (JSR_354_PRESENT) {
 			formatterRegistry.addFormatter(new CurrencyUnitFormatter());
 			formatterRegistry.addFormatter(new MonetaryAmountFormatter());
 			formatterRegistry.addFormatterForFieldAnnotation(new Jsr354NumberFormatAnnotationFormatterFactory());
@@ -115,11 +104,12 @@ public class DefaultFormattingConversionService extends FormattingConversionServ
 
 		// Default handling of date-time values
 
-		// just handling JSR-310 specific date and time types
+		// Handling of JSR-310 specific date and time types, along with the legacy
+		// Date/Calendar/Long converters (see DateTimeConverters).
 		new DateTimeFormatterRegistrar().registerFormatters(formatterRegistry);
 
-		// regular DateFormat-based Date, Calendar, Long converters
-		new DateFormatterRegistrar().registerFormatters(formatterRegistry);
+		// Support for the @DateTimeFormat annotation on legacy Date/Calendar fields
+		formatterRegistry.addFormatterForFieldAnnotation(new DateTimeFormatAnnotationFormatterFactory());
 	}
 
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util.xml;
@@ -153,10 +142,24 @@ abstract class AbstractXMLStreamReader implements XMLStreamReader {
 	}
 
 	@Override
-	public void require(int expectedType, String namespaceURI, String localName) throws XMLStreamException {
+	public void require(int expectedType, @Nullable String namespaceURI, @Nullable String localName)
+			throws XMLStreamException {
+
 		int eventType = getEventType();
 		if (eventType != expectedType) {
 			throw new XMLStreamException("Expected [" + expectedType + "] but read [" + eventType + "]");
+		}
+		// This reader only exposes a name and namespace for START_ELEMENT and END_ELEMENT,
+		// so a non-null namespace or local name can only ever match one of those events.
+		if ((namespaceURI != null || localName != null) &&
+				eventType != XMLStreamConstants.START_ELEMENT && eventType != XMLStreamConstants.END_ELEMENT) {
+			throw new XMLStreamException("Current event is not a START_ELEMENT or END_ELEMENT");
+		}
+		if (localName != null && !localName.equals(getLocalName())) {
+			throw new XMLStreamException("Expected local name [" + localName + "] but read [" + getLocalName() + "]");
+		}
+		if (namespaceURI != null && !namespaceURI.equals(getNamespaceURI())) {
+			throw new XMLStreamException("Expected namespace [" + namespaceURI + "] but read [" + getNamespaceURI() + "]");
 		}
 	}
 
@@ -190,7 +193,7 @@ abstract class AbstractXMLStreamReader implements XMLStreamReader {
 	@Override
 	public int getTextCharacters(int sourceStart, char[] target, int targetStart, int length) {
 		char[] source = getTextCharacters();
-		length = Math.min(length, source.length);
+		length = Math.min(length, source.length - sourceStart);
 		System.arraycopy(source, sourceStart, target, targetStart, length);
 		return length;
 	}

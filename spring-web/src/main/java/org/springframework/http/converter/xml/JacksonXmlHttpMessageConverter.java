@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter.xml;
@@ -39,9 +28,6 @@ import org.springframework.util.xml.StaxUtils;
  * {@code application/*+xml} with {@code UTF-8} character set. This can be overridden by
  * setting the {@link #setSupportedMediaTypes supportedMediaTypes} property.
  *
- * <p>The default constructor loads {@link tools.jackson.databind.JacksonModule}s
- * found by {@link MapperBuilder#findModules(ClassLoader)}.
- *
  * <p>The following hint entries are supported:
  * <ul>
  *     <li>A JSON view with a <code>com.fasterxml.jackson.annotation.JsonView</code>
@@ -53,7 +39,7 @@ import org.springframework.util.xml.StaxUtils;
  * @author Sebastien Deleuze
  * @since 7.0
  */
-public class JacksonXmlHttpMessageConverter extends AbstractJacksonHttpMessageConverter {
+public class JacksonXmlHttpMessageConverter extends AbstractJacksonHttpMessageConverter<XmlMapper> {
 
 	private static final List<MediaType> problemDetailMediaTypes =
 			Collections.singletonList(MediaType.APPLICATION_PROBLEM_XML);
@@ -80,6 +66,7 @@ public class JacksonXmlHttpMessageConverter extends AbstractJacksonHttpMessageCo
 	 * customized with the {@link tools.jackson.databind.JacksonModule}s found by
 	 * {@link MapperBuilder#findModules(ClassLoader)} and
 	 * {@link ProblemDetailJacksonXmlMixin}.
+	 * @see XmlMapper#builder()
 	 */
 	public JacksonXmlHttpMessageConverter(XmlMapper.Builder builder) {
 		super(builder.addMixIn(ProblemDetail.class, ProblemDetailJacksonXmlMixin.class), DEFAULT_XML_MIME_TYPES);
@@ -88,7 +75,6 @@ public class JacksonXmlHttpMessageConverter extends AbstractJacksonHttpMessageCo
 	/**
 	 * Construct a new instance with the provided {@link XmlMapper}.
 	 * @see XmlMapper#builder()
-	 * @see MapperBuilder#findModules(ClassLoader)
 	 */
 	public JacksonXmlHttpMessageConverter(XmlMapper xmlMapper) {
 		super(xmlMapper, DEFAULT_XML_MIME_TYPES);

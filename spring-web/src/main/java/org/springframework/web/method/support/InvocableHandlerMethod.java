@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.method.support;
@@ -64,18 +53,16 @@ public class InvocableHandlerMethod extends HandlerMethod {
 
 	private static final Object[] EMPTY_ARGS = new Object[0];
 
-	private static final Class<?>[] EMPTY_GROUPS = new Class<?>[0];
+	private static final boolean KOTLIN_REFLECT_PRESENT = KotlinDetector.isKotlinReflectPresent();
 
 
 	private HandlerMethodArgumentResolverComposite resolvers = new HandlerMethodArgumentResolverComposite();
 
-	private ParameterNameDiscoverer parameterNameDiscoverer = new DefaultParameterNameDiscoverer();
+	private ParameterNameDiscoverer parameterNameDiscoverer = DefaultParameterNameDiscoverer.getSharedInstance();
 
 	private @Nullable WebDataBinderFactory dataBinderFactory;
 
 	private @Nullable MethodValidator methodValidator;
-
-	private Class<?>[] validationGroups = EMPTY_GROUPS;
 
 
 	/**
@@ -148,8 +135,6 @@ public class InvocableHandlerMethod extends HandlerMethod {
 	 */
 	public void setMethodValidator(@Nullable MethodValidator methodValidator) {
 		this.methodValidator = methodValidator;
-		this.validationGroups = (methodValidator != null ?
-				methodValidator.determineValidationGroups(getBean(), getBridgedMethod()) : EMPTY_GROUPS);
 	}
 
 
@@ -182,14 +167,14 @@ public class InvocableHandlerMethod extends HandlerMethod {
 
 		if (shouldValidateArguments() && this.methodValidator != null) {
 			this.methodValidator.applyArgumentValidation(
-					getBean(), getBridgedMethod(), getMethodParameters(), args, this.validationGroups);
+					getBean(), getBridgedMethod(), getMethodParameters(), args, getValidationGroups());
 		}
 
 		Object returnValue = doInvoke(args);
 
 		if (shouldValidateReturnValue() && this.methodValidator != null) {
 			this.methodValidator.applyReturnValueValidation(
-					getBean(), getBridgedMethod(), getReturnType(), returnValue, this.validationGroups);
+					getBean(), getBridgedMethod(), getReturnType(), returnValue, getValidationGroups());
 		}
 
 		return returnValue;
@@ -215,6 +200,10 @@ public class InvocableHandlerMethod extends HandlerMethod {
 			parameter.initParameterNameDiscovery(this.parameterNameDiscoverer);
 			args[i] = findProvidedArgument(parameter, providedArgs);
 			if (args[i] != null) {
+				continue;
+			}
+			if (parameter.getParameterType().equals(HandlerMethod.class) && parameter.isOptional()) {
+				args[i] = null;
 				continue;
 			}
 			if (!this.resolvers.supportsParameter(parameter)) {
@@ -243,7 +232,7 @@ public class InvocableHandlerMethod extends HandlerMethod {
 	protected @Nullable Object doInvoke(@Nullable Object... args) throws Exception {
 		Method method = getBridgedMethod();
 		try {
-			if (KotlinDetector.isKotlinType(method.getDeclaringClass())) {
+			if (KOTLIN_REFLECT_PRESENT && KotlinDetector.isKotlinType(method.getDeclaringClass())) {
 				if (KotlinDetector.isSuspendingFunction(method)) {
 					return invokeSuspendingFunction(method, getBean(), args);
 				}
@@ -318,7 +307,8 @@ public class InvocableHandlerMethod extends HandlerMethod {
 							KType type = parameter.getType();
 							if (!(type.isMarkedNullable() && arg == null) &&
 									type.getClassifier() instanceof KClass<?> kClass &&
-									KotlinDetector.isInlineClass(JvmClassMappingKt.getJavaClass(kClass))) {
+									KotlinDetector.isInlineClass(JvmClassMappingKt.getJavaClass(kClass)) &&
+									!JvmClassMappingKt.getJavaClass(kClass).isInstance(arg)) {
 								arg = box(kClass, arg);
 							}
 							argMap.put(parameter, arg);
@@ -339,7 +329,8 @@ public class InvocableHandlerMethod extends HandlerMethod {
 			KType type = constructor.getParameters().get(0).getType();
 			if (!(type.isMarkedNullable() && arg == null) &&
 					type.getClassifier() instanceof KClass<?> parameterClass &&
-					KotlinDetector.isInlineClass(JvmClassMappingKt.getJavaClass(parameterClass))) {
+					KotlinDetector.isInlineClass(JvmClassMappingKt.getJavaClass(parameterClass)) &&
+					!JvmClassMappingKt.getJavaClass(parameterClass).isInstance(arg)) {
 				arg = box(parameterClass, arg);
 			}
 			if (!KCallablesJvm.isAccessible(constructor)) {

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.client;
@@ -19,7 +8,6 @@ package org.springframework.web.client;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,21 +54,21 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 
 	// request factories
 
-	private static final boolean httpComponentsClientPresent;
+	private static final boolean HTTP_COMPONENTS_CLIENT_PRESENT;
 
-	private static final boolean jettyClientPresent;
+	private static final boolean JETTY_CLIENT_PRESENT;
 
-	private static final boolean reactorNettyClientPresent;
+	private static final boolean REACTOR_NETTY_CLIENT_PRESENT;
 
-	private static final boolean jdkClientPresent;
+	private static final boolean JDK_CLIENT_PRESENT;
 
 	static {
 		ClassLoader loader = DefaultRestClientBuilder.class.getClassLoader();
 
-		httpComponentsClientPresent = ClassUtils.isPresent("org.apache.hc.client5.http.classic.HttpClient", loader);
-		jettyClientPresent = ClassUtils.isPresent("org.eclipse.jetty.client.HttpClient", loader);
-		reactorNettyClientPresent = ClassUtils.isPresent("reactor.netty.http.client.HttpClient", loader);
-		jdkClientPresent = ClassUtils.isPresent("java.net.http.HttpClient", loader);
+		HTTP_COMPONENTS_CLIENT_PRESENT = ClassUtils.isPresent("org.apache.hc.client5.http.classic.HttpClient", loader);
+		JETTY_CLIENT_PRESENT = ClassUtils.isPresent("org.eclipse.jetty.client.HttpClient", loader);
+		REACTOR_NETTY_CLIENT_PRESENT = ClassUtils.isPresent("reactor.netty.http.client.HttpClient", loader);
+		JDK_CLIENT_PRESENT = ClassUtils.isPresent("java.net.http.HttpClient", loader);
 	}
 
 	private @Nullable String baseUrl;
@@ -91,7 +79,7 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 
 	private @Nullable HttpHeaders defaultHeaders;
 
-	private @Nullable MultiValueMap<String, String> defaultCookies;
+	private @Nullable LinkedMultiValueMap<String, String> defaultCookies;
 
 	private @Nullable Object defaultApiVersion;
 
@@ -111,6 +99,8 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 
 	private @Nullable List<HttpMessageConverter<?>> messageConverters;
 
+	private @Nullable Consumer<HttpMessageConverters.ClientBuilder> convertersConfigurer;
+
 	private ObservationRegistry observationRegistry = ObservationRegistry.NOOP;
 
 	private @Nullable ClientRequestObservationConvention observationConvention;
@@ -125,14 +115,8 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 		this.baseUrl = other.baseUrl;
 		this.defaultUriVariables = (other.defaultUriVariables != null ? new LinkedHashMap<>(other.defaultUriVariables) : null);
 		this.uriBuilderFactory = other.uriBuilderFactory;
-		if (other.defaultHeaders != null) {
-			this.defaultHeaders = new HttpHeaders();
-			this.defaultHeaders.putAll(other.defaultHeaders);
-		}
-		else {
-			this.defaultHeaders = null;
-		}
-		this.defaultCookies = (other.defaultCookies != null ? new LinkedMultiValueMap<>(other.defaultCookies) : null);
+		this.defaultHeaders = (other.defaultHeaders != null ? HttpHeaders.copyOf(other.defaultHeaders) : null);
+		this.defaultCookies = (other.defaultCookies != null ? other.defaultCookies.deepCopy() : null);
 		this.defaultApiVersion = other.defaultApiVersion;
 		this.apiVersionInserter = other.apiVersionInserter;
 		this.defaultRequest = other.defaultRequest;
@@ -142,10 +126,12 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 		this.initializers = (other.initializers != null) ? new ArrayList<>(other.initializers) : null;
 		this.requestFactory = other.requestFactory;
 		this.messageConverters = (other.messageConverters != null ? new ArrayList<>(other.messageConverters) : null);
+		this.convertersConfigurer = other.convertersConfigurer;
 		this.observationRegistry = other.observationRegistry;
 		this.observationConvention = other.observationConvention;
 	}
 
+	@SuppressWarnings("removal")
 	public DefaultRestClientBuilder(RestTemplate restTemplate) {
 		Assert.notNull(restTemplate, "RestTemplate must not be null");
 
@@ -165,6 +151,7 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 		this.observationConvention = restTemplate.getObservationConvention();
 	}
 
+	@SuppressWarnings("removal")
 	private static @Nullable UriBuilderFactory getUriBuilderFactory(RestTemplate restTemplate) {
 		UriTemplateHandler uriTemplateHandler = restTemplate.getUriTemplateHandler();
 		if (uriTemplateHandler instanceof DefaultUriBuilderFactory builderFactory) {
@@ -197,6 +184,7 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 				factory.shouldParsePath());
 	}
 
+	@SuppressWarnings("removal")
 	private static ClientHttpRequestFactory getRequestFactory(RestTemplate restTemplate) {
 		ClientHttpRequestFactory requestFactory = restTemplate.getRequestFactory();
 		if (requestFactory instanceof InterceptingClientHttpRequestFactory interceptingClientHttpRequestFactory) {
@@ -277,7 +265,7 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 	}
 
 	@Override
-	public RestClient.Builder apiVersionInserter(ApiVersionInserter apiVersionInserter) {
+	public RestClient.Builder apiVersionInserter(@Nullable ApiVersionInserter apiVersionInserter) {
 		this.apiVersionInserter = apiVersionInserter;
 		return this;
 	}
@@ -295,6 +283,7 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 	}
 
 	@Override
+	@SuppressWarnings("removal")
 	public RestClient.Builder defaultStatusHandler(ResponseErrorHandler errorHandler) {
 		return defaultStatusHandlerInternal(StatusHandler.fromErrorHandler(errorHandler));
 	}
@@ -361,18 +350,31 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 	}
 
 	@Override
+	@SuppressWarnings("removal")
 	public RestClient.Builder messageConverters(Consumer<List<HttpMessageConverter<?>>> configurer) {
-		configurer.accept(initMessageConverters());
+		if (this.messageConverters == null) {
+			this.messageConverters = new ArrayList<>();
+			HttpMessageConverters.forClient().registerDefaults().build().forEach(this.messageConverters::add);
+		}
+		configurer.accept(this.messageConverters);
 		validateConverters(this.messageConverters);
 		return this;
 	}
 
 	@Override
+	@SuppressWarnings("removal")
 	public RestClient.Builder messageConverters(Iterable<HttpMessageConverter<?>> messageConverters) {
 		validateConverters(messageConverters);
 		List<HttpMessageConverter<?>> converters = new ArrayList<>();
-		messageConverters.forEach(converter -> converters.add(converter));
-		this.messageConverters = Collections.unmodifiableList(converters);
+		messageConverters.forEach(converters::add);
+		this.messageConverters = converters;
+		return this;
+	}
+
+	@Override
+	public RestClient.Builder configureMessageConverters(Consumer<HttpMessageConverters.ClientBuilder> configurer) {
+		this.convertersConfigurer = (this.convertersConfigurer != null ?
+				this.convertersConfigurer.andThen(configurer) : configurer);
 		return this;
 	}
 
@@ -395,20 +397,11 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 		return this;
 	}
 
-	@SuppressWarnings("removal")
-	private List<HttpMessageConverter<?>> initMessageConverters() {
-		if (this.messageConverters == null) {
-			this.messageConverters = new ArrayList<>();
-			HttpMessageConverters.withDefaults().build().forClient().forEach(this.messageConverters::add);
-		}
-		return this.messageConverters;
-	}
-
-	private void validateConverters(@Nullable Iterable<HttpMessageConverter<?>> messageConverters) {
-		Assert.notNull(messageConverters, "At least one HttpMessageConverter is required");
-		Assert.isTrue(messageConverters.iterator().hasNext(), "At least one HttpMessageConverter is required");
-		messageConverters.forEach(converter ->
-				Assert.notNull(converter, "The HttpMessageConverter list must not contain null elements"));
+	private void validateConverters(@Nullable Iterable<HttpMessageConverter<?>> converters) {
+		Assert.notNull(converters, "At least one HttpMessageConverter is required");
+		Assert.isTrue(converters.iterator().hasNext(), "At least one HttpMessageConverter is required");
+		converters.forEach(converter -> Assert.notNull(converter,
+				"The HttpMessageConverter list must not contain null elements"));
 	}
 
 
@@ -419,14 +412,12 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 
 	@Override
 	public RestClient build() {
+
 		ClientHttpRequestFactory requestFactory = initRequestFactory();
 		UriBuilderFactory uriBuilderFactory = initUriBuilderFactory();
-
 		HttpHeaders defaultHeaders = copyDefaultHeaders();
 		MultiValueMap<String, String> defaultCookies = copyDefaultCookies();
-
-		List<HttpMessageConverter<?>> converters =
-				(this.messageConverters != null ? this.messageConverters : initMessageConverters());
+		List<HttpMessageConverter<?>> converters = initMessageConverters();
 
 		return new DefaultRestClient(
 				requestFactory, this.interceptors, this.bufferingPredicate, this.initializers,
@@ -441,16 +432,16 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 		if (this.requestFactory != null) {
 			return this.requestFactory;
 		}
-		else if (httpComponentsClientPresent) {
+		else if (HTTP_COMPONENTS_CLIENT_PRESENT) {
 			return new HttpComponentsClientHttpRequestFactory();
 		}
-		else if (jettyClientPresent) {
+		else if (JETTY_CLIENT_PRESENT) {
 			return new JettyClientHttpRequestFactory();
 		}
-		else if (reactorNettyClientPresent) {
+		else if (REACTOR_NETTY_CLIENT_PRESENT) {
 			return new ReactorClientHttpRequestFactory();
 		}
-		else if (jdkClientPresent) {
+		else if (JDK_CLIENT_PRESENT) {
 			// java.net.http module might not be loaded, so we can't default to the JDK HttpClient
 			return new JdkClientHttpRequestFactory();
 		}
@@ -485,6 +476,22 @@ final class DefaultRestClientBuilder implements RestClient.Builder {
 		MultiValueMap<String, String> copy = new LinkedMultiValueMap<>(this.defaultCookies.size());
 		this.defaultCookies.forEach((key, values) -> copy.put(key, new ArrayList<>(values)));
 		return CollectionUtils.unmodifiableMultiValueMap(copy);
+	}
+
+	private List<HttpMessageConverter<?>> initMessageConverters() {
+		HttpMessageConverters.ClientBuilder builder = HttpMessageConverters.forClient();
+		if (this.messageConverters != null) {
+			this.messageConverters.forEach(builder::addCustomConverter);
+		}
+		else {
+			builder.registerDefaults();
+		}
+		if (this.convertersConfigurer != null) {
+			this.convertersConfigurer.accept(builder);
+		}
+		List<HttpMessageConverter<?>> result = new ArrayList<>();
+		builder.build().forEach(result::add);
+		return result;
 	}
 
 }

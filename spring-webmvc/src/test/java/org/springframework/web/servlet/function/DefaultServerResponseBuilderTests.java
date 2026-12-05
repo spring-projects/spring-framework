@@ -1,22 +1,12 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.function;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -138,6 +128,7 @@ class DefaultServerResponseBuilderTests {
 	}
 
 	@Test
+	@SuppressWarnings("deprecation")
 	void unprocessableEntity() {
 		ServerResponse response = ServerResponse.unprocessableEntity().build();
 		assertThat(response.statusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
@@ -232,6 +223,23 @@ class DefaultServerResponseBuilderTests {
 		assertThat(mockResponse.getStatus()).isEqualTo(HttpStatus.CREATED.value());
 		assertThat(mockResponse.getHeader("MyKey")).isEqualTo("MyValue");
 		assertThat(mockResponse.getCookie("name").getValue()).isEqualTo("value");
+	}
+
+	@Test
+	void buildWithContentType() throws Exception {
+		ServerResponse response = ServerResponse.ok()
+				.contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
+				.build();
+
+		MockHttpServletRequest mockRequest = new MockHttpServletRequest("GET", "https://example.com");
+		MockHttpServletResponse mockResponse = new MockHttpServletResponse();
+
+		ModelAndView mav = response.writeTo(mockRequest, mockResponse, EMPTY_CONTEXT);
+		assertThat(mav).isNull();
+
+		assertThat(mockResponse.getHeader(HttpHeaders.CONTENT_TYPE)).isEqualTo("text/plain;charset=UTF-8");
+		assertThat(mockResponse.getContentType()).isEqualTo("text/plain;charset=UTF-8");
+		assertThat(mockResponse.getCharacterEncoding()).isEqualTo("UTF-8");
 	}
 
 	@Test

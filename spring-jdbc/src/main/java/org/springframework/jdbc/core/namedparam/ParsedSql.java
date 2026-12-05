@@ -1,23 +1,14 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.core.namedparam;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Holds information about a parsed SQL statement.
@@ -28,9 +19,9 @@ import java.util.List;
  */
 public class ParsedSql {
 
-	private final String originalSql;
+	final String originalSql;
 
-	private final List<String> parameterNames = new ArrayList<>();
+	final List<String> parameterNames = new ArrayList<>();
 
 	private final List<int[]> parameterIndexes = new ArrayList<>();
 
@@ -49,13 +40,6 @@ public class ParsedSql {
 		this.originalSql = originalSql;
 	}
 
-	/**
-	 * Return the SQL statement that is being parsed.
-	 */
-	String getOriginalSql() {
-		return this.originalSql;
-	}
-
 
 	/**
 	 * Add a named parameter parsed from this SQL statement.
@@ -70,10 +54,11 @@ public class ParsedSql {
 
 	/**
 	 * Return all the parameters (bind variables) in the parsed SQL statement.
-	 * Repeated occurrences of the same parameter name are included here.
+	 * Repeated occurrences of the same parameter name are included only once.
+	 * @since 7.1.1
 	 */
-	List<String> getParameterNames() {
-		return this.parameterNames;
+	public Set<String> getParameterNames() {
+		return new LinkedHashSet<>(this.parameterNames);
 	}
 
 	/**
@@ -98,8 +83,9 @@ public class ParsedSql {
 	/**
 	 * Return the count of named parameters in the SQL statement.
 	 * Each parameter name counts once; repeated occurrences do not count here.
+	 * @since 7.1.1
 	 */
-	int getNamedParameterCount() {
+	public int getNamedParameterCount() {
 		return this.namedParameterCount;
 	}
 
@@ -112,8 +98,9 @@ public class ParsedSql {
 
 	/**
 	 * Return the count of all the unnamed parameters in the SQL statement.
+	 * @since 7.1.1
 	 */
-	int getUnnamedParameterCount() {
+	public int getUnnamedParameterCount() {
 		return this.unnamedParameterCount;
 	}
 

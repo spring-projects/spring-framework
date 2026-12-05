@@ -1,21 +1,11 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.protobuf;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 
@@ -67,7 +57,7 @@ class ProtobufDecoderTests extends AbstractDecoderTests<ProtobufDecoder> {
 
 	@Test
 	@Override
-	public void canDecode() {
+	protected void canDecode() {
 		assertThat(this.decoder.canDecode(forClass(Msg.class), null)).isTrue();
 		assertThat(this.decoder.canDecode(forClass(Msg.class), MediaType.APPLICATION_PROTOBUF)).isTrue();
 		assertThat(this.decoder.canDecode(forClass(Msg.class), MediaType.parseMediaType("application/vnd.example.public.v1+x-protobuf"))).isTrue();
@@ -78,7 +68,7 @@ class ProtobufDecoderTests extends AbstractDecoderTests<ProtobufDecoder> {
 
 	@Test
 	@Override
-	public void decodeToMono() {
+	protected void decodeToMono() {
 		Mono<DataBuffer> input = dataBuffer(this.testMsg1);
 
 		testDecodeToMonoAll(input, Msg.class, step -> step
@@ -106,11 +96,10 @@ class ProtobufDecoderTests extends AbstractDecoderTests<ProtobufDecoder> {
 
 	@Test
 	@Override
-	@SuppressWarnings("deprecation")
-	public void decode() {
+	protected void decode() {
 		Flux<DataBuffer> input = Flux.just(this.testMsg1, this.testMsg2)
 				.flatMap(msg -> Mono.defer(() -> {
-					DataBuffer buffer = this.bufferFactory.allocateBuffer();
+					DataBuffer buffer = this.bufferFactory.allocateBuffer(256);
 					try {
 						msg.writeDelimitedTo(buffer.asOutputStream());
 						return Mono.just(buffer);
@@ -129,10 +118,10 @@ class ProtobufDecoderTests extends AbstractDecoderTests<ProtobufDecoder> {
 
 	@Test
 	@SuppressWarnings("deprecation")
-	public void decodeSplitChunks() {
+	void decodeSplitChunks() {
 		Flux<DataBuffer> input = Flux.just(this.testMsg1, this.testMsg2)
 				.flatMap(msg -> Mono.defer(() -> {
-					DataBuffer buffer = this.bufferFactory.allocateBuffer();
+					DataBuffer buffer = this.bufferFactory.allocateBuffer(256);
 					try {
 						msg.writeDelimitedTo(buffer.asOutputStream());
 						return Mono.just(buffer);
@@ -159,16 +148,34 @@ class ProtobufDecoderTests extends AbstractDecoderTests<ProtobufDecoder> {
 				.verifyComplete());
 	}
 
+	@Test
+	void decodeCancelWhileMessageIncomplete() throws IOException {
+		ByteArrayOutputStream secondMessage = new ByteArrayOutputStream();
+		this.testMsg2.writeDelimitedTo(secondMessage);
+		byte[] secondMessageBytes = secondMessage.toByteArray();
+
+		DataBuffer buffer = this.bufferFactory.allocateBuffer(256);
+		this.testMsg1.writeDelimitedTo(buffer.asOutputStream());
+		buffer.write(secondMessageBytes, 0, secondMessageBytes.length / 2);
+
+		Flux<DataBuffer> input = Flux.concat(Mono.just(buffer), Flux.never());
+
+		StepVerifier.create(this.decoder.decode(input, forClass(Msg.class), null, emptyMap()))
+				.expectNext(this.testMsg1)
+				.thenCancel()
+				.verify();
+	}
+
 	@Test  // SPR-17429
 	@SuppressWarnings("deprecation")
-	public void decodeSplitMessageSize() {
+	void decodeSplitMessageSize() {
 		this.decoder.setMaxMessageSize(100009);
 		Msg bigMessage = Msg.newBuilder().setFoo("azertyuiop".repeat(10000))
 				.setBlah(secondMsg2).build();
 
 		Flux<DataBuffer> input = Flux.just(bigMessage, bigMessage)
 				.flatMap(msg -> Mono.defer(() -> {
-					DataBuffer buffer = this.bufferFactory.allocateBuffer();
+					DataBuffer buffer = this.bufferFactory.allocateBuffer(256);
 					try {
 						msg.writeDelimitedTo(buffer.asOutputStream());
 						return Mono.just(buffer);
@@ -196,9 +203,8 @@ class ProtobufDecoderTests extends AbstractDecoderTests<ProtobufDecoder> {
 	}
 
 	@Test
-	@SuppressWarnings("deprecation")
-	public void decodeMergedChunks() throws IOException {
-		DataBuffer buffer = this.bufferFactory.allocateBuffer();
+	void decodeMergedChunks() throws IOException {
+		DataBuffer buffer = this.bufferFactory.allocateBuffer(256);
 		this.testMsg1.writeDelimitedTo(buffer.asOutputStream());
 		this.testMsg1.writeDelimitedTo(buffer.asOutputStream());
 

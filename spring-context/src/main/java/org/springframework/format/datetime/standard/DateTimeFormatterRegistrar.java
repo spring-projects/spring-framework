@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.format.datetime.standard;
@@ -43,6 +32,7 @@ import org.springframework.format.annotation.DateTimeFormat.ISO;
  *
  * @author Juergen Hoeller
  * @author Phillip Webb
+ * @author Junhwan Choi
  * @since 4.0
  * @see #setDateStyle
  * @see #setTimeStyle
@@ -51,7 +41,6 @@ import org.springframework.format.annotation.DateTimeFormat.ISO;
  * @see org.springframework.format.FormatterRegistrar#registerFormatters
  * @see org.springframework.format.datetime.DateFormatterRegistrar
  */
-@SuppressWarnings("NullAway") // Well-known map keys
 public class DateTimeFormatterRegistrar implements FormatterRegistrar {
 
 	private enum Type {DATE, TIME, DATE_TIME}
@@ -82,9 +71,9 @@ public class DateTimeFormatterRegistrar implements FormatterRegistrar {
 	 * properties are effectively ignored.
 	 */
 	public void setUseIsoFormat(boolean useIsoFormat) {
-		this.factories.get(Type.DATE).setIso(useIsoFormat ? ISO.DATE : ISO.NONE);
-		this.factories.get(Type.TIME).setIso(useIsoFormat ? ISO.TIME : ISO.NONE);
-		this.factories.get(Type.DATE_TIME).setIso(useIsoFormat ? ISO.DATE_TIME : ISO.NONE);
+		getFactory(Type.DATE).setIso(useIsoFormat ? ISO.DATE : ISO.NONE);
+		getFactory(Type.TIME).setIso(useIsoFormat ? ISO.TIME : ISO.NONE);
+		getFactory(Type.DATE_TIME).setIso(useIsoFormat ? ISO.DATE_TIME : ISO.NONE);
 	}
 
 	/**
@@ -92,7 +81,7 @@ public class DateTimeFormatterRegistrar implements FormatterRegistrar {
 	 * <p>Default is {@link java.time.format.FormatStyle#SHORT}.
 	 */
 	public void setDateStyle(FormatStyle dateStyle) {
-		this.factories.get(Type.DATE).setDateStyle(dateStyle);
+		getFactory(Type.DATE).setDateStyle(dateStyle);
 	}
 
 	/**
@@ -100,7 +89,7 @@ public class DateTimeFormatterRegistrar implements FormatterRegistrar {
 	 * <p>Default is {@link java.time.format.FormatStyle#SHORT}.
 	 */
 	public void setTimeStyle(FormatStyle timeStyle) {
-		this.factories.get(Type.TIME).setTimeStyle(timeStyle);
+		getFactory(Type.TIME).setTimeStyle(timeStyle);
 	}
 
 	/**
@@ -108,7 +97,7 @@ public class DateTimeFormatterRegistrar implements FormatterRegistrar {
 	 * <p>Default is {@link java.time.format.FormatStyle#SHORT}.
 	 */
 	public void setDateTimeStyle(FormatStyle dateTimeStyle) {
-		this.factories.get(Type.DATE_TIME).setDateTimeStyle(dateTimeStyle);
+		getFactory(Type.DATE_TIME).setDateTimeStyle(dateTimeStyle);
 	}
 
 	/**
@@ -207,7 +196,12 @@ public class DateTimeFormatterRegistrar implements FormatterRegistrar {
 			return formatter;
 		}
 		DateTimeFormatter fallbackFormatter = getFallbackFormatter(type);
-		return this.factories.get(type).createDateTimeFormatter(fallbackFormatter);
+		return getFactory(type).createDateTimeFormatter(fallbackFormatter);
+	}
+
+	@SuppressWarnings("NullAway") // Well-known map keys
+	private DateTimeFormatterFactory getFactory(Type type) {
+		return this.factories.get(type);
 	}
 
 	private DateTimeFormatter getFallbackFormatter(Type type) {

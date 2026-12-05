@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet;
@@ -54,7 +43,7 @@ class DefaultMvcResult implements MvcResult {
 
 	private @Nullable Exception resolvedException;
 
-	private final AtomicReference<Object> asyncResult = new AtomicReference<>(RESULT_NONE);
+	private final AtomicReference<@Nullable Object> asyncResult = new AtomicReference<>(RESULT_NONE);
 
 	private @Nullable CountDownLatch asyncDispatchLatch;
 
@@ -132,7 +121,8 @@ class DefaultMvcResult implements MvcResult {
 	public @Nullable Object getAsyncResult(long timeToWait) {
 		if (this.mockRequest.getAsyncContext() != null && timeToWait == -1) {
 			long requestTimeout = this.mockRequest.getAsyncContext().getTimeout();
-			timeToWait = requestTimeout == -1 ? Long.MAX_VALUE : requestTimeout;
+			// As defined by the Servlet API, a timeout of zero or less specifies no timeout.
+			timeToWait = (requestTimeout > 0 ? requestTimeout : Long.MAX_VALUE);
 		}
 		if (!awaitAsyncDispatch(timeToWait)) {
 			throw new IllegalStateException("Async result for handler [" + this.handler + "]" +
@@ -153,6 +143,7 @@ class DefaultMvcResult implements MvcResult {
 			return this.asyncDispatchLatch.await(timeout, TimeUnit.MILLISECONDS);
 		}
 		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
 			return false;
 		}
 	}

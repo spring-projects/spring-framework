@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.function;
@@ -64,8 +53,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
- * Tests for {@link DefaultServerRequest}.
- *
+ * Unit tests for {@link DefaultServerRequest}.
  * @author Arjen Poutsma
  */
 class DefaultServerRequestTests {
@@ -166,6 +154,20 @@ class DefaultServerRequestTests {
 		DefaultServerRequest request = new DefaultServerRequest(servletRequest, this.messageConverters);
 
 		assertThat(request.param("foo")).contains("bar");
+	}
+
+	@Test  // gh-36966
+	void paramsEntrySetPreservesOrder() {
+		MockHttpServletRequest servletRequest = PathPatternsTestUtils.initRequest("GET", "/", true);
+		servletRequest.setParameter("charlie", "3");
+		servletRequest.setParameter("alpha", "1");
+		servletRequest.setParameter("bravo", "2");
+
+		DefaultServerRequest request = new DefaultServerRequest(servletRequest, this.messageConverters);
+
+		assertThat(request.params().entrySet())
+				.extracting(Map.Entry::getKey)
+				.containsExactly("charlie", "alpha", "bravo");
 	}
 
 	@Test
@@ -350,7 +352,7 @@ class DefaultServerRequestTests {
 	void bindToConstructor() throws BindException {
 		MockHttpServletRequest servletRequest = PathPatternsTestUtils.initRequest("GET", "/", true);
 		servletRequest.addParameter("foo", "FOO");
-		servletRequest.addParameter("bar", "BAR");
+		servletRequest.addHeader("bar", "BAR");
 
 		DefaultServerRequest request = new DefaultServerRequest(servletRequest, this.messageConverters);
 
@@ -363,7 +365,7 @@ class DefaultServerRequestTests {
 	void bindToProperties() throws BindException {
 		MockHttpServletRequest servletRequest = PathPatternsTestUtils.initRequest("GET", "/", true);
 		servletRequest.addParameter("foo", "FOO");
-		servletRequest.addParameter("bar", "BAR");
+		servletRequest.addHeader("bar", "BAR");
 
 		DefaultServerRequest request = new DefaultServerRequest(servletRequest, this.messageConverters);
 
@@ -376,7 +378,7 @@ class DefaultServerRequestTests {
 	void bindToMixed() throws BindException {
 		MockHttpServletRequest servletRequest = PathPatternsTestUtils.initRequest("GET", "/", true);
 		servletRequest.addParameter("foo", "FOO");
-		servletRequest.addParameter("bar", "BAR");
+		servletRequest.addHeader("bar", "BAR");
 
 		DefaultServerRequest request = new DefaultServerRequest(servletRequest, this.messageConverters);
 
@@ -409,7 +411,6 @@ class DefaultServerRequestTests {
 			request.bind(ErrorInjection.class)
 		);
 	}
-
 
 	@ParameterizedHttpMethodTest
 	void checkNotModifiedTimestamp(String method) {

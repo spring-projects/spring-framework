@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.io.support;
@@ -21,6 +10,8 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.net.JarURLConnection;
 import java.net.URISyntaxException;
@@ -54,7 +45,9 @@ import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.core.testfixture.ide.IdeUtils;
 import org.springframework.util.ClassUtils;
+import org.springframework.util.FileCopyUtils;
 import org.springframework.util.FileSystemUtils;
 import org.springframework.util.ResourceUtils;
 import org.springframework.util.StreamUtils;
@@ -101,6 +94,50 @@ class PathMatchingResourcePatternResolverTests {
 
 
 	@Nested
+	class ClassPathAll {
+
+		@Test
+		void getResourcesVsGetResource() throws IOException {
+			StringBuilder content1 = new StringBuilder(200000);
+			long length1 = 0;
+			Resource[] resources1 = resolver.getResources("classpath*:META-INF/MANIFEST.MF");
+			for (Resource resource : resources1) {
+				assertThat(resource.exists()).as("%s exists", resource).isTrue();
+				assertThat(resource.isReadable()).as("%s is readable", resource).isTrue();
+				if (!IdeUtils.runningInEclipse()) {
+					assertThat(resource.isFile()).as("%s is a file", resource).isFalse();
+				}
+				length1 += resource.contentLength();
+				resource.consumeContent(inputStream ->
+						content1.append(FileCopyUtils.copyToString(new InputStreamReader(inputStream))));
+			}
+			String content = content1.toString();
+
+			StringBuilder content2 = new StringBuilder(200000);
+			Resource resource2 = resolver.getResource("classpath*:META-INF/MANIFEST.MF");
+			assertThat(resource2.exists()).isTrue();
+			assertThat(resource2.isReadable()).isTrue();
+			assertThat(resource2.isFile()).isFalse();
+			resource2.consumeContent(inputStream ->
+					content2.append(FileCopyUtils.copyToString(new InputStreamReader(inputStream))));
+			assertThat(content.contentEquals(content2)).isTrue();
+			assertThat(resource2.contentLength()).isEqualTo(length1);
+
+			String content3 = FileCopyUtils.copyToString(new InputStreamReader(resource2.getInputStream()));
+			assertThat(content.contentEquals(content3)).isTrue();
+
+			String content4 = new EncodedResource(resource2).getContentAsString();
+			assertThat(content.contentEquals(content4)).isTrue();
+
+			StringWriter content5 = new StringWriter(200000);
+			EncodedResource resource5 = new EncodedResource(resource2);
+			resource5.consumeContent(reader -> FileCopyUtils.copy(reader, content5));
+			assertThat(content.contentEquals(content5.getBuffer())).isTrue();
+		}
+	}
+
+
+	@Nested
 	class FileSystemResources {
 
 		@Test
@@ -130,6 +167,7 @@ class PathMatchingResourcePatternResolverTests {
 		}
 
 		@Test
+		@SuppressWarnings("deprecation")  // for deprecated URL constructor on JDK 20
 		void encodedHashtagInPath() throws IOException {
 			Path rootDir = Paths.get("src/test/resources/custom%23root").toAbsolutePath();
 			URL root = new URL("file:" + rootDir + "/");
@@ -337,6 +375,21 @@ class PathMatchingResourcePatternResolverTests {
 			assertThat(result.replace("\\", "/")).contains("!!!!").contains("/lib/asset.jar!/assets/file.txt");
 		}
 
+		@Test
+		void javaDashJarFindsAbsoluteClassPathManifestEntries() throws Exception {
+			Path assetJar = this.temp.resolve("dependency").resolve("asset.jar");
+			Files.createDirectories(assetJar.getParent());
+			writeAssetJar(assetJar);
+			writeApplicationJarWithAbsolutePath(this.temp.resolve("app.jar"), assetJar);
+			String java = ProcessHandle.current().info().command().get();
+			Process process = new ProcessBuilder(java, "-jar", "app.jar")
+					.directory(this.temp.toFile())
+					.start();
+			assertThat(process.waitFor()).isZero();
+			String result = StreamUtils.copyToString(process.getInputStream(), StandardCharsets.UTF_8);
+			assertThat(result.replace("\\", "/")).contains("!!!!").contains("asset.jar!/assets/file.txt");
+		}
+
 		private void writeAssetJar(Path path) throws Exception {
 			try (JarOutputStream jar = new JarOutputStream(new FileOutputStream(path.toFile()))) {
 				jar.putNextEntry(new ZipEntry("assets/"));
@@ -392,11 +445,41 @@ class PathMatchingResourcePatternResolverTests {
 			assertThat(new UrlResource(ResourceUtils.JAR_URL_PREFIX + ResourceUtils.FILE_URL_PREFIX + path + ResourceUtils.JAR_URL_SEPARATOR).exists()).isTrue();
 		}
 
+		private void writeApplicationJarWithAbsolutePath(Path path, Path assetJar) throws Exception {
+			Manifest manifest = new Manifest();
+			Attributes mainAttributes = manifest.getMainAttributes();
+			mainAttributes.put(Name.CLASS_PATH, buildSpringClassPath() + assetJar.toAbsolutePath());
+			mainAttributes.put(Name.MAIN_CLASS, ClassPathManifestEntriesTestApplication.class.getName());
+			mainAttributes.put(Name.MANIFEST_VERSION, "1.0");
+			try (JarOutputStream jar = new JarOutputStream(new FileOutputStream(path.toFile()), manifest)) {
+				String appClassResource = ClassUtils.convertClassNameToResourcePath(
+						ClassPathManifestEntriesTestApplication.class.getName()) + ClassUtils.CLASS_FILE_SUFFIX;
+				String folder = "";
+				for (String name : appClassResource.split("/")) {
+					if (!name.endsWith(ClassUtils.CLASS_FILE_SUFFIX)) {
+						folder += name + "/";
+						jar.putNextEntry(new ZipEntry(folder));
+						jar.closeEntry();
+					}
+					else {
+						jar.putNextEntry(new ZipEntry(folder + name));
+						try (InputStream in = getClass().getResourceAsStream(name)) {
+							in.transferTo(jar);
+						}
+						jar.closeEntry();
+					}
+				}
+			}
+			assertThat(new FileSystemResource(path).exists()).isTrue();
+			assertThat(new UrlResource(ResourceUtils.JAR_URL_PREFIX + ResourceUtils.FILE_URL_PREFIX + path + ResourceUtils.JAR_URL_SEPARATOR).exists()).isTrue();
+		}
+
 		private String buildSpringClassPath() throws Exception {
 			return copyClasses(PathMatchingResourcePatternResolver.class, "spring-core") +
 					copyClasses(LogFactory.class, "commons-logging");
 		}
 
+		@SuppressWarnings("deprecation")  // for deprecated URL constructor on JDK 20
 		private String copyClasses(Class<?> sourceClass, String destinationName) throws URISyntaxException, IOException {
 			Path destination = this.temp.resolve(destinationName);
 			String resourcePath = ClassUtils.convertClassNameToResourcePath(

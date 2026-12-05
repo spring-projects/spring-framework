@@ -1,23 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aop.support;
 
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -45,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AopUtilsTests {
 
 	@Test
-	void testPointcutCanNeverApply() {
+	void pointcutCanNeverApply() {
 		class TestPointcut extends StaticMethodMatcherPointcut {
 			@Override
 			public boolean matches(Method method, @Nullable Class<?> clazzy) {
@@ -58,13 +48,13 @@ class AopUtilsTests {
 	}
 
 	@Test
-	void testPointcutAlwaysApplies() {
+	void pointcutAlwaysApplies() {
 		assertThat(AopUtils.canApply(new DefaultPointcutAdvisor(new NopInterceptor()), Object.class)).isTrue();
 		assertThat(AopUtils.canApply(new DefaultPointcutAdvisor(new NopInterceptor()), TestBean.class)).isTrue();
 	}
 
 	@Test
-	void testPointcutAppliesToOneMethodOnObject() {
+	void pointcutAppliesToOneMethodOnObject() {
 		class TestPointcut extends StaticMethodMatcherPointcut {
 			@Override
 			public boolean matches(Method method, @Nullable Class<?> clazz) {
@@ -84,7 +74,7 @@ class AopUtilsTests {
 	 * that's subverted the singleton construction limitation.
 	 */
 	@Test
-	void testCanonicalFrameworkClassesStillCanonicalOnDeserialization() throws Exception {
+	void canonicalFrameworkClassesStillCanonicalOnDeserialization() throws Exception {
 		assertThat(SerializationTestUtils.serializeAndDeserialize(MethodMatcher.TRUE)).isSameAs(MethodMatcher.TRUE);
 		assertThat(SerializationTestUtils.serializeAndDeserialize(ClassFilter.TRUE)).isSameAs(ClassFilter.TRUE);
 		assertThat(SerializationTestUtils.serializeAndDeserialize(Pointcut.TRUE)).isSameAs(Pointcut.TRUE);
@@ -95,7 +85,7 @@ class AopUtilsTests {
 	}
 
 	@Test
-	void testInvokeJoinpointUsingReflection() throws Throwable {
+	void invokeJoinpointUsingReflection() throws Throwable {
 		String name = "foo";
 		TestBean testBean = new TestBean(name);
 		Method method = ReflectionUtils.findMethod(TestBean.class, "getName");
@@ -117,6 +107,65 @@ class AopUtilsTests {
 		assertThat(ResolvableType.forMethodParameter(specificMethod, 0).getGeneric().toClass()).isEqualTo(String.class);
 	}
 
+	@Test
+	void canApplyEvaluatesClassFilterOnceForUnionPointcut() {
+		AtomicInteger classFilterCalls = new AtomicInteger();
+		ClassFilter countingClassFilter = clazz -> {
+			classFilterCalls.incrementAndGet();
+			return false;
+		};
+		Pointcut classLevel = new ComposablePointcut(countingClassFilter, MethodMatcher.TRUE);
+		Pointcut methodLevel = new StaticMethodMatcherPointcut() {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) {
+				return false;
+			}
+		};
+		Pointcut union = Pointcuts.union(classLevel, methodLevel);
+
+		assertThat(AopUtils.canApply(union, TestBean.class)).isFalse();
+		// Once for pc.getClassFilter() and once during MethodMatchers.forTargetClass(), not once per method.
+		assertThat(classFilterCalls).hasValueLessThanOrEqualTo(2);
+	}
+
+	@Test
+	void canApplyShortCircuitsWhenUnionBranchMatchesAllMethods() {
+		AtomicInteger methodMatcherCalls = new AtomicInteger();
+		Pointcut classLevel = new ComposablePointcut(clazz -> clazz == TestBean.class, MethodMatcher.TRUE);
+		Pointcut methodLevel = new StaticMethodMatcherPointcut() {
+			@Override
+			public boolean matches(Method method, Class<?> targetClass) {
+				methodMatcherCalls.incrementAndGet();
+				return false;
+			}
+		};
+		Pointcut union = Pointcuts.union(classLevel, methodLevel);
+
+		assertThat(AopUtils.canApply(union, TestBean.class)).isTrue();
+		assertThat(methodMatcherCalls).hasValue(0);
+	}
+
+	@Test
+	void canApplyEvaluatesClassFilterOnceForIntersectionOfUnionPointcuts() {
+		AtomicInteger classFilterCalls = new AtomicInteger();
+		ClassFilter countingClassFilter = clazz -> {
+			classFilterCalls.incrementAndGet();
+			return false;
+		};
+		Pointcut union = Pointcuts.union(
+				new ComposablePointcut(countingClassFilter, MethodMatcher.TRUE),
+				new StaticMethodMatcherPointcut() {
+					@Override
+					public boolean matches(Method method, Class<?> targetClass) {
+						return method.getName().equals("getName");
+					}
+				});
+		Pointcut intersection = Pointcuts.intersection(union, Pointcuts.GETTERS);
+
+		assertThat(AopUtils.canApply(intersection, TestBean.class)).isTrue();
+		assertThat(classFilterCalls).hasValueLessThanOrEqualTo(2);
+	}
+
 
 	interface ProxyInterface {
 
@@ -125,6 +174,7 @@ class AopUtilsTests {
 
 	static class WithInterface implements ProxyInterface {
 
+		@Override
 		public void handle(List<String> list) {
 		}
 	}

@@ -1,32 +1,24 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.result.condition;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.web.accept.ApiVersionHolder;
 import org.springframework.web.accept.NotAcceptableApiVersionException;
 import org.springframework.web.accept.SemanticApiVersionParser;
 import org.springframework.web.reactive.HandlerMapping;
 import org.springframework.web.reactive.accept.DefaultApiVersionStrategy;
+import org.springframework.web.reactive.accept.QueryApiVersionResolver;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.testfixture.http.server.reactive.MockServerHttpRequest;
 import org.springframework.web.testfixture.server.MockServerWebExchange;
@@ -38,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Unit tests for {@link VersionRequestCondition}.
  * @author Rossen Stoyanchev
  */
-public class VersionRequestConditionTests {
+class VersionRequestConditionTests {
 
 	private DefaultApiVersionStrategy strategy;
 
@@ -50,8 +42,8 @@ public class VersionRequestConditionTests {
 
 	private static DefaultApiVersionStrategy initVersionStrategy(@Nullable String defaultVersion) {
 		return new DefaultApiVersionStrategy(
-				List.of(exchange -> exchange.getRequest().getQueryParams().getFirst("api-version")),
-				new SemanticApiVersionParser(), true, defaultVersion, false, null);
+				List.of(new QueryApiVersionResolver("api-version")),
+				new SemanticApiVersionParser(), null, defaultVersion, false, null, null);
 	}
 
 	@Test
@@ -148,6 +140,26 @@ public class VersionRequestConditionTests {
 		assertThat(list.get(0)).isEqualTo(condition(expected));
 	}
 
+	@Test // gh-35236
+	void noRequestVersion() {
+		MockServerWebExchange exchange = exchange();
+		VersionRequestCondition condition = condition("1.1");
+
+		VersionRequestCondition match = condition.getMatchingCondition(exchange);
+		assertThat(match).isSameAs(condition);
+
+		condition.handleMatch(exchange);
+	}
+
+	@Test
+	void compareWithoutRequestVersion() {
+		VersionRequestCondition condition = Stream.of(condition("1.1"), condition("1.2"), emptyCondition())
+				.min((c1, c2) -> c1.compareTo(c2, exchange()))
+				.get();
+
+		assertThat(condition).isEqualTo(emptyCondition());
+	}
+
 	private VersionRequestCondition condition(String v) {
 		this.strategy.addSupportedVersion(v.endsWith("+") ? v.substring(0, v.length() - 1) : v);
 		return new VersionRequestCondition(v, this.strategy);
@@ -158,13 +170,15 @@ public class VersionRequestConditionTests {
 	}
 
 	private static MockServerWebExchange exchange() {
-		return MockServerWebExchange.from(MockServerHttpRequest.get("/path"));
+		MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/path"));
+		exchange.getAttributes().put(HandlerMapping.API_VERSION_ATTRIBUTE, ApiVersionHolder.EMPTY);
+		return exchange;
 	}
 
 	private ServerWebExchange exchangeWithVersion(String v) {
 		Comparable<?> version = this.strategy.parseVersion(v);
 		MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/path"));
-		exchange.getAttributes().put(HandlerMapping.API_VERSION_ATTRIBUTE, version);
+		exchange.getAttributes().put(HandlerMapping.API_VERSION_ATTRIBUTE, ApiVersionHolder.fromVersion(version));
 		return exchange;
 	}
 

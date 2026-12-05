@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.client;
@@ -19,9 +8,9 @@ package org.springframework.web.reactive.function.client;
 import java.io.IOException;
 import java.util.function.Consumer;
 
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,49 +24,52 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
  * {@link WebClient} tests for sending API versions.
  * @author Rossen Stoyanchev
  */
-public class WebClientVersionTests {
+class WebClientVersionTests {
 
 	private final MockWebServer server = new MockWebServer();
 
-	private final WebClient.Builder webClientBuilder =
-			WebClient.builder().baseUrl(this.server.url("/").toString());
+	private WebClient.Builder webClientBuilder;
 
 
 	@BeforeEach
-	void setUp() {
-		MockResponse response = new MockResponse();
-		response.setHeader("Content-Type", "text/plain").setBody("body");
+	void setUp() throws IOException {
+		this.server.start();
+		this.webClientBuilder = WebClient.builder().baseUrl(this.server.url("/").toString());
+		MockResponse response = new MockResponse.Builder()
+				.setHeader("Content-Type", "text/plain")
+				.body("body")
+				.build();
 		this.server.enqueue(response);
 	}
 
 	@AfterEach
-	void shutdown() throws IOException {
-		this.server.shutdown();
+	void shutdown() {
+		this.server.close();
 	}
 
 
 	@Test
 	void header() {
-		performRequest(ApiVersionInserter.useHeader("X-API-Version"));
-		expectRequest(request -> assertThat(request.getHeader("X-API-Version")).isEqualTo("1.2"));
+		performRequest(ApiVersionInserter.useHeader("API-Version"));
+		expectRequest(request -> assertThat(request.getHeaders().get("API-Version")).isEqualTo("1.2"));
 	}
 
 	@Test
 	void queryParam() {
 		performRequest(ApiVersionInserter.useQueryParam("api-version"));
-		expectRequest(request -> assertThat(request.getPath()).isEqualTo("/path?api-version=1.2"));
+		expectRequest(request -> assertThat(request.getTarget()).isEqualTo("/path?api-version=1.2"));
 	}
 
 	@Test
 	void pathSegmentIndexLessThanSize() {
 		performRequest(ApiVersionInserter.builder().usePathSegment(0).withVersionFormatter(v -> "v" + v).build());
-		expectRequest(request -> assertThat(request.getPath()).isEqualTo("/v1.2/path"));
+		expectRequest(request -> assertThat(request.getTarget()).isEqualTo("/v1.2/path"));
 	}
 
 	@Test
 	void pathSegmentIndexEqualToSize() {
 		performRequest(ApiVersionInserter.builder().usePathSegment(1).withVersionFormatter(v -> "v" + v).build());
-		expectRequest(request -> assertThat(request.getPath()).isEqualTo("/path/v1.2"));
+		expectRequest(request -> assertThat(request.getTarget()).isEqualTo("/path/v1.2"));
 	}
 
 	@Test
@@ -89,11 +81,20 @@ public class WebClientVersionTests {
 
 	@Test
 	void defaultVersion() {
-		ApiVersionInserter inserter = ApiVersionInserter.useHeader("X-API-Version");
+		ApiVersionInserter inserter = ApiVersionInserter.useHeader("API-Version");
 		WebClient webClient = webClientBuilder.defaultApiVersion(1.2).apiVersionInserter(inserter).build();
 		webClient.get().uri("/path").retrieve().bodyToMono(String.class).block();
 
-		expectRequest(request -> assertThat(request.getHeader("X-API-Version")).isEqualTo("1.2"));
+		expectRequest(request -> assertThat(request.getHeaders().get("API-Version")).isEqualTo("1.2"));
+	}
+
+	@Test
+	void noVersion() {
+		ApiVersionInserter inserter = ApiVersionInserter.useHeader("API-Version");
+		WebClient webClient = webClientBuilder.defaultApiVersion(1.2).apiVersionInserter(inserter).build();
+		webClient.get().uri("/path").apiVersion(null).retrieve().bodyToMono(String.class).block();
+
+		expectRequest(request -> assertThat(request.getHeaders().get("API-Version")).isNull());
 	}
 
 	private void performRequest(ApiVersionInserter versionInserter) {

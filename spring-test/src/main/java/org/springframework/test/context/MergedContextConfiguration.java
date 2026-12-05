@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context;
@@ -190,8 +179,8 @@ public class MergedContextConfiguration implements Serializable {
 	 * or {@code propertySourceProperties} an empty array will be stored instead.
 	 * If a {@code null} value is supplied for the
 	 * {@code contextInitializerClasses} an empty set will be stored instead.
-	 * Furthermore, active profiles will be sorted, and duplicate profiles
-	 * will be removed.
+	 * Furthermore, duplicate active profiles will be removed while preserving
+	 * registration order.
 	 * @param testClass the test class for which the configuration was merged
 	 * @param locations the merged context resource locations
 	 * @param classes the merged annotated classes
@@ -229,8 +218,8 @@ public class MergedContextConfiguration implements Serializable {
 	 * or {@code propertySourceProperties} an empty array will be stored instead.
 	 * If a {@code null} value is supplied for {@code contextInitializerClasses}
 	 * or {@code contextCustomizers}, an empty set will be stored instead.
-	 * Furthermore, active profiles will be sorted, and duplicate profiles
-	 * will be removed.
+	 * Furthermore, duplicate active profiles will be removed while preserving
+	 * registration order.
 	 * @param testClass the test class for which the configuration was merged
 	 * @param locations the merged context resource locations
 	 * @param classes the merged annotated classes
@@ -268,8 +257,8 @@ public class MergedContextConfiguration implements Serializable {
 	 * {@code activeProfiles}, or {@code propertySourceProperties} an empty array
 	 * will be stored instead. If a {@code null} value is supplied for
 	 * {@code contextInitializerClasses} or {@code contextCustomizers}, an empty
-	 * set will be stored instead. Furthermore, active profiles will be sorted,
-	 * and duplicate profiles will be removed.
+	 * set will be stored instead. Furthermore, duplicate active profiles
+	 * will be removed while preserving registration order.
 	 * @param testClass the test class for which the configuration was merged
 	 * @param locations the merged context resource locations
 	 * @param classes the merged annotated classes

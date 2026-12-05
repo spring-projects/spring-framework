@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory.config;
@@ -61,7 +50,7 @@ class ObjectFactoryCreatingFactoryBeanTests {
 
 
 	@Test
-	void testFactoryOperation() {
+	void factoryOperation() {
 		FactoryTestBean testBean = beanFactory.getBean("factoryTestBean", FactoryTestBean.class);
 		ObjectFactory<?> objectFactory = testBean.getObjectFactory();
 
@@ -71,7 +60,7 @@ class ObjectFactoryCreatingFactoryBeanTests {
 	}
 
 	@Test
-	void testFactorySerialization() throws Exception {
+	void factorySerialization() throws Exception {
 		FactoryTestBean testBean = beanFactory.getBean("factoryTestBean", FactoryTestBean.class);
 		ObjectFactory<?> objectFactory = testBean.getObjectFactory();
 
@@ -83,7 +72,7 @@ class ObjectFactoryCreatingFactoryBeanTests {
 	}
 
 	@Test
-	void testProviderOperation() {
+	void providerOperation() {
 		ProviderTestBean testBean = beanFactory.getBean("providerTestBean", ProviderTestBean.class);
 		Provider<?> provider = testBean.getProvider();
 
@@ -93,7 +82,7 @@ class ObjectFactoryCreatingFactoryBeanTests {
 	}
 
 	@Test
-	void testProviderSerialization() throws Exception {
+	void providerSerialization() throws Exception {
 		ProviderTestBean testBean = beanFactory.getBean("providerTestBean", ProviderTestBean.class);
 		Provider<?> provider = testBean.getProvider();
 
@@ -105,7 +94,7 @@ class ObjectFactoryCreatingFactoryBeanTests {
 	}
 
 	@Test
-	void testDoesNotComplainWhenTargetBeanNameRefersToSingleton() throws Exception {
+	void doesNotComplainWhenTargetBeanNameRefersToSingleton() throws Exception {
 		final String targetBeanName = "singleton";
 		final String expectedSingleton = "Alicia Keys";
 
@@ -122,14 +111,14 @@ class ObjectFactoryCreatingFactoryBeanTests {
 	}
 
 	@Test
-	void testWhenTargetBeanNameIsNull() {
+	void whenTargetBeanNameIsNull() {
 		assertThatIllegalArgumentException().as(
 				"'targetBeanName' property not set").isThrownBy(
 						new ObjectFactoryCreatingFactoryBean()::afterPropertiesSet);
 	}
 
 	@Test
-	void testWhenTargetBeanNameIsEmptyString() {
+	void whenTargetBeanNameIsEmptyString() {
 		ObjectFactoryCreatingFactoryBean factory = new ObjectFactoryCreatingFactoryBean();
 		factory.setTargetBeanName("");
 		assertThatIllegalArgumentException().as(
@@ -138,7 +127,7 @@ class ObjectFactoryCreatingFactoryBeanTests {
 	}
 
 	@Test
-	void testWhenTargetBeanNameIsWhitespacedString() {
+	void whenTargetBeanNameIsWhitespacedString() {
 		ObjectFactoryCreatingFactoryBean factory = new ObjectFactoryCreatingFactoryBean();
 		factory.setTargetBeanName("  \t");
 		assertThatIllegalArgumentException().as(
@@ -147,7 +136,7 @@ class ObjectFactoryCreatingFactoryBeanTests {
 	}
 
 	@Test
-	void testEnsureOFBFBReportsThatItActuallyCreatesObjectFactoryInstances() {
+	void ensureOFBFBReportsThatItActuallyCreatesObjectFactoryInstances() {
 		assertThat(new ObjectFactoryCreatingFactoryBean().getObjectType()).as("Must be reporting that it creates ObjectFactory instances (as per class contract).").isEqualTo(ObjectFactory.class);
 	}
 

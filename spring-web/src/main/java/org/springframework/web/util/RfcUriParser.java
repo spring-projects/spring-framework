@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.util;
@@ -24,13 +13,13 @@ import org.jspecify.annotations.Nullable;
 
 import org.springframework.core.log.LogDelegateFactory;
 import org.springframework.util.Assert;
+import org.springframework.util.StringUtils;
 
 /**
- * Parser for URI's based on RFC 3986 syntax.
+ * Parser for URIs based on RFC 3986 syntax.
  *
  * @author Rossen Stoyanchev
  * @since 6.2
- *
  * @see <a href="https://www.rfc-editor.org/info/rfc3986">RFC 3986</a>
  */
 abstract class RfcUriParser {
@@ -78,10 +67,10 @@ abstract class RfcUriParser {
 	 * @param query the query, if present
 	 * @param fragment the fragment, if present
 	 */
-	record UriRecord(@Nullable String scheme, boolean isOpaque,
-						@Nullable String user, @Nullable String host, @Nullable String port,
-						@Nullable String path, @Nullable String query, @Nullable String fragment) {
-
+	record UriRecord(
+			@Nullable String scheme, boolean isOpaque,
+			@Nullable String user, @Nullable String host, @Nullable String port,
+			@Nullable String path, @Nullable String query, @Nullable String fragment) {
 	}
 
 
@@ -95,32 +84,20 @@ abstract class RfcUriParser {
 			@Override
 			public void handleNext(InternalParser parser, char c, int i) {
 				switch (c) {
-					case '/':
-						parser.advanceTo(HOST_OR_PATH, i);
-						break;
-					case ';':
-					case '.':
-						parser.advanceTo(PATH, i);
-						break;
-					case '%':
-						parser.markPercentEncoding().advanceTo(PATH, i);
-						break;
-					case '?':
-						parser.advanceTo(QUERY, i + 1);  // empty path
-						break;
-					case '#':
-						parser.advanceTo(FRAGMENT, i + 1);  // empty path
-						break;
-					case '*':
-						parser.advanceTo(WILDCARD);
-						break;
-					default:
+					case '/' -> parser.advanceTo(HOST_OR_PATH, i);
+					case ';', '.' -> parser.advanceTo(PATH, i);
+					case '%' -> parser.markPercentEncoding().advanceTo(PATH, i);
+					case '?' -> parser.advanceTo(QUERY, i + 1);  // empty path
+					case '#' -> parser.advanceTo(FRAGMENT, i + 1);  // empty path
+					case '*' -> parser.advanceTo(WILDCARD);
+					default -> {
 						if (parser.hasScheme()) {
 							parser.resolveIfOpaque().advanceTo(PATH, i);
 						}
 						else {
 							parser.advanceTo(SCHEME_OR_PATH, i);
 						}
+					}
 				}
 			}
 
@@ -129,26 +106,19 @@ abstract class RfcUriParser {
 				parser.capturePath();
 			}
 		},
+
 
 		HOST_OR_PATH {
 
 			@Override
 			public void handleNext(InternalParser parser, char c, int i) {
 				switch (c) {
-					case '/':
-						parser.componentIndex(i).captureHost().advanceTo(HOST, i + 1);  // empty host to start
-						break;
-					case '%':
-					case '@':
-					case ';':
-					case '?':
-					case '#':
-					case '.':
+					case '/' -> parser.componentIndex(i).captureHost().advanceTo(HOST, i + 1);  // empty host to start
+					case '%', '@', ';', '?', '#', '.' -> {
 						parser.index(--i);
 						parser.advanceTo(PATH);
-						break;
-					default:
-						parser.advanceTo(PATH);
+					}
+					default -> parser.advanceTo(PATH);
 				}
 			}
 
@@ -157,28 +127,18 @@ abstract class RfcUriParser {
 				parser.capturePath();
 			}
 		},
+
 
 		SCHEME_OR_PATH {
 
 			@Override
 			public void handleNext(InternalParser parser, char c, int i) {
 				switch (c) {
-					case ':':
-						parser.captureScheme().advanceTo(START);
-						break;
-					case '/':
-					case ';':
-						parser.advanceTo(PATH);
-						break;
-					case '%':
-						parser.markPercentEncoding().advanceTo(PATH);
-						break;
-					case '?':
-						parser.capturePath().advanceTo(QUERY, i + 1);
-						break;
-					case '#':
-						parser.capturePath().advanceTo(FRAGMENT);
-						break;
+					case ':' -> parser.captureScheme().advanceTo(START);
+					case '/', ';' -> parser.advanceTo(PATH);
+					case '%' -> parser.markPercentEncoding().advanceTo(PATH);
+					case '?' -> parser.capturePath().advanceTo(QUERY, i + 1);
+					case '#' -> parser.capturePath().advanceTo(FRAGMENT, i + 1);
 				}
 			}
 
@@ -188,38 +148,28 @@ abstract class RfcUriParser {
 			}
 		},
 
+
 		HOST {
 
 			@Override
 			public void handleNext(InternalParser parser, char c, int i) {
 				switch (c) {
-					case '/':
-						parser.captureHost().advanceTo(PATH, i);
-						break;
-					case ':':
-						parser.captureHostIfNotEmpty().advanceTo(PORT, i + 1);
-						break;
-					case '?':
-						parser.captureHostIfNotEmpty().advanceTo(QUERY, i + 1);
-						break;
-					case '#':
-						parser.captureHostIfNotEmpty().advanceTo(FRAGMENT, i + 1);
-						break;
-					case '@':
-						parser.captureUser().componentIndex(i + 1);
-						break;
-					case '[':
+					case '/' -> parser.captureHost().advanceTo(PATH, i);
+					case ':' -> parser.captureHostIfNotEmpty().advanceTo(PORT, i + 1);
+					case '?' -> parser.captureHostIfNotEmpty().advanceTo(QUERY, i + 1);
+					case '#' -> parser.captureHostIfNotEmpty().advanceTo(FRAGMENT, i + 1);
+					case '@' -> parser.captureUser().componentIndex(i + 1);
+					case '[' -> {
 						verify(parser.isAtStartOfComponent(), parser, "Bad authority");
 						parser.advanceTo(IPV6);
-						break;
-					case '%':
-						parser.markPercentEncoding();
-						break;
-					default:
+					}
+					case '%' -> parser.markPercentEncoding();
+					default -> {
 						boolean isAllowed = (parser.processCurlyBrackets(c) ||
 								parser.countDownPercentEncodingInHost(c) ||
 								HierarchicalUriComponents.Type.URI.isUnreservedOrSubDelimiter(c));
 						verify(isAllowed, parser, "Bad authority");
+					}
 				}
 			}
 
@@ -229,27 +179,32 @@ abstract class RfcUriParser {
 			}
 		},
 
+
 		IPV6 {
 
 			@Override
 			public void handleNext(InternalParser parser, char c, int i) {
 				switch (c) {
-					case ']':
+					case ']' -> {
 						parser.index(++i);
 						parser.captureHost();
 						if (parser.hasNext()) {
-							if (parser.charAtIndex() == ':') {
+							char next = parser.charAtIndex();
+							if (next == ':') {
 								parser.advanceTo(PORT, i + 1);
 							}
-							else {
+							else if (next == '/') {
 								parser.advanceTo(PATH, i);
 							}
+							else {
+								fail(parser, "Bad authority");
+							}
 						}
-						break;
-					case ':':
-						break;
-					default:
-						verifyIsHexDigit(c, parser, "Bad authority");
+					}
+					case ':' -> {
+						// no-op
+					}
+					default -> verifyIsHexDigit(c, parser, "Bad authority");
 				}
 			}
 
@@ -258,6 +213,7 @@ abstract class RfcUriParser {
 				verify(parser.hasHost(), parser, "Bad authority");  // no closing ']'
 			}
 		},
+
 
 		PORT {
 
@@ -291,24 +247,20 @@ abstract class RfcUriParser {
 			}
 		},
 
+
 		PATH {
 
 			@Override
 			public void handleNext(InternalParser parser, char c, int i) {
 				if (!parser.countDownPercentEncodingInPath(c)) {
 					switch (c) {
-						case '?':
-							if (parser.isOpaque()) {
-								break;
+						case '?' -> {
+							if (!parser.isOpaque()) {
+								parser.capturePath().advanceTo(QUERY, i + 1);
 							}
-							parser.capturePath().advanceTo(QUERY, i + 1);
-							break;
-						case '#':
-							parser.capturePath().advanceTo(FRAGMENT, i + 1);
-							break;
-						case '%':
-							parser.markPercentEncoding();
-							break;
+						}
+						case '#' -> parser.capturePath().advanceTo(FRAGMENT, i + 1);
+						case '%' -> parser.markPercentEncoding();
 					}
 				}
 			}
@@ -318,6 +270,7 @@ abstract class RfcUriParser {
 				parser.capturePath();
 			}
 		},
+
 
 		QUERY {
 
@@ -334,7 +287,9 @@ abstract class RfcUriParser {
 			}
 		},
 
+
 		FRAGMENT {
+
 			@Override
 			public void handleNext(InternalParser parser, char c, int i) {
 			}
@@ -344,6 +299,7 @@ abstract class RfcUriParser {
 				parser.captureFragmentIfNotEmpty();
 			}
 		},
+
 
 		WILDCARD {
 
@@ -357,6 +313,7 @@ abstract class RfcUriParser {
 				parser.capturePath();
 			}
 		};
+
 
 		/**
 		 * Method to handle each character from the input string.
@@ -422,6 +379,7 @@ abstract class RfcUriParser {
 			this.uri = uri;
 		}
 
+
 		// Check internal state
 
 		public boolean hasScheme() {
@@ -443,6 +401,7 @@ abstract class RfcUriParser {
 		public boolean isAtStartOfComponent() {
 			return (this.index == this.componentIndex);
 		}
+
 
 		// Top-level parse loop, iterate over chars and delegate to states
 
@@ -468,6 +427,7 @@ abstract class RfcUriParser {
 			return this.uri.charAt(this.index);
 		}
 
+
 		// Transitions and index updates
 
 		public void advanceTo(State state) {
@@ -492,6 +452,7 @@ abstract class RfcUriParser {
 		public void index(int index) {
 			this.index = index;
 		}
+
 
 		// Component capture
 
@@ -527,7 +488,8 @@ abstract class RfcUriParser {
 
 		public InternalParser capturePort() {
 			verify(this.openCurlyBracketCount == 0, this, "Bad authority");
-			this.port = captureComponent("port");
+			String value = captureComponent("port");
+			this.port = (StringUtils.hasText(value) ? value : null);
 			return this;
 		}
 
@@ -542,7 +504,7 @@ abstract class RfcUriParser {
 		}
 
 		public void captureFragmentIfNotEmpty() {
-			if (this.index > this.componentIndex + 1) {
+			if (this.index > this.componentIndex) {
 				this.fragment = captureComponent("fragment");
 			}
 		}
@@ -585,6 +547,7 @@ abstract class RfcUriParser {
 			this.inUtf16Sequence = false;
 			return this;
 		}
+
 
 		// Encoding and curly bracket handling
 
@@ -635,6 +598,7 @@ abstract class RfcUriParser {
 			}
 			return (this.openCurlyBracketCount > 0);
 		}
+
 
 		@Override
 		public String toString() {

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.config.annotation;
@@ -51,7 +40,7 @@ import static org.mockito.Mockito.mock;
  * @author Eko Kurniawan Khannedy
  */
 @SuppressWarnings("deprecation")
-public class InterceptorRegistryTests {
+class InterceptorRegistryTests {
 
 	private InterceptorRegistry registry;
 
@@ -145,7 +134,7 @@ public class InterceptorRegistryTests {
 	}
 
 	@Test  // SPR-11130
-	public void addInterceptorWithExcludePathPatternOnly() {
+	void addInterceptorWithExcludePathPatternOnly() {
 		this.registry.addInterceptor(this.interceptor1).excludePathPatterns("/path1/secret");
 		this.registry.addInterceptor(this.interceptor2).addPathPatterns("/path2");
 
@@ -202,8 +191,7 @@ public class InterceptorRegistryTests {
 	private void verifyWebInterceptor(HandlerInterceptor interceptor,
 			TestWebRequestInterceptor webInterceptor) throws Exception {
 
-		boolean condition = interceptor instanceof WebRequestHandlerInterceptorAdapter;
-		assertThat(condition).isTrue();
+		assertThat(interceptor).isInstanceOf(WebRequestHandlerInterceptorAdapter.class);
 		interceptor.preHandle(this.request, this.response, null);
 		assertThat(webInterceptor.preHandleInvoked).isTrue();
 	}

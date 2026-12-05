@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.multipart;
@@ -30,6 +19,13 @@ import org.springframework.http.HttpHeaders;
  *
  * <p>Multipart requests may also be used outside a browser for data of any
  * content type (for example, JSON, PDF, etc).
+ *
+ * <p>The storage of parts obtained through
+ * {@link org.springframework.web.server.ServerWebExchange#getMultipartData()}
+ * is cleaned up automatically at the end of the request. Parts read in any
+ * other way, for example directly through an
+ * {@link org.springframework.http.codec.HttpMessageReader}, are owned by the
+ * caller, which must release their storage via {@link #delete()}.
  *
  * @author Sebastien Deleuze
  * @author Rossen Stoyanchev

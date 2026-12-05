@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aot.generate;
@@ -42,12 +31,12 @@ class GeneratedClassesTests {
 	private static final Consumer<TypeSpec.Builder> emptyTypeCustomizer = type -> {};
 
 	private final GeneratedClasses generatedClasses = new GeneratedClasses(
-			new ClassNameGenerator(ClassName.get("com.example", "Test")));
+			new NameGenerator(ClassName.get("com.example", "Test")));
 
 	@Test
-	void createWhenClassNameGeneratorIsNullThrowsException() {
+	void createWhenNameGeneratorIsNullThrowsException() {
 		assertThatIllegalArgumentException().isThrownBy(() -> new GeneratedClasses(null))
-				.withMessage("'classNameGenerator' must not be null");
+				.withMessage("'nameGenerator' must not be null");
 	}
 
 	@Test

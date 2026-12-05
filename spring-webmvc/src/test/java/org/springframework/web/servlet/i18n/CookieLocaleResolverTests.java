@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.i18n;
@@ -141,6 +130,7 @@ class CookieLocaleResolverTests {
 	}
 
 	@Test
+	@SuppressWarnings("deprecation")  // for Locale constructors on JDK 19
 	void setAndResolveLocale() {
 		resolver.setLocale(request, response, new Locale("nl", ""));
 
@@ -161,6 +151,7 @@ class CookieLocaleResolverTests {
 	}
 
 	@Test
+	@SuppressWarnings("deprecation")  // for Locale constructors on JDK 19
 	void setAndResolveLocaleContext() {
 		resolver.setLocaleContext(request, response, new SimpleLocaleContext(new Locale("nl", "")));
 
@@ -176,6 +167,7 @@ class CookieLocaleResolverTests {
 	}
 
 	@Test
+	@SuppressWarnings("deprecation")  // for Locale constructors on JDK 19
 	void setAndResolveLocaleContextWithTimeZone() {
 		resolver.setLocaleContext(request, response,
 				new SimpleTimeZoneAwareLocaleContext(new Locale("nl", ""), TimeZone.getTimeZone("GMT+1")));
@@ -209,6 +201,7 @@ class CookieLocaleResolverTests {
 	}
 
 	@Test
+	@SuppressWarnings("deprecation")  // for Locale constructors on JDK 19
 	void setAndResolveLocaleWithCountry() {
 		resolver.setLocale(request, response, new Locale("de", "AT"));
 
@@ -231,6 +224,7 @@ class CookieLocaleResolverTests {
 	}
 
 	@Test
+	@SuppressWarnings("deprecation")  // for Locale constructors on JDK 19
 	void setAndResolveLocaleWithCountryAsLegacyJava() {
 		resolver.setLanguageTagCompliant(false);
 		resolver.setLocale(request, response, new Locale("de", "AT"));
@@ -254,6 +248,7 @@ class CookieLocaleResolverTests {
 	}
 
 	@Test
+	@SuppressWarnings("deprecation")  // for Locale constructors on JDK 19
 	void customCookie() {
 		resolver = new CookieLocaleResolver("LanguageKoek");
 		resolver.setCookieDomain(".springframework.org");

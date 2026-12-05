@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.cbor;
@@ -20,6 +9,8 @@ import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 import tools.jackson.dataformat.cbor.CBORMapper;
 
 import org.springframework.core.ResolvableType;
@@ -59,6 +50,7 @@ class JacksonCborEncoderTests extends AbstractLeakCheckingTests {
 		ResolvableType pojoType = ResolvableType.forClass(Pojo.class);
 		assertThat(this.encoder.canEncode(pojoType, MediaType.APPLICATION_CBOR)).isTrue();
 		assertThat(this.encoder.canEncode(pojoType, null)).isTrue();
+		assertThat(this.encoder.canEncode(ResolvableType.forClass(String.class), null)).isTrue();
 
 		// SPR-15464
 		assertThat(this.encoder.canEncode(ResolvableType.NONE, null)).isTrue();
@@ -66,7 +58,6 @@ class JacksonCborEncoderTests extends AbstractLeakCheckingTests {
 
 	@Test
 	void canNotEncode() {
-		assertThat(this.encoder.canEncode(ResolvableType.forClass(String.class), null)).isFalse();
 		assertThat(this.encoder.canEncode(ResolvableType.forClass(Pojo.class), APPLICATION_XML)).isFalse();
 	}
 
@@ -76,6 +67,16 @@ class JacksonCborEncoderTests extends AbstractLeakCheckingTests {
 		DataBuffer result = encoder.encodeValue(value, this.bufferFactory, ResolvableType.forClass(Pojo.class),
 				MediaType.APPLICATION_CBOR, null);
 		pojoConsumer(value).accept(result);
+	}
+
+	@Test
+	void encodeMono() {
+		Pojo value = new Pojo("foo", "bar");
+		Flux<DataBuffer> result = this.encoder.encode(Mono.just(value), this.bufferFactory,
+				ResolvableType.forClass(Pojo.class), MediaType.APPLICATION_CBOR, null);
+		StepVerifier.create(result)
+				.consumeNextWith(pojoConsumer(value))
+				.verifyComplete();
 	}
 
 	@Test

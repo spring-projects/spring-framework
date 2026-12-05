@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util;
@@ -19,10 +8,12 @@ package org.springframework.util;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +23,7 @@ import static org.assertj.core.api.Assertions.entry;
 
 /**
  * @author Arjen Poutsma
+ * @author Yanming Zhou
  */
 class CompositeMapTests {
 
@@ -220,6 +212,97 @@ class CompositeMapTests {
 		assertThat(entries).containsExactly(entry("foo", "bar"), entry("baz", "qux"));
 	}
 
+	@Test
+	void nullable() {
+		Map<String, @Nullable String> first = new HashMap<>();
+		first.put("foo", "bar");
+		Map<String, @Nullable String> second = new HashMap<>();
+		second.put("baz", null);
+		CompositeMap<String, @Nullable String> composite = new CompositeMap<>(first, second);
+
+		assertThat(composite).containsExactly(entry("foo", "bar"), entry("baz", null));
+	}
+
+	@Test
+	void equalsAndHashCode() {
+		Map<String, String> composite = CollectionUtils.compositeMap(
+				Map.of("foo", "bar"), Map.of("baz", "qux"));
+		Map<String, String> expected = Map.of("foo", "bar", "baz", "qux");
+		Map<String, String> other = CollectionUtils.compositeMap(expected, Collections.emptyMap());
+
+		assertThat(composite).isEqualTo(expected);
+		assertThat(expected).isEqualTo(composite);
+		assertThat(composite).isEqualTo(other);
+		assertThat(other).isEqualTo(composite);
+		assertThat(composite).hasSameHashCodeAs(expected);
+		assertThat(composite).hasSameHashCodeAs(other);
+	}
+
+	@Test
+	void equalsWithDifferentMappings() {
+		Map<String, String> composite = CollectionUtils.compositeMap(
+				Map.of("foo", "bar"), Collections.emptyMap());
+
+		assertThat(composite).isNotEqualTo(null);
+		assertThat(composite).isNotEqualTo("foo=bar");
+		assertThat(composite).isNotEqualTo(Collections.emptyMap());
+		assertThat(composite).isNotEqualTo(Map.of("foo", "baz"));
+		assertThat(composite).isNotEqualTo(Map.of("baz", "bar"));
+	}
+
+	@Test
+	void equalsAndHashCodeWithEmptyMaps() {
+		Map<String, String> composite = CollectionUtils.compositeMap(
+				Collections.emptyMap(), Collections.emptyMap());
+		Map<String, String> expected = Collections.emptyMap();
+
+		assertThat(composite).isEqualTo(expected);
+		assertThat(expected).isEqualTo(composite);
+		assertThat(composite).hasSameHashCodeAs(expected);
+	}
+
+	@Test
+	void equalsAndHashCodeWithCollidingKeys() {
+		Map<String, String> composite = CollectionUtils.compositeMap(
+				Map.of("foo", "bar"), Map.of("foo", "hidden", "baz", "qux"));
+		Map<String, String> expected = Map.of("foo", "bar", "baz", "qux");
+
+		assertThat(composite).isEqualTo(expected);
+		assertThat(expected).isEqualTo(composite);
+		assertThat(composite).isNotEqualTo(Map.of("foo", "hidden", "baz", "qux"));
+		assertThat(composite).hasSameHashCodeAs(expected);
+	}
+
+	@Test
+	void equalsAndHashCodeWithNullValues() {
+		Map<String, @Nullable String> first = new HashMap<>();
+		first.put("foo", null);
+		Map<String, @Nullable String> composite = CollectionUtils.compositeMap(
+				first, Map.of("foo", "hidden", "baz", "qux"));
+		Map<String, @Nullable String> expected = new HashMap<>(first);
+		expected.put("baz", "qux");
+
+		assertThat(composite).isEqualTo(expected);
+		assertThat(expected).isEqualTo(composite);
+		assertThat(composite).hasSameHashCodeAs(expected);
+		expected.remove("foo");
+		expected.put("other", null);
+		assertThat(composite).isNotEqualTo(expected);
+	}
+
+	@Test
+	void hashSetLookup() {
+		Map<String, String> composite = CollectionUtils.compositeMap(
+				Map.of("foo", "bar"), Map.of("baz", "qux"));
+		Map<String, String> expected = Map.of("foo", "bar", "baz", "qux");
+
+		// Check whether equals/hashCode works in a HashSet.
+		Set<Map<String, String>> maps = new HashSet<>();
+		maps.add(expected);
+		maps.add(composite);
+		assertThat(maps).hasSize(1);
+	}
+
 	@Nested
 	class CollisionTests {
 
@@ -277,6 +360,18 @@ class CompositeMapTests {
 			assertThat(keySet).containsExactlyInAnyOrder("foo", "baz", "corge");
 		}
 
+		@Test
+		void keySetRemove() {
+			Map<String, String> first = new HashMap<>(Map.of("foo", "bar", "baz", "qux"));
+			Map<String, String> second = new HashMap<>(Map.of("baz", "quux", "corge", "grault"));
+			CompositeMap<String, String> composite = new CompositeMap<>(first, second);
+
+			assertThat(composite.keySet().remove("baz")).isTrue();
+			assertThat(composite.containsKey("baz")).isFalse();
+			assertThat(composite.keySet()).containsExactlyInAnyOrder("foo", "corge");
+			assertThat(first).containsExactly(entry("foo", "bar"));
+			assertThat(second).containsExactly(entry("corge", "grault"));
+		}
 
 		@Test
 		void values() {
@@ -298,6 +393,18 @@ class CompositeMapTests {
 			assertThat(entries).containsExactlyInAnyOrder(entry("foo", "bar"), entry("baz", "qux"), entry("corge", "grault"));
 		}
 
+		@Test
+		void entrySetRemoveWithIdenticalEntries() {
+			Map<String, String> first = new HashMap<>(Map.of("foo", "bar", "baz", "qux"));
+			Map<String, String> second = new HashMap<>(Map.of("baz", "qux", "corge", "grault"));
+			CompositeMap<String, String> composite = new CompositeMap<>(first, second);
+
+			assertThat(composite.entrySet().remove(entry("baz", "qux"))).isTrue();
+			assertThat(composite.containsKey("baz")).isFalse();
+			assertThat(composite.entrySet()).containsExactlyInAnyOrder(entry("foo", "bar"), entry("corge", "grault"));
+			assertThat(first).containsExactly(entry("foo", "bar"));
+			assertThat(second).containsExactly(entry("corge", "grault"));
+		}
 
 	}
 }

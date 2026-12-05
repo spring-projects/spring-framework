@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context;
@@ -275,6 +264,84 @@ class TestContextAnnotationUtilsTests {
 	}
 
 	@Nested
+	@DisplayName("findAllLocalMergedAnnotations() tests")
+	class FindAllLocalMergedAnnotationsTests {
+
+		@Test
+		void annotationOnClassOnly() {
+			var descriptor = findAnnotationDescriptor(AnnotatedClass.class, ContextConfiguration.class);
+			assertThat(descriptor).isNotNull();
+			assertThat(descriptor.findAllLocalMergedAnnotations())
+					.singleElement()
+					.satisfies(config -> assertThat(config.classes()).containsExactly(Config1.class));
+		}
+
+		@Test
+		void annotationOnInterfaceOnly() {
+			var descriptor = findAnnotationDescriptor(ClassImplementingAnnotatedInterface.class, ContextConfiguration.class);
+			assertThat(descriptor).isNotNull();
+			assertThat(descriptor.findAllLocalMergedAnnotations())
+					.singleElement()
+					.satisfies(config -> assertThat(config.classes()).containsExactly(Config2.class));
+		}
+
+		@Test
+		void annotationOnTransitiveInterface() {
+			var descriptor = findAnnotationDescriptor(ClassImplementingTransitiveAnnotatedInterface.class, ContextConfiguration.class);
+			assertThat(descriptor).isNotNull();
+			assertThat(descriptor.findAllLocalMergedAnnotations())
+					.satisfiesExactly(
+						config1 -> assertThat(config1.classes()).containsExactly(Config1.class),
+						config2 -> assertThat(config2.classes()).containsExactly(Config2.class)
+					);
+		}
+
+		@Test
+		void annotationOnClassAndInterface() {
+			var descriptor = findAnnotationDescriptor(AnnotatedClassImplementingAnnotatedInterface.class, ContextConfiguration.class);
+			assertThat(descriptor).isNotNull();
+			assertThat(descriptor.findAllLocalMergedAnnotations())
+					.satisfiesExactly(
+						config1 -> assertThat(config1.classes()).containsExactly(Config1.class),
+						config2 -> assertThat(config2.classes()).containsExactly(Config2.class)
+					);
+		}
+
+		@Test
+		void annotationOnTwoInterfaces() {
+			var descriptor = findAnnotationDescriptor(ClassImplementingTwoAnnotatedInterfaces.class, ContextConfiguration.class);
+			assertThat(descriptor).isNotNull();
+			assertThat(descriptor.findAllLocalMergedAnnotations())
+					.satisfiesExactly(
+						config1 -> assertThat(config1.classes()).containsExactly(Config2.class),
+						config2 -> assertThat(config2.classes()).containsExactly(Config3.class)
+					);
+		}
+
+		@Test
+		void annotationOnSuperclassIsExcluded() {
+			var descriptor = findAnnotationDescriptor(SubAnnotatedClass.class, ContextConfiguration.class);
+			assertThat(descriptor).isNotNull();
+			assertThat(descriptor.getRootDeclaringClass()).isEqualTo(AnnotatedClass.class);
+			assertThat(descriptor.findAllLocalMergedAnnotations())
+					.singleElement()
+					.satisfies(config -> assertThat(config.classes()).containsExactly(Config1.class));
+		}
+
+		@Test
+		void metaAnnotationOnClassAndAnnotationOnInterface() {
+			var descriptor = findAnnotationDescriptor(MetaAnnotatedClassImplementingAnnotatedInterface.class, ContextConfiguration.class);
+			assertThat(descriptor).isNotNull();
+			assertThat(descriptor.findAllLocalMergedAnnotations())
+					.satisfiesExactly(
+						config1 -> assertThat(config1.classes()).containsExactly(DevConfig.class, ProductionConfig.class),
+						config2 -> assertThat(config2.classes()).containsExactly(Config2.class)
+					);
+		}
+
+	}
+
+	@Nested
 	@DisplayName("findAnnotationDescriptorForTypes() tests")
 	class FindAnnotationDescriptorForTypesTests {
 
@@ -377,7 +444,7 @@ class TestContextAnnotationUtilsTests {
 			assertThat(descriptor.getAnnotationType()).isEqualTo(annotationType);
 			assertThat(((ContextConfiguration) descriptor.getAnnotation()).value()).isEmpty();
 			assertThat(((ContextConfiguration) descriptor.getAnnotation()).classes())
-				.containsExactly(MetaConfig.DevConfig.class, MetaConfig.ProductionConfig.class);
+				.containsExactly(DevConfig.class, ProductionConfig.class);
 		}
 
 		@Test
@@ -559,12 +626,12 @@ class TestContextAnnotationUtilsTests {
 		@AliasFor(annotation = ContextConfiguration.class)
 		Class<?>[] classes() default { DevConfig.class, ProductionConfig.class };
 
-		class DevConfig {
-		}
+	}
 
-		class ProductionConfig {
-		}
+	static class DevConfig {
+	}
 
+	static class ProductionConfig {
 	}
 
 	// -------------------------------------------------------------------------
@@ -666,6 +733,54 @@ class TestContextAnnotationUtilsTests {
 			class DoubleNestedTestCase {
 			}
 		}
+	}
+
+	// -------------------------------------------------------------------------
+	// Fixtures for FindAllLocalMergedAnnotationsTests
+
+	static class Config1 {
+	}
+
+	static class Config2 {
+	}
+
+	static class Config3 {
+	}
+
+	@ContextConfiguration(classes = Config2.class)
+	interface AnnotatedInterface {
+	}
+
+	@ContextConfiguration(classes = Config3.class)
+	interface AnotherAnnotatedInterface {
+	}
+
+	@ContextConfiguration(classes = Config1.class)
+	static class AnnotatedClass {
+	}
+
+	static class SubAnnotatedClass extends AnnotatedClass {
+	}
+
+	static class ClassImplementingAnnotatedInterface implements AnnotatedInterface {
+	}
+
+	interface TransitiveAnnotatedInterface extends AnnotatedInterface {
+	}
+
+	@ContextConfiguration(classes = Config1.class)
+	static class ClassImplementingTransitiveAnnotatedInterface implements TransitiveAnnotatedInterface {
+	}
+
+	@ContextConfiguration(classes = Config1.class)
+	static class AnnotatedClassImplementingAnnotatedInterface implements AnnotatedInterface {
+	}
+
+	static class ClassImplementingTwoAnnotatedInterfaces implements AnnotatedInterface, AnotherAnnotatedInterface {
+	}
+
+	@MetaConfig
+	static class MetaAnnotatedClassImplementingAnnotatedInterface implements AnnotatedInterface {
 	}
 
 }

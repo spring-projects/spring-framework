@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.function.support;
@@ -31,7 +20,6 @@ import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.support.AllEncompassingFormHttpMessageConverter;
 import org.springframework.util.CollectionUtils;
-import org.springframework.web.accept.ApiVersionStrategy;
 import org.springframework.web.accept.DefaultApiVersionStrategy;
 import org.springframework.web.filter.ServerHttpObservationFilter;
 import org.springframework.web.servlet.function.HandlerFunction;
@@ -39,8 +27,6 @@ import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.function.RouterFunctions;
 import org.springframework.web.servlet.function.ServerRequest;
 import org.springframework.web.servlet.handler.AbstractHandlerMapping;
-import org.springframework.web.servlet.handler.MatchableHandlerMapping;
-import org.springframework.web.servlet.handler.RequestMatchResult;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
@@ -58,13 +44,11 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * @since 5.2
  */
 @SuppressWarnings("removal")
-public class RouterFunctionMapping extends AbstractHandlerMapping implements InitializingBean, MatchableHandlerMapping {
+public class RouterFunctionMapping extends AbstractHandlerMapping implements InitializingBean {
 
 	private @Nullable RouterFunction<?> routerFunction;
 
 	private List<HttpMessageConverter<?>> messageConverters = Collections.emptyList();
-
-	private @Nullable ApiVersionStrategy versionStrategy;
 
 	private boolean detectHandlerFunctionsInAncestorContexts = false;
 
@@ -115,15 +99,6 @@ public class RouterFunctionMapping extends AbstractHandlerMapping implements Ini
 	}
 
 	/**
-	 * Configure a strategy to manage API versioning.
-	 * @param strategy the strategy to use
-	 * @since 7.0
-	 */
-	public void setApiVersionStrategy(@Nullable ApiVersionStrategy strategy) {
-		this.versionStrategy = strategy;
-	}
-
-	/**
 	 * Set whether to detect handler functions in ancestor ApplicationContexts.
 	 * <p>Default is "false": Only handler functions in the current ApplicationContext
 	 * will be detected, i.e. only in the context that this HandlerMapping itself
@@ -154,7 +129,7 @@ public class RouterFunctionMapping extends AbstractHandlerMapping implements Ini
 			}
 			RouterFunctions.changeParser(this.routerFunction, patternParser);
 
-			if (this.versionStrategy instanceof DefaultApiVersionStrategy davs) {
+			if (getApiVersionStrategy() instanceof DefaultApiVersionStrategy davs) {
 				if (davs.detectSupportedVersions()) {
 					this.routerFunction.accept(new SupportedVersionVisitor(davs));
 				}
@@ -218,24 +193,10 @@ public class RouterFunctionMapping extends AbstractHandlerMapping implements Ini
 
 	@Override
 	protected @Nullable Object getHandlerInternal(HttpServletRequest servletRequest) throws Exception {
-
 		if (this.routerFunction == null) {
 			return null;
 		}
-
-		if (this.versionStrategy != null) {
-			Comparable<?> version = (Comparable<?>) servletRequest.getAttribute(API_VERSION_ATTRIBUTE);
-			if (version == null) {
-				version = this.versionStrategy.resolveParseAndValidateVersion(servletRequest);
-				if (version != null) {
-					servletRequest.setAttribute(API_VERSION_ATTRIBUTE, version);
-				}
-			}
-		}
-
-		ServerRequest request =
-				ServerRequest.create(servletRequest, this.messageConverters, this.versionStrategy);
-
+		ServerRequest request = ServerRequest.create(servletRequest, this.messageConverters, getApiVersionStrategy());
 		HandlerFunction<?> handlerFunction = this.routerFunction.route(request).orElse(null);
 		setAttributes(servletRequest, request, handlerFunction);
 		return handlerFunction;
@@ -249,6 +210,7 @@ public class RouterFunctionMapping extends AbstractHandlerMapping implements Ini
 		if (matchingPattern != null) {
 			servletRequest.removeAttribute(RouterFunctions.MATCHING_PATTERN_ATTRIBUTE);
 			servletRequest.setAttribute(BEST_MATCHING_PATTERN_ATTRIBUTE, matchingPattern.getPatternString());
+			servletRequest.setAttribute(BEST_MATCHING_PATH_PATTERN_ATTRIBUTE, matchingPattern);
 			ServerHttpObservationFilter.findObservationContext(request.servletRequest())
 					.ifPresent(context -> context.setPathPattern(matchingPattern.getPatternString()));
 		}
@@ -256,10 +218,4 @@ public class RouterFunctionMapping extends AbstractHandlerMapping implements Ini
 		servletRequest.setAttribute(RouterFunctions.REQUEST_ATTRIBUTE, request);
 	}
 
-	@SuppressWarnings("removal")
-	@Deprecated(since = "7.0", forRemoval = true)
-	@Override
-	public @Nullable RequestMatchResult match(HttpServletRequest request, String pattern) {
-		throw new UnsupportedOperationException("This HandlerMapping uses PathPatterns");
-	}
 }

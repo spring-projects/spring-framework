@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jmx.export;
@@ -49,7 +38,7 @@ class NotificationPublisherTests extends AbstractMBeanServerTests {
 	private CountingNotificationListener listener = new CountingNotificationListener();
 
 	@Test
-	void testSimpleBean() throws Exception {
+	void simpleBean() throws Exception {
 		// start the MBeanExporter
 		ConfigurableApplicationContext ctx = loadContext("org/springframework/jmx/export/notificationPublisherTests.xml");
 		this.server.addNotificationListener(ObjectNameManager.getInstance("spring:type=Publisher"), listener, null,
@@ -62,7 +51,7 @@ class NotificationPublisherTests extends AbstractMBeanServerTests {
 	}
 
 	@Test
-	void testSimpleBeanRegisteredManually() throws Exception {
+	void simpleBeanRegisteredManually() throws Exception {
 		// start the MBeanExporter
 		ConfigurableApplicationContext ctx = loadContext("org/springframework/jmx/export/notificationPublisherTests.xml");
 		MBeanExporter exporter = (MBeanExporter) ctx.getBean("exporter");
@@ -77,7 +66,7 @@ class NotificationPublisherTests extends AbstractMBeanServerTests {
 	}
 
 	@Test
-	void testMBean() throws Exception {
+	void mBean() throws Exception {
 		// start the MBeanExporter
 		ConfigurableApplicationContext ctx = loadContext("org/springframework/jmx/export/notificationPublisherTests.xml");
 		this.server.addNotificationListener(ObjectNameManager.getInstance("spring:type=PublisherMBean"), listener,
@@ -90,7 +79,7 @@ class NotificationPublisherTests extends AbstractMBeanServerTests {
 
 	/*
 	@Test
-	void testStandardMBean() throws Exception {
+	void standardMBean() throws Exception {
 		// start the MBeanExporter
 		ApplicationContext ctx = new ClassPathXmlApplicationContext("org/springframework/jmx/export/notificationPublisherTests.xml");
 		this.server.addNotificationListener(ObjectNameManager.getInstance("spring:type=PublisherStandardMBean"), listener, null, null);
@@ -102,7 +91,7 @@ class NotificationPublisherTests extends AbstractMBeanServerTests {
 	*/
 
 	@Test
-	void testLazyInit() throws Exception {
+	void lazyInit() throws Exception {
 		// start the MBeanExporter
 		ConfigurableApplicationContext ctx = loadContext("org/springframework/jmx/export/notificationPublisherLazyTests.xml");
 		assertThat(ctx.getBeanFactory().containsSingleton("publisher")).as("Should not have instantiated the bean yet").isFalse();

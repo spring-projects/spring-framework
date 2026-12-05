@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel.support;
@@ -28,6 +17,16 @@ import java.lang.reflect.Method;
  * <p>This accessor is explicitly designed for user-declared properties and does not
  * resolve technical properties on {@code java.lang.Object} or {@code java.lang.Class}.
  * For unrestricted resolution, choose {@link ReflectivePropertyAccessor} instead.
+ *
+ * <p><strong>WARNING</strong>: Configuring this accessor for read-only access &mdash;
+ * for example, via {@link #forReadOnlyAccess()} or
+ * {@link SimpleEvaluationContext#forReadOnlyDataBinding()} &mdash; disallows
+ * <em>assignment</em> to a property but does not verify that reading a property is
+ * free of side effects. See the
+ * <a href="https://docs.spring.io/spring-framework/reference/core/expressions/evaluation.html#expressions-evaluation-context-security"
+ * >Security Considerations</a> section of the Spring Framework reference
+ * documentation, as well as the class-level documentation for
+ * {@link ReflectivePropertyAccessor}, for details.
  *
  * @author Juergen Hoeller
  * @since 4.3.15

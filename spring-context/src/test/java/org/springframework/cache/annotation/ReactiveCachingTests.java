@@ -1,25 +1,16 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.cache.annotation;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
@@ -30,7 +21,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+import reactor.util.context.Context;
 
+import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
@@ -255,8 +248,135 @@ class ReactiveCachingTests {
 				.verify();
 	}
 
+	@Test  // gh-37403
+	void cacheableFluxCanBeResubscribedAfterError() {
+		AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext(
+				EarlyCacheHitDeterminationConfig.class, ReactiveResubscriptionService.class);
+		ReactiveResubscriptionService service = ctx.getBean(ReactiveResubscriptionService.class);
+		ReactiveResubscriptionService target =
+				(ReactiveResubscriptionService) AopProxyUtils.getSingletonTarget(service);
 
-	@CacheConfig(cacheNames = "first")
+		// The 1st subscription fails and the 2nd subscription (retry) succeeds.
+		StepVerifier.create(service.cacheable("key").retry(1))
+				.expectNext("a", "b")
+				.expectComplete()
+				.verify(Duration.ofSeconds(1));
+
+		assertThat(target.cacheableSubscriptions).hasValue(2);
+		assertThat(ctx.getBean(CacheManager.class).getCache("first").get("key").get())
+				.isEqualTo(List.of("a", "b"));
+	}
+
+	@Test  // gh-37403
+	void cachePutFluxCanBeResubscribedAfterError() {
+		AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext(
+				EarlyCacheHitDeterminationConfig.class, ReactiveResubscriptionService.class);
+		ReactiveResubscriptionService service = ctx.getBean(ReactiveResubscriptionService.class);
+		ReactiveResubscriptionService target =
+				(ReactiveResubscriptionService) AopProxyUtils.getSingletonTarget(service);
+
+		StepVerifier.create(service.cachePut("key").retry(1))
+				.expectNext("a", "b")
+				.expectComplete()
+				.verify(Duration.ofSeconds(1));
+
+		assertThat(target.cachePutSubscriptions).hasValue(2);
+		assertThat(ctx.getBean(CacheManager.class).getCache("first").get("key").get())
+				.isEqualTo(List.of("a", "b"));
+	}
+
+	@Test  // gh-37403
+	void cacheEvictFluxCanBeResubscribedAfterError() {
+		AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext(
+				EarlyCacheHitDeterminationConfig.class, ReactiveResubscriptionService.class);
+		ReactiveResubscriptionService service = ctx.getBean(ReactiveResubscriptionService.class);
+		ReactiveResubscriptionService target =
+				(ReactiveResubscriptionService) AopProxyUtils.getSingletonTarget(service);
+		Cache cache = ctx.getBean(CacheManager.class).getCache("first");
+		cache.put("key", List.of("a", "b"));
+
+		StepVerifier.create(service.cacheEvict("key").retry(1))
+				.expectNext("a", "b")
+				.expectComplete()
+				.verify(Duration.ofSeconds(1));
+
+		assertThat(target.cacheEvictSubscriptions).hasValue(2);
+		assertThat(cache.get("key")).isNull();
+	}
+
+	@ParameterizedTest  // gh-37600
+	@ValueSource(classes = {EarlyCacheHitDeterminationConfig.class,
+			EarlyCacheHitDeterminationWithoutNullValuesConfig.class,
+			LateCacheHitDeterminationConfig.class,
+			LateCacheHitDeterminationWithValueWrapperConfig.class})
+	void cacheableMonoPropagatesContextOnCacheMiss(Class<?> configClass) {
+		AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext(
+				configClass, ReactiveContextService.class);
+		ReactiveContextService service = ctx.getBean(ReactiveContextService.class);
+
+		StepVerifier.create(service.cacheableMono("key").contextWrite(Context.of("tenant", "t1")))
+				.expectNext("t1") // cache miss
+				.verifyComplete();
+		StepVerifier.create(service.cacheableMono("key").contextWrite(Context.of("tenant", "t2")))
+				.expectNext("t1") // cache hit
+				.verifyComplete();
+
+		ctx.close();
+	}
+
+	@ParameterizedTest  // gh-37600
+	@ValueSource(classes = {EarlyCacheHitDeterminationConfig.class,
+			EarlyCacheHitDeterminationWithoutNullValuesConfig.class,
+			LateCacheHitDeterminationConfig.class,
+			LateCacheHitDeterminationWithValueWrapperConfig.class})
+	void cacheableFluxPropagatesContextOnCacheMiss(Class<?> configClass) {
+		AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext(
+				configClass, ReactiveContextService.class);
+		ReactiveContextService service = ctx.getBean(ReactiveContextService.class);
+
+		StepVerifier.create(service.cacheableFlux("key").contextWrite(Context.of("tenant", "t1")))
+				.expectNext("t1") // cache miss
+				.verifyComplete();
+		StepVerifier.create(service.cacheableFlux("key").contextWrite(Context.of("tenant", "t2")))
+				.expectNext("t1") // cache hit
+				.verifyComplete();
+
+		ctx.close();
+	}
+
+	@Test  // gh-37600
+	void cachePutFluxPropagatesContext() {
+		AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext(
+				EarlyCacheHitDeterminationConfig.class, ReactiveContextService.class);
+		ReactiveContextService service = ctx.getBean(ReactiveContextService.class);
+
+		StepVerifier.create(service.cachePutFlux("key").contextWrite(Context.of("tenant", "t1")))
+				.expectNext("t1") // method invoked
+				.verifyComplete();
+
+		assertThat(ctx.getBean(CacheManager.class).getCache("first").get("key").get())
+				.isEqualTo(List.of("t1")); // cached by @CachePut
+		ctx.close();
+	}
+
+	@Test  // gh-37600
+	void cacheEvictFluxPropagatesContext() {
+		AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext(
+				EarlyCacheHitDeterminationConfig.class, ReactiveContextService.class);
+		ReactiveContextService service = ctx.getBean(ReactiveContextService.class);
+		Cache cache = ctx.getBean(CacheManager.class).getCache("first");
+		cache.put("key", List.of("t0"));
+
+		StepVerifier.create(service.cacheEvictFlux("key").contextWrite(Context.of("tenant", "t1")))
+				.expectNext("t1") // method invoked
+				.verifyComplete();
+
+		assertThat(cache.get("key")).isNull(); // evicted
+		ctx.close();
+	}
+
+
+	@CacheConfig("first")
 	static class ReactiveCacheableService {
 
 		private final AtomicLong counter = new AtomicLong();
@@ -282,7 +402,7 @@ class ReactiveCachingTests {
 	}
 
 
-	@CacheConfig(cacheNames = "first")
+	@CacheConfig("first")
 	static class ReactiveSyncCacheableService {
 
 		private final AtomicLong counter = new AtomicLong();
@@ -304,7 +424,7 @@ class ReactiveCachingTests {
 	}
 
 
-	@CacheConfig(cacheNames = "first")
+	@CacheConfig("first")
 	static class ReactiveFailureCacheableService {
 
 		private final AtomicBoolean cacheFutureInvoked = new AtomicBoolean();
@@ -370,6 +490,67 @@ class ReactiveCachingTests {
 				return Flux.error(new IllegalStateException("flux service invoked twice"));
 			}
 			return Flux.error(new IllegalStateException("flux service error"));
+		}
+	}
+
+
+	@CacheConfig("first")
+	static class ReactiveResubscriptionService {
+
+		final AtomicInteger cacheableSubscriptions = new AtomicInteger();
+
+		final AtomicInteger cachePutSubscriptions = new AtomicInteger();
+
+		final AtomicInteger cacheEvictSubscriptions = new AtomicInteger();
+
+		@Cacheable
+		Flux<String> cacheable(String key) {
+			return failOnFirstSubscription(this.cacheableSubscriptions);
+		}
+
+		@CachePut
+		Flux<String> cachePut(String key) {
+			return failOnFirstSubscription(this.cachePutSubscriptions);
+		}
+
+		@CacheEvict
+		Flux<String> cacheEvict(String key) {
+			return failOnFirstSubscription(this.cacheEvictSubscriptions);
+		}
+
+		private static Flux<String> failOnFirstSubscription(AtomicInteger subscriptions) {
+			return Flux.defer(() -> (subscriptions.incrementAndGet() == 1 ?
+					Flux.error(new IllegalStateException("1st subscription fails")) :
+					Flux.just("a", "b")));
+		}
+	}
+
+
+	@CacheConfig("first")
+	static class ReactiveContextService {
+
+		@Cacheable
+		Mono<String> cacheableMono(String key) {
+			return tenant();
+		}
+
+		@Cacheable
+		Flux<String> cacheableFlux(String key) {
+			return tenant().flux();
+		}
+
+		@CachePut
+		Flux<String> cachePutFlux(String key) {
+			return tenant().flux();
+		}
+
+		@CacheEvict
+		Flux<String> cacheEvictFlux(String key) {
+			return tenant().flux();
+		}
+
+		private static Mono<String> tenant() {
+			return Mono.deferContextual(contextView -> Mono.just(contextView.getOrDefault("tenant", "none")));
 		}
 	}
 

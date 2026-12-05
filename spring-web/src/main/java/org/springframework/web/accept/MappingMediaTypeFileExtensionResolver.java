@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.accept;
@@ -23,7 +12,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.jspecify.annotations.Nullable;
@@ -44,9 +32,9 @@ import org.springframework.util.CollectionUtils;
  */
 public class MappingMediaTypeFileExtensionResolver implements MediaTypeFileExtensionResolver {
 
-	private final ConcurrentMap<String, MediaType> mediaTypes = new ConcurrentHashMap<>(64);
+	private final Map<String, MediaType> mediaTypes = new ConcurrentHashMap<>(64);
 
-	private final ConcurrentMap<MediaType, List<String>> fileExtensions = new ConcurrentHashMap<>(64);
+	private final Map<MediaType, List<String>> fileExtensions = new ConcurrentHashMap<>(64);
 
 	private final List<String> allFileExtensions = new CopyOnWriteArrayList<>();
 
@@ -57,12 +45,7 @@ public class MappingMediaTypeFileExtensionResolver implements MediaTypeFileExten
 	public MappingMediaTypeFileExtensionResolver(@Nullable Map<String, MediaType> mediaTypes) {
 		if (mediaTypes != null) {
 			Set<String> allFileExtensions = CollectionUtils.newHashSet(mediaTypes.size());
-			mediaTypes.forEach((extension, mediaType) -> {
-				String lowerCaseExtension = extension.toLowerCase(Locale.ROOT);
-				this.mediaTypes.put(lowerCaseExtension, mediaType);
-				addFileExtension(mediaType, lowerCaseExtension);
-				allFileExtensions.add(lowerCaseExtension);
-			});
+			mediaTypes.forEach(this::addMapping);
 			this.allFileExtensions.addAll(allFileExtensions);
 		}
 	}
@@ -79,23 +62,19 @@ public class MappingMediaTypeFileExtensionResolver implements MediaTypeFileExten
 	/**
 	 * Map an extension to a MediaType. Ignore if extension already mapped.
 	 */
-	protected void addMapping(String extension, MediaType mediaType) {
-		MediaType previous = this.mediaTypes.putIfAbsent(extension, mediaType);
+	protected void addMapping(String key, MediaType mediaType) {
+		key = key.toLowerCase(Locale.ROOT);
+		MediaType previous = this.mediaTypes.putIfAbsent(key, mediaType);
 		if (previous == null) {
-			addFileExtension(mediaType, extension);
-			this.allFileExtensions.add(extension);
+			this.fileExtensions.computeIfAbsent(mediaType, k -> new CopyOnWriteArrayList<>()).add(key);
+			this.allFileExtensions.add(key);
 		}
-	}
-
-	private void addFileExtension(MediaType mediaType, String extension) {
-		this.fileExtensions.computeIfAbsent(mediaType, key -> new CopyOnWriteArrayList<>())
-				.add(extension);
 	}
 
 
 	@Override
 	public List<String> resolveFileExtensions(MediaType mediaType) {
-		List<String> fileExtensions = this.fileExtensions.get(mediaType);
+		List<String> fileExtensions = this.fileExtensions.get(mediaType.removeQualityValue());
 		return (fileExtensions != null ? fileExtensions : Collections.emptyList());
 	}
 

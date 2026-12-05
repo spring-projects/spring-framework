@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.resource;
@@ -264,6 +253,24 @@ class ResourceWebHandlerTests {
 			assertThat(exchange.getResponse().getHeaders().getFirst("Accept-Ranges")).isEqualTo("bytes");
 			assertThat(exchange.getResponse().getHeaders().get("Accept-Ranges")).hasSize(1);
 			assertResponseBody(exchange, "So");
+		}
+
+		@Test
+		void ignoreRangeWhenIfRangeETagDoesNotMatch() {
+			this.handler.setEtagGenerator(resource -> "\"current\"");
+			MockServerHttpRequest request = MockServerHttpRequest.get("")
+					.header(HttpHeaders.RANGE, "bytes=0-1")
+					.header(HttpHeaders.IF_RANGE, "\"stale\"")
+					.build();
+			MockServerWebExchange exchange = MockServerWebExchange.from(request);
+			setPathWithinHandlerMapping(exchange, "foo.txt");
+			setBestMachingPattern(exchange, "/**");
+			this.handler.handle(exchange).block(TIMEOUT);
+
+			assertThat(exchange.getResponse().getHeaders().getETag()).isEqualTo("\"current\"");
+			assertThat(exchange.getResponse().getHeaders().getFirst(HttpHeaders.CONTENT_RANGE)).isNull();
+			assertThat(exchange.getResponse().getHeaders().getContentLength()).isEqualTo(10);
+			assertResponseBody(exchange, "Some text.");
 		}
 
 		@Test

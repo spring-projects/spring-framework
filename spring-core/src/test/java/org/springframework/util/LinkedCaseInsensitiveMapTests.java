@@ -1,32 +1,25 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util;
 
 import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /**
  * Tests for {@link LinkedCaseInsensitiveMap}.
  *
  * @author Juergen Hoeller
  * @author Phillip Webb
+ * @author Yanming Zhou
  */
 class LinkedCaseInsensitiveMapTests {
 
@@ -105,6 +98,7 @@ class LinkedCaseInsensitiveMapTests {
 		assertThat(map.put("null", null)).isEqualTo("value");
 		assertThat(map.computeIfAbsent("NULL", s -> "value")).isEqualTo("value");
 		assertThat(map.get("null")).isEqualTo("value");
+		assertThat(map.keySet()).containsExactly("Key", "null");
 	}
 
 	@Test
@@ -112,6 +106,50 @@ class LinkedCaseInsensitiveMapTests {
 		assertThat(map.computeIfAbsent("key", key2 -> "value1")).isEqualTo("value1");
 		assertThat(map.computeIfAbsent("KEY", key1 -> "value2")).isEqualTo("value1");
 		assertThat(map.computeIfAbsent("Key", key -> "value3")).isEqualTo("value1");
+	}
+
+	@Test
+	void computeIfAbsentWithNullComputedValue() {
+		assertThat(map.computeIfAbsent("Key", key -> null)).isNull();
+		assertThat(map).isEmpty();
+		assertThat(map.containsKey("key")).isFalse();
+	}
+
+	@Test
+	void computeIfAbsentAfterNullComputedValueUsesGivenKey() {
+		assertThat(map.computeIfAbsent("Key", key -> null)).isNull();
+		assertThat(map.computeIfAbsent("KEY", key -> "value")).isEqualTo("value");
+		assertThat(map.keySet()).containsExactly("KEY");
+	}
+
+	@Test
+	void computeIfAbsentWithFailingMappingFunction() {
+		assertThatIllegalStateException().isThrownBy(() ->
+				map.computeIfAbsent("Key", key -> { throw new IllegalStateException(); }));
+		assertThat(map).isEmpty();
+		assertThat(map.containsKey("key")).isFalse();
+	}
+
+	@Test
+	void computeIfAbsentWithNullComputedValueForExistingNullValue() {
+		assertThat(map.put("Key", null)).isNull();
+		assertThat(map.computeIfAbsent("KEY", key -> null)).isNull();
+		assertThat(map).hasSize(1);
+		assertThat(map.containsKey("key")).isTrue();
+		assertThat(map.keySet()).containsExactly("Key");
+	}
+
+	@Test
+	void computeIfAbsentWithImmediatelyEvictedEntry() {
+		LinkedCaseInsensitiveMap<String> evictingMap = new LinkedCaseInsensitiveMap<>() {
+			@Override
+			protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+				return true;
+			}
+		};
+		assertThat(evictingMap.computeIfAbsent("Key", key -> "value")).isEqualTo("value");
+		assertThat(evictingMap).isEmpty();
+		assertThat(evictingMap.containsKey("key")).isFalse();
 	}
 
 	@Test
@@ -153,6 +191,26 @@ class LinkedCaseInsensitiveMapTests {
 		map.keySet().remove("key");
 		map.computeIfAbsent("key", k -> "newvalue");
 		assertThat(map.get("key")).isEqualTo("newvalue");
+	}
+
+	@Test  // gh-37737
+	void removeFromKeySetWithNullValue() {
+		map.put("key", null);
+		assertThat(map.keySet().remove("KEY")).isTrue();
+		assertThat(map).isEmpty();
+		assertThat(map.keySet().remove("key")).isFalse();
+		map.computeIfAbsent("key", k -> "newvalue");
+		assertThat(map.get("key")).isEqualTo("newvalue");
+	}
+
+	@Test  // gh-37737
+	void removeAllFromKeySetWithNullValues() {
+		map.put("key1", null);
+		map.put("key2", null);
+		assertThat(map.keySet().removeAll(Set.of("KEY1"))).isTrue();
+		assertThat(map.keySet()).containsExactly("key2");
+		assertThat(map.keySet().removeAll(Set.of("KEY1"))).isFalse();
+		assertThat(map.keySet()).containsExactly("key2");
 	}
 
 	@Test
@@ -216,6 +274,38 @@ class LinkedCaseInsensitiveMapTests {
 		assertThat(map).isEmpty();
 		map.computeIfAbsent("key", k -> "newvalue");
 		assertThat(map.get("key")).isEqualTo("newvalue");
+	}
+
+	@Test
+	void entrySetContainsIsCaseInsensitive() {
+		map.put("Key", "value");
+		assertThat(map.entrySet().contains(Map.entry("KEY", "value"))).isTrue();
+		assertThat(map.entrySet().contains(Map.entry("key", "value"))).isTrue();
+		assertThat(map.entrySet().contains(Map.entry("Key", "value"))).isTrue();
+	}
+
+	@Test
+	void entrySetRemoveIsCaseInsensitive() {
+		map.put("Key", "value");
+		assertThat(map.entrySet().remove(Map.entry("KEY", "value"))).isTrue();
+		assertThat(map).isEmpty();
+	}
+
+	@Test
+	void containsValue() {
+		assertThat(map.containsValue("value")).isFalse();
+
+		map.put("key", "value");
+		assertThat(map.containsValue("value")).isTrue();
+		assertThat(map.containsValue("VALUE")).isFalse();
+	}
+
+	@Test
+	void containsNullValue() {
+		assertThat(map.containsValue(null)).isFalse();
+
+		map.put("key", null);
+		assertThat(map.containsValue(null)).isTrue();
 	}
 
 	private void nextAndRemove(Iterator<?> iterator) {

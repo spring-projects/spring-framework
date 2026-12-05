@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -81,7 +70,9 @@ class ReactiveTypeHandler {
 
 	private static final MediaType WILDCARD_SUBTYPE_SUFFIXED_BY_NDJSON = MediaType.valueOf("application/*+x-ndjson");
 
-	private static final boolean isContextPropagationPresent = ClassUtils.isPresent(
+	private static final MediaType APPLICATION_GRPC = MediaType.valueOf("application/grpc");
+
+	private static final boolean CONTEXT_PROPAGATION_PRESENT = ClassUtils.isPresent(
 			"io.micrometer.context.ContextSnapshot", ReactiveTypeHandler.class.getClassLoader());
 
 	private static final Log logger = LogFactory.getLog(ReactiveTypeHandler.class);
@@ -114,7 +105,7 @@ class ReactiveTypeHandler {
 	}
 
 	private static @Nullable Object initContextSnapshotHelper(@Nullable Object snapshotFactory) {
-		if (isContextPropagationPresent) {
+		if (CONTEXT_PROPAGATION_PRESENT) {
 			return new ContextSnapshotHelper((ContextSnapshotFactory) snapshotFactory);
 		}
 		return null;
@@ -135,7 +126,8 @@ class ReactiveTypeHandler {
 	 * @return an emitter for streaming, or {@code null} if handled internally
 	 * with a {@link DeferredResult}
 	 */
-	public @Nullable ResponseBodyEmitter handleValue(Object returnValue, MethodParameter returnType,
+	public @Nullable ResponseBodyEmitter handleValue(
+			Object returnValue, MethodParameter returnType, @Nullable MediaType presetMediaType,
 			ModelAndViewContainer mav, NativeWebRequest request) throws Exception {
 
 		Assert.notNull(returnValue, "Expected return value");
@@ -144,7 +136,7 @@ class ReactiveTypeHandler {
 		Assert.state(adapter != null, () -> "Unexpected return value type: " + clazz);
 
 		TaskDecorator taskDecorator = null;
-		if (isContextPropagationPresent) {
+		if (CONTEXT_PROPAGATION_PRESENT) {
 			ContextSnapshotHelper helper = (ContextSnapshotHelper) this.contextSnapshotHelper;
 			Assert.notNull(helper, "No ContextSnapshotHelper");
 			returnValue = helper.writeReactorContext(returnValue);
@@ -154,7 +146,7 @@ class ReactiveTypeHandler {
 		ResolvableType elementType = ResolvableType.forMethodParameter(returnType).getGeneric();
 		Class<?> elementClass = elementType.toClass();
 
-		Collection<MediaType> mediaTypes = getMediaTypes(request);
+		Collection<MediaType> mediaTypes = (presetMediaType != null ? List.of(presetMediaType) : getMediaTypes(request));
 		Optional<MediaType> mediaType = mediaTypes.stream().filter(MimeType::isConcrete).findFirst();
 
 		if (adapter.isMultiValue()) {
@@ -164,9 +156,14 @@ class ReactiveTypeHandler {
 				new SseEmitterSubscriber(emitter, this.taskExecutor, taskDecorator).connect(adapter, returnValue);
 				return emitter;
 			}
+			if (mediaTypes.stream().anyMatch(APPLICATION_GRPC::includes)) {
+				ResponseBodyEmitter emitter = getEmitter(mediaType.orElse(APPLICATION_GRPC));
+				new BasicEmitterSubscriber(emitter, APPLICATION_GRPC, this.taskExecutor).connect(adapter, returnValue);
+				return emitter;
+			}
 			if (CharSequence.class.isAssignableFrom(elementClass)) {
 				ResponseBodyEmitter emitter = getEmitter(mediaType.orElse(MediaType.TEXT_PLAIN));
-				new TextEmitterSubscriber(emitter, this.taskExecutor).connect(adapter, returnValue);
+				new BasicEmitterSubscriber(emitter, MediaType.TEXT_PLAIN, this.taskExecutor).connect(adapter, returnValue);
 				return emitter;
 			}
 			MediaType streamingResponseType = findConcreteJsonStreamMediaType(mediaTypes);
@@ -186,11 +183,11 @@ class ReactiveTypeHandler {
 	}
 
 	/**
-	 * Attempts to find a concrete {@code MediaType} that can be streamed (as json separated
-	 * by newlines in the response body). This method considers two concrete types
-	 * {@code APPLICATION_NDJSON} and {@code APPLICATION_STREAM_JSON}) as well as any
-	 * subtype of application that has the {@code +x-ndjson} suffix. In the later case,
-	 * the media type MUST be concrete for it to be considered.
+	 * Attempts to find a concrete {@code MediaType} that can be streamed (as JSON payloads
+	 * separated by newlines in the response body). This method considers {@code APPLICATION_JSONL},
+	 * {@code APPLICATION_NDJSON}, and any subtype of application
+	 * that has the {@code +x-ndjson} suffix. In the latter case, the media type MUST be
+	 * concrete for it to be considered.
 	 *
 	 * <p>For example {@code application/vnd.myapp+x-ndjson} is considered a streaming type
 	 * while {@code application/*+x-ndjson} isn't.
@@ -215,6 +212,9 @@ class ReactiveTypeHandler {
 			else if (MediaType.APPLICATION_NDJSON.includes(acceptedType)) {
 				return MediaType.APPLICATION_NDJSON;
 			}
+			else if (MediaType.APPLICATION_JSONL.includes(acceptedType)) {
+				return MediaType.APPLICATION_JSONL;
+			}
 		}
 		return null; // not a concrete streaming type
 	}
@@ -223,11 +223,11 @@ class ReactiveTypeHandler {
 	private Collection<MediaType> getMediaTypes(NativeWebRequest request)
 			throws HttpMediaTypeNotAcceptableException {
 
-		Collection<MediaType> mediaTypes = (Collection<MediaType>) request.getAttribute(
+		Collection<MediaType> producibleMediaTypes = (Collection<MediaType>) request.getAttribute(
 				HandlerMapping.PRODUCIBLE_MEDIA_TYPES_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
 
-		return CollectionUtils.isEmpty(mediaTypes) ?
-				this.contentNegotiationManager.resolveMediaTypes(request) : mediaTypes;
+		return (CollectionUtils.isEmpty(producibleMediaTypes) ?
+				this.contentNegotiationManager.resolveMediaTypes(request) : producibleMediaTypes);
 	}
 
 	private ResponseBodyEmitter getEmitter(MediaType mediaType) {
@@ -248,7 +248,7 @@ class ReactiveTypeHandler {
 
 		private @Nullable Subscription subscription;
 
-		private final AtomicReference<Object> elementRef = new AtomicReference<>();
+		private final AtomicReference<@Nullable Object> elementRef = new AtomicReference<>();
 
 		private @Nullable Throwable error;
 
@@ -474,15 +474,18 @@ class ReactiveTypeHandler {
 	}
 
 
-	private static class TextEmitterSubscriber extends AbstractEmitterSubscriber {
+	private static class BasicEmitterSubscriber extends AbstractEmitterSubscriber {
 
-		TextEmitterSubscriber(ResponseBodyEmitter emitter, TaskExecutor executor) {
+		private final MediaType mediaType;
+
+		BasicEmitterSubscriber(ResponseBodyEmitter emitter, MediaType mediaType, TaskExecutor executor) {
 			super(emitter, executor, null);
+			this.mediaType = mediaType;
 		}
 
 		@Override
 		protected void send(Object element) throws IOException {
-			getEmitter().send(element, MediaType.TEXT_PLAIN);
+			getEmitter().send(element, this.mediaType);
 		}
 	}
 
@@ -565,11 +568,11 @@ class ReactiveTypeHandler {
 
 		@SuppressWarnings("ReactiveStreamsUnusedPublisher")
 		public Object writeReactorContext(Object returnValue) {
-			if (Mono.class.isAssignableFrom(returnValue.getClass())) {
+			if (returnValue instanceof Mono) {
 				ContextSnapshot snapshot = this.snapshotFactory.captureAll();
 				return ((Mono<?>) returnValue).contextWrite(snapshot::updateContext);
 			}
-			else if (Flux.class.isAssignableFrom(returnValue.getClass())) {
+			else if (returnValue instanceof Flux) {
 				ContextSnapshot snapshot = this.snapshotFactory.captureAll();
 				return ((Flux<?>) returnValue).contextWrite(snapshot::updateContext);
 			}

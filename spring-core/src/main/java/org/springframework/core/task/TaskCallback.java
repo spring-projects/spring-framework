@@ -1,0 +1,54 @@
+/*
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
+ */
+
+package org.springframework.core.task;
+
+import java.util.concurrent.Callable;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Variant of {@link Callable} with a flexible exception signature
+ * that can be adapted in the {@link SyncTaskExecutor#execute(TaskCallback)}
+ * method signature for propagating specific exception types only.
+ *
+ * <p>An implementation of this interface can also be passed into any
+ * {@code Callback}-based method such as {@link AsyncTaskExecutor#submit(Callable)}
+ * or {@link AsyncTaskExecutor#submitCompletable(Callable)}. It is just capable
+ * of adapting to flexible exception propagation in caller signatures as well.
+ *
+ * @author Juergen Hoeller
+ * @since 7.0
+ * @param <V> the returned value type, if any
+ * @param <E> the exception propagated, if any
+ * @see SyncTaskExecutor#execute(TaskCallback)
+ */
+@FunctionalInterface
+public interface TaskCallback<V extends @Nullable Object, E extends Exception> extends Callable<V> {
+
+	@Override
+	V call() throws E;
+
+
+	/**
+	 * Derive a {@link TaskCallback} from the given {@link Callable}.
+	 * @since 7.0.4
+	 */
+	static <V> TaskCallback<V, Exception> from(Callable<V> task) {
+		return task::call;
+	}
+
+	/**
+	 * Derive a {@link TaskCallback} from the given {@link Runnable}.
+	 * @since 7.0.4
+	 */
+	static TaskCallback<@Nullable Void, RuntimeException> from(Runnable task) {
+		return () -> {
+			task.run();
+			return null;
+		};
+	}
+
+}

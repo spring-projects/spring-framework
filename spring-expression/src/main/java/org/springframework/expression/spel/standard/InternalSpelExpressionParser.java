@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel.standard;
@@ -22,8 +11,6 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
@@ -80,6 +67,7 @@ import org.springframework.expression.spel.ast.Ternary;
 import org.springframework.expression.spel.ast.TypeReference;
 import org.springframework.expression.spel.ast.VariableReference;
 import org.springframework.lang.Contract;
+import org.springframework.util.ConcurrentLruCache;
 import org.springframework.util.StringUtils;
 
 /**
@@ -101,10 +89,14 @@ class InternalSpelExpressionParser extends TemplateAwareExpressionParser {
 	private final Deque<SpelNodeImpl> constructedNodes = new ArrayDeque<>();
 
 	// Shared cache for compiled regex patterns
-	private final ConcurrentMap<String, Pattern> patternCache = new ConcurrentHashMap<>();
+	private final ConcurrentLruCache<String, Pattern> patternCache =
+			new ConcurrentLruCache<>(OperatorMatches.MAX_PATTERN_CACHE_SIZE, Pattern::compile);
+
 
 	// The expression being parsed
 	private String expressionString = "";
+
+	private int nestingDepth = 0;
 
 	// The token stream constructed from that expression string
 	private List<Token> tokenStream = Collections.emptyList();
@@ -168,40 +160,46 @@ class InternalSpelExpressionParser extends TemplateAwareExpressionParser {
 	//      | (ELVIS^ expression))?;
 	@SuppressWarnings("NullAway") // Not null assertion performed in SpelNodeImpl constructor
 	private @Nullable SpelNodeImpl eatExpression() {
-		SpelNodeImpl expr = eatLogicalOrExpression();
-		Token t = peekToken();
-		if (t != null) {
-			if (t.kind == TokenKind.ASSIGN) {  // a=b
-				if (expr == null) {
-					expr = new NullLiteral(t.startPos - 1, t.endPos - 1);
+		incrementNestingDepth();
+		try {
+			SpelNodeImpl expr = eatLogicalOrExpression();
+			Token t = peekToken();
+			if (t != null) {
+				if (t.kind == TokenKind.ASSIGN) {  // a=b
+					if (expr == null) {
+						expr = new NullLiteral(t.startPos - 1, t.endPos - 1);
+					}
+					nextToken();
+					SpelNodeImpl assignedValue = eatLogicalOrExpression();
+					return new Assign(t.startPos, t.endPos, expr, assignedValue);
 				}
-				nextToken();
-				SpelNodeImpl assignedValue = eatLogicalOrExpression();
-				return new Assign(t.startPos, t.endPos, expr, assignedValue);
+				if (t.kind == TokenKind.ELVIS) {  // a?:b (a if it isn't null, otherwise b)
+					if (expr == null) {
+						expr = new NullLiteral(t.startPos - 1, t.endPos - 2);
+					}
+					nextToken();  // elvis has left the building
+					SpelNodeImpl valueIfNull = eatExpression();
+					if (valueIfNull == null) {
+						valueIfNull = new NullLiteral(t.startPos + 1, t.endPos + 1);
+					}
+					return new Elvis(t.startPos, t.endPos, expr, valueIfNull);
+				}
+				if (t.kind == TokenKind.QMARK) {  // a?b:c
+					if (expr == null) {
+						expr = new NullLiteral(t.startPos - 1, t.endPos - 1);
+					}
+					nextToken();
+					SpelNodeImpl ifTrueExprValue = eatExpression();
+					eatToken(TokenKind.COLON);
+					SpelNodeImpl ifFalseExprValue = eatExpression();
+					return new Ternary(t.startPos, t.endPos, expr, ifTrueExprValue, ifFalseExprValue);
+				}
 			}
-			if (t.kind == TokenKind.ELVIS) {  // a?:b (a if it isn't null, otherwise b)
-				if (expr == null) {
-					expr = new NullLiteral(t.startPos - 1, t.endPos - 2);
-				}
-				nextToken();  // elvis has left the building
-				SpelNodeImpl valueIfNull = eatExpression();
-				if (valueIfNull == null) {
-					valueIfNull = new NullLiteral(t.startPos + 1, t.endPos + 1);
-				}
-				return new Elvis(t.startPos, t.endPos, expr, valueIfNull);
-			}
-			if (t.kind == TokenKind.QMARK) {  // a?b:c
-				if (expr == null) {
-					expr = new NullLiteral(t.startPos - 1, t.endPos - 1);
-				}
-				nextToken();
-				SpelNodeImpl ifTrueExprValue = eatExpression();
-				eatToken(TokenKind.COLON);
-				SpelNodeImpl ifFalseExprValue = eatExpression();
-				return new Ternary(t.startPos, t.endPos, expr, ifTrueExprValue, ifFalseExprValue);
-			}
+			return expr;
 		}
-		return expr;
+		finally {
+			decrementNestingDepth();
+		}
 	}
 
 	//logicalOrExpression : logicalAndExpression (OR^ logicalAndExpression)*;
@@ -335,7 +333,7 @@ class InternalSpelExpressionParser extends TemplateAwareExpressionParser {
 	private @Nullable SpelNodeImpl eatUnaryExpression() {
 		if (peekToken(TokenKind.NOT, TokenKind.PLUS, TokenKind.MINUS)) {
 			Token t = takeToken();
-			SpelNodeImpl expr = eatUnaryExpression();
+			SpelNodeImpl expr = eatUnaryOperand();
 			if (expr == null) {
 				throw internalException(t.startPos, SpelMessage.OOD);
 			}
@@ -351,7 +349,7 @@ class InternalSpelExpressionParser extends TemplateAwareExpressionParser {
 		}
 		if (peekToken(TokenKind.INC, TokenKind.DEC)) {
 			Token t = takeToken();
-			SpelNodeImpl expr = eatUnaryExpression();
+			SpelNodeImpl expr = eatUnaryOperand();
 			if (t.getKind() == TokenKind.INC) {
 				return new OpInc(t.startPos, t.endPos, false, expr);
 			}
@@ -360,6 +358,24 @@ class InternalSpelExpressionParser extends TemplateAwareExpressionParser {
 			}
 		}
 		return eatPrimaryExpression();
+	}
+
+	/**
+	 * Eat the operand of a chained unary operator (for example, {@code !} or
+	 * {@code -}), tracking nesting depth so that a long chain of unary operators
+	 * cannot drive the recursive-descent parser into a {@link StackOverflowError}.
+	 * @since 7.1
+	 * @see #eatUnaryExpression()
+	 * @see SpelParserConfiguration#getMaximumNestingDepth()
+	 */
+	private @Nullable SpelNodeImpl eatUnaryOperand() {
+		incrementNestingDepth();
+		try {
+			return eatUnaryExpression();
+		}
+		finally {
+			decrementNestingDepth();
+		}
 	}
 
 	// primaryExpression : startNode (node)? -> ^(EXPRESSION startNode (node)?);
@@ -1051,6 +1067,28 @@ class InternalSpelExpressionParser extends TemplateAwareExpressionParser {
 		if (operandExpression == null) {
 			throw internalException(token.startPos, SpelMessage.RIGHT_OPERAND_PROBLEM);
 		}
+	}
+
+	/**
+	 * Increment the nesting depth.
+	 * @since 7.1
+	 * @see SpelParserConfiguration#getMaximumNestingDepth()
+	 */
+	private void incrementNestingDepth() {
+		int maxNestingDepth = this.configuration.getMaximumNestingDepth();
+		if (this.nestingDepth++ > maxNestingDepth) {
+			throw new InternalParseException(new SpelParseException(0,
+					SpelMessage.MAX_EXPRESSION_NESTING_DEPTH_EXCEEDED, maxNestingDepth));
+		}
+	}
+
+	/**
+	 * Decrement the nesting depth.
+	 * @since 7.1
+	 * @see SpelParserConfiguration#getMaximumNestingDepth()
+	 */
+	private void decrementNestingDepth() {
+		this.nestingDepth--;
 	}
 
 	private InternalParseException internalException(int startPos, SpelMessage message, Object... inserts) {

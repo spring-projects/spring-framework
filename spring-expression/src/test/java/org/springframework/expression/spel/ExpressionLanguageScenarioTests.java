@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel;
@@ -60,7 +49,7 @@ class ExpressionLanguageScenarioTests extends AbstractExpressionTests {
 	 * Scenario: using the standard infrastructure and running simple expression evaluation.
 	 */
 	@Test
-	void testScenario_UsingStandardInfrastructure() {
+	void usingStandardInfrastructure() {
 		// Create a parser
 		SpelExpressionParser parser = new SpelExpressionParser();
 		// Parse an expression
@@ -78,7 +67,7 @@ class ExpressionLanguageScenarioTests extends AbstractExpressionTests {
 	 * Scenario: using the standard context but adding your own variables
 	 */
 	@Test
-	void testScenario_DefiningVariablesThatWillBeAccessibleInExpressions() {
+	void definingVariablesThatWillBeAccessibleInExpressions() {
 		// Create a parser
 		SpelExpressionParser parser = new SpelExpressionParser();
 		// Use the standard evaluation context
@@ -105,7 +94,7 @@ class ExpressionLanguageScenarioTests extends AbstractExpressionTests {
 	 * Scenario: using your own root context object
 	 */
 	@Test
-	void testScenario_UsingADifferentRootContextObject() {
+	void usingADifferentRootContextObject() {
 		// Create a parser
 		SpelExpressionParser parser = new SpelExpressionParser();
 		// Use the standard evaluation context
@@ -151,7 +140,7 @@ class ExpressionLanguageScenarioTests extends AbstractExpressionTests {
 	 * Scenario: using your own java methods and calling them from the expression
 	 */
 	@Test
-	void testScenario_RegisteringJavaMethodsAsFunctionsAndCallingThem() throws Exception {
+	void registeringJavaMethodsAsFunctionsAndCallingThem() throws Exception {
 		// Create a parser
 		SpelExpressionParser parser = new SpelExpressionParser();
 		// Use the standard evaluation context
@@ -167,7 +156,7 @@ class ExpressionLanguageScenarioTests extends AbstractExpressionTests {
 	 * Scenario: looking up your own MethodHandles and calling them from the expression
 	 */
 	@Test
-	void testScenario_RegisteringJavaMethodsAsMethodHandlesAndCallingThem() throws Exception {
+	void registeringJavaMethodsAsMethodHandlesAndCallingThem() throws Exception {
 		// Create a parser
 		SpelExpressionParser parser = new SpelExpressionParser();
 		//this.context is already populated with all relevant MethodHandle examples
@@ -201,7 +190,7 @@ class ExpressionLanguageScenarioTests extends AbstractExpressionTests {
 	 * Scenario: add a property resolver that will get called in the resolver chain, this one only supports reading.
 	 */
 	@Test
-	void testScenario_AddingYourOwnPropertyResolvers_1() {
+	void addingYourOwnPropertyResolvers_1() {
 		// Create a parser
 		SpelExpressionParser parser = new SpelExpressionParser();
 		// Use the standard evaluation context
@@ -217,7 +206,7 @@ class ExpressionLanguageScenarioTests extends AbstractExpressionTests {
 	}
 
 	@Test
-	void testScenario_AddingYourOwnPropertyResolvers_2() {
+	void addingYourOwnPropertyResolvers_2() {
 		// Create a parser
 		SpelExpressionParser parser = new SpelExpressionParser();
 		// Use the standard evaluation context
@@ -243,7 +232,7 @@ class ExpressionLanguageScenarioTests extends AbstractExpressionTests {
 
 
 	/**
-	 * Regardless of the current context object, or root context object, this resolver can tell you what colour a fruit is !
+	 * Regardless of the current context object, or root context object, this resolver can tell you what color a fruit is !
 	 * It only supports property reading, not writing.  To support writing it would need to override canWrite() and write()
 	 */
 	private static class FruitColourAccessor implements PropertyAccessor {
@@ -284,7 +273,7 @@ class ExpressionLanguageScenarioTests extends AbstractExpressionTests {
 
 
 	/**
-	 * Regardless of the current context object, or root context object, this resolver can tell you what colour a vegetable is !
+	 * Regardless of the current context object, or root context object, this resolver can tell you what color a vegetable is !
 	 * It only supports property reading, not writing.
 	 */
 	private static class VegetableColourAccessor implements PropertyAccessor {

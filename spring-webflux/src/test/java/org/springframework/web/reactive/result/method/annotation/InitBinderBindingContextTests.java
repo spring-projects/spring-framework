@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.result.method.annotation;
@@ -62,6 +51,7 @@ class InitBinderBindingContextTests {
 
 
 	@Test
+	@SuppressWarnings("removal")
 	void createBinder() throws Exception {
 		MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/"));
 		BindingContext context = createBindingContext("initBinder", WebDataBinder.class);
@@ -84,6 +74,7 @@ class InitBinderBindingContextTests {
 	}
 
 	@Test
+	@SuppressWarnings("removal")
 	void createBinderWithAttrName() throws Exception {
 		MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/"));
 		BindingContext context = createBindingContext("initBinderWithAttributeName", WebDataBinder.class);
@@ -94,6 +85,7 @@ class InitBinderBindingContextTests {
 	}
 
 	@Test
+	@SuppressWarnings("removal")
 	void createBinderWithAttrNameNoMatch() throws Exception {
 		MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/"));
 		BindingContext context = createBindingContext("initBinderWithAttributeName", WebDataBinder.class);
@@ -103,6 +95,7 @@ class InitBinderBindingContextTests {
 	}
 
 	@Test
+	@SuppressWarnings("removal")
 	void createBinderNullAttrName() throws Exception {
 		MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/"));
 		BindingContext context = createBindingContext("initBinderWithAttributeName", WebDataBinder.class);
@@ -119,6 +112,7 @@ class InitBinderBindingContextTests {
 	}
 
 	@Test
+	@SuppressWarnings("removal")
 	void createBinderTypeConversion() throws Exception {
 		MockServerHttpRequest request = MockServerHttpRequest.get("/path?requestParam=22").build();
 		MockServerWebExchange exchange = MockServerWebExchange.from(request);
@@ -215,7 +209,9 @@ class InitBinderBindingContextTests {
 		MockServerWebExchange exchange = MockServerWebExchange.from(request);
 
 		BindingContext context = createBindingContext("initBinderWithAttributeName", WebDataBinder.class);
-		ExtendedWebExchangeDataBinder binder = (ExtendedWebExchangeDataBinder) context.createDataBinder(exchange, null, "", null);
+		org.springframework.web.reactive.result.ExtendedWebExchangeDataBinder binder =
+				(org.springframework.web.reactive.result.ExtendedWebExchangeDataBinder)
+						context.createDataBinder(exchange, null, "", null);
 		binder.addHeaderPredicate(name -> !name.equalsIgnoreCase("Another-Int-Array"));
 
 		Map<String, Object> map = binder.getValuesToBind(exchange).block();
@@ -233,7 +229,9 @@ class InitBinderBindingContextTests {
 		MockServerWebExchange exchange = MockServerWebExchange.from(request);
 
 		BindingContext context = createBindingContext("initBinderWithAttributeName", WebDataBinder.class);
-		ExtendedWebExchangeDataBinder binder = (ExtendedWebExchangeDataBinder) context.createDataBinder(exchange, null, "", null);
+		org.springframework.web.reactive.result.ExtendedWebExchangeDataBinder binder =
+				(org.springframework.web.reactive.result.ExtendedWebExchangeDataBinder)
+						context.createDataBinder(exchange, null, "", null);
 
 		Map<String, Object> map = binder.getValuesToBind(exchange).block();
 		assertThat(map).isEmpty();
@@ -256,11 +254,13 @@ class InitBinderBindingContextTests {
 	private static class InitBinderHandler {
 
 		@InitBinder
+		@SuppressWarnings("removal")
 		public void initBinder(WebDataBinder dataBinder) {
 			dataBinder.setDisallowedFields("id");
 		}
 
 		@InitBinder(value="foo")
+		@SuppressWarnings("removal")
 		public void initBinderWithAttributeName(WebDataBinder dataBinder) {
 			dataBinder.setDisallowedFields("id");
 		}
@@ -271,6 +271,7 @@ class InitBinderBindingContextTests {
 		}
 
 		@InitBinder
+		@SuppressWarnings("removal")
 		public void initBinderTypeConversion(WebDataBinder dataBinder, @RequestParam int requestParam) {
 			dataBinder.setDisallowedFields("requestParam-" + requestParam);
 		}

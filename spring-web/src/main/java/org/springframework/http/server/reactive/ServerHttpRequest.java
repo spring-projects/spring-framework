@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.server.reactive;
@@ -146,8 +135,9 @@ public interface ServerHttpRequest extends HttpRequest, ReactiveHttpInputMessage
 		 * contextPath} and it must match the start of the path of the URI of
 		 * the request. That means changing the contextPath, implies also
 		 * changing the path via {@link #path(String)}.
+		 * <p>Use {@code null} to clear the context path.
 		 */
-		Builder contextPath(String contextPath);
+		Builder contextPath(@Nullable String contextPath);
 
 		/**
 		 * Set or override the specified header values under the given name.
@@ -183,6 +173,12 @@ public interface ServerHttpRequest extends HttpRequest, ReactiveHttpInputMessage
 		 * @since 5.3
 		 */
 		Builder remoteAddress(InetSocketAddress remoteAddress);
+
+		/**
+		 * Set the address of the local client.
+		 * @since 7.0
+		 */
+		Builder localAddress(InetSocketAddress localAddress);
 
 		/**
 		 * Build a {@link ServerHttpRequest} decorator with the mutated properties.

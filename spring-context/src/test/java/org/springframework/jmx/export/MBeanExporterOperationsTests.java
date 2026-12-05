@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jmx.export;
@@ -39,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 class MBeanExporterOperationsTests extends AbstractMBeanServerTests {
 
 	@Test
-	void testRegisterManagedResourceWithUserSuppliedObjectName() throws Exception {
+	void registerManagedResourceWithUserSuppliedObjectName() throws Exception {
 		ObjectName objectName = ObjectNameManager.getInstance("spring:name=Foo");
 
 		JmxTestBean bean = new JmxTestBean();
@@ -54,7 +43,7 @@ class MBeanExporterOperationsTests extends AbstractMBeanServerTests {
 	}
 
 	@Test
-	void testRegisterExistingMBeanWithUserSuppliedObjectName() throws Exception {
+	void registerExistingMBeanWithUserSuppliedObjectName() throws Exception {
 		ObjectName objectName = ObjectNameManager.getInstance("spring:name=Foo");
 		ModelMBeanInfo info = new ModelMBeanInfoSupport("myClass", "myDescription", null, null, null, null);
 		RequiredModelMBean bean = new RequiredModelMBean(info);
@@ -68,7 +57,36 @@ class MBeanExporterOperationsTests extends AbstractMBeanServerTests {
 	}
 
 	@Test
-	void testRegisterManagedResourceWithGeneratedObjectName() throws Exception {
+	void registerManagedResourceWithUserSuppliedBeanKey() throws Exception {
+		ObjectName objectName = ObjectNameManager.getInstance("spring:name=Foo");
+
+		JmxTestBean bean = new JmxTestBean();
+		bean.setName("Rob Harrop");
+
+		MBeanExporter exporter = new MBeanExporter();
+		exporter.setServer(getServer());
+		exporter.registerManagedResource(bean, "spring:name=Foo");
+
+		String name = (String) getServer().getAttribute(objectName, "Name");
+		assertThat(bean.getName()).as("Incorrect name on MBean").isEqualTo(name);
+	}
+
+	@Test
+	void registerExistingMBeanWithUserSuppliedBeanKey() throws Exception {
+		ObjectName objectName = ObjectNameManager.getInstance("spring:name=Foo");
+		ModelMBeanInfo info = new ModelMBeanInfoSupport("myClass", "myDescription", null, null, null, null);
+		RequiredModelMBean bean = new RequiredModelMBean(info);
+
+		MBeanExporter exporter = new MBeanExporter();
+		exporter.setServer(getServer());
+		exporter.registerManagedResource(bean, "spring:name=Foo");
+
+		MBeanInfo infoFromServer = getServer().getMBeanInfo(objectName);
+		assertThat(infoFromServer).isEqualTo(info);
+	}
+
+	@Test
+	void registerManagedResourceWithGeneratedObjectName() throws Exception {
 		final ObjectName objectNameTemplate = ObjectNameManager.getInstance("spring:type=Test");
 
 		MBeanExporter exporter = new MBeanExporter();
@@ -89,7 +107,7 @@ class MBeanExporterOperationsTests extends AbstractMBeanServerTests {
 	}
 
 	@Test
-	void testRegisterManagedResourceWithGeneratedObjectNameWithoutUniqueness() throws Exception {
+	void registerManagedResourceWithGeneratedObjectNameWithoutUniqueness() throws Exception {
 		final ObjectName objectNameTemplate = ObjectNameManager.getInstance("spring:type=Test");
 
 		MBeanExporter exporter = new MBeanExporter();

@@ -1,22 +1,12 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
 
 import java.beans.PropertyChangeEvent;
+import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.Collections;
@@ -45,6 +35,7 @@ import org.springframework.validation.MapBindingResult;
 import org.springframework.validation.method.MethodValidationException;
 import org.springframework.validation.method.MethodValidationResult;
 import org.springframework.web.ErrorResponse;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -60,6 +51,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.context.support.StaticWebApplicationContext;
+import org.springframework.web.filter.ServerHttpObservationFilter;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -67,6 +59,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.DispatcherServlet;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.mvc.ObservedExchange;
 import org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.testfixture.http.MockHttpInputMessage;
@@ -97,22 +90,21 @@ class ResponseEntityExceptionHandlerTests {
 	private WebRequest request = new ServletWebRequest(this.servletRequest, this.servletResponse);
 
 
-	@SuppressWarnings("unchecked")
 	@Test
 	void supportsAllDefaultHandlerExceptionResolverExceptionTypes() throws Exception {
-
 		ExceptionHandler annotation = ResponseEntityExceptionHandler.class
 				.getMethod("handleException", Exception.class, WebRequest.class)
 				.getAnnotation(ExceptionHandler.class);
+		Class<?>[] exceptionTypes = annotation.value();
 
 		Arrays.stream(DefaultHandlerExceptionResolver.class.getDeclaredMethods())
 				.filter(method -> method.getName().startsWith("handle") && (method.getParameterCount() == 4))
 				.filter(method -> !method.getName().equals("handleErrorResponse"))
 				.filter(method -> !method.getName().equals("handleDisconnectedClientException"))
 				.map(method -> method.getParameterTypes()[0])
-				.forEach(exceptionType -> assertThat(annotation.value())
+				.forEach(exceptionType -> assertThat(exceptionTypes)
 						.as("@ExceptionHandler is missing declaration for " + exceptionType.getName())
-						.contains((Class<Exception>) exceptionType));
+						.contains(exceptionType));
 	}
 
 	@Test
@@ -147,6 +139,22 @@ class ResponseEntityExceptionHandlerTests {
 		assertThat(headers.getFirst(HttpHeaders.ACCEPT)).isEqualTo("application/atom+xml, application/xml");
 		assertThat(headers.getFirst(HttpHeaders.ACCEPT)).isEqualTo("application/atom+xml, application/xml");
 		assertThat(headers.getFirst(HttpHeaders.ACCEPT_PATCH)).isEqualTo("application/atom+xml, application/xml");
+	}
+
+	@Test
+	void queryHttpMediaTypeNotSupported() {
+		this.servletRequest = new MockHttpServletRequest("QUERY", "/");
+		this.request = new ServletWebRequest(this.servletRequest, this.servletResponse);
+
+		ResponseEntity<Object> entity = testException(
+				new HttpMediaTypeNotSupportedException(
+						MediaType.APPLICATION_JSON,
+						List.of(MediaType.APPLICATION_ATOM_XML, MediaType.APPLICATION_XML),
+						HttpMethod.QUERY));
+
+		HttpHeaders headers = entity.getHeaders();
+		assertThat(headers.getFirst(HttpHeaders.ACCEPT)).isEqualTo("application/atom+xml, application/xml");
+		assertThat(headers.getFirst(HttpHeaders.ACCEPT_QUERY)).isEqualTo("application/atom+xml, application/xml");
 	}
 
 	@Test
@@ -204,7 +212,7 @@ class ResponseEntityExceptionHandlerTests {
 	}
 
 	@Test // gh-30300
-	public void reasonAsDetailShouldBeUpdatedViaMessageSource() {
+	void reasonAsDetailShouldBeUpdatedViaMessageSource() {
 
 		Locale locale = Locale.UK;
 		LocaleContextHolder.setLocale(locale);
@@ -246,7 +254,7 @@ class ResponseEntityExceptionHandlerTests {
 			StaticMessageSource messageSource = new StaticMessageSource();
 			messageSource.addMessage(
 					ErrorResponse.getDefaultDetailMessageCode(TypeMismatchException.class, null), locale,
-					"Failed to set {0} to value: {1}");
+					"Failed to set {0} to value: {1} for type {2}");
 
 			this.exceptionHandler.setMessageSource(messageSource);
 
@@ -254,7 +262,7 @@ class ResponseEntityExceptionHandlerTests {
 					new TypeMismatchException(new PropertyChangeEvent(this, "name", "John", "James"), String.class));
 
 			ProblemDetail body = (ProblemDetail) entity.getBody();
-			assertThat(body.getDetail()).isEqualTo("Failed to set name to value: James");
+			assertThat(body.getDetail()).isEqualTo("Failed to set name to value: James for type String");
 		}
 		finally {
 			LocaleContextHolder.resetLocaleContext();
@@ -262,7 +270,7 @@ class ResponseEntityExceptionHandlerTests {
 	}
 
 	@Test
-	public void httpMessageNotReadable() {
+	void httpMessageNotReadable() {
 		testException(new HttpMessageNotReadableException("message", new MockHttpInputMessage(new byte[0])));
 	}
 
@@ -306,7 +314,7 @@ class ResponseEntityExceptionHandlerTests {
 
 	@Test
 	void noResourceFoundException() {
-		testException(new NoResourceFoundException(HttpMethod.GET, "/resource"));
+		testException(new NoResourceFoundException(HttpMethod.GET, "/context/resource", "/resource"));
 	}
 
 	@Test
@@ -319,6 +327,59 @@ class ResponseEntityExceptionHandlerTests {
 		AsyncRequestNotUsableException ex = new AsyncRequestNotUsableException("simulated failure");
 		ResponseEntity<Object> entity = this.exceptionHandler.handleException(ex, this.request);
 		assertThat(entity).isNull();
+	}
+
+	@Test
+	void serverErrorIsRecordedOnObservation() throws Exception {
+		HttpMessageNotWritableException ex = new HttpMessageNotWritableException("simulated failure");
+
+		ObservedExchange<ResponseEntity<Object>> exchange = observe(ex);
+		assertThat(exchange.result().getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+		assertThat(exchange.error()).isSameAs(ex);
+	}
+
+	@Test
+	void serverErrorResponseIsRecordedOnObservation() throws Exception {
+		ErrorResponseException ex = new ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE);
+
+		assertThat(observe(ex).error()).isSameAs(ex);
+	}
+
+	@Test
+	void clientErrorIsNotRecordedOnObservation() throws Exception {
+
+		assertThat(observe(new TypeMismatchException("foo", String.class)).error()).isNull();
+	}
+
+	@Test
+	void clientErrorResponseIsNotRecordedOnObservation() throws Exception {
+
+		assertThat(observe(new ErrorResponseException(HttpStatus.CONFLICT)).error()).isNull();
+	}
+
+	@Test
+	void asyncRequestNotUsableIsNotRecordedOnObservation() throws Exception {
+		AsyncRequestNotUsableException ex = new AsyncRequestNotUsableException("simulated failure");
+
+		ObservedExchange<ResponseEntity<Object>> exchange = ObservedExchange.observe(this.servletRequest,
+				this.servletResponse, () -> this.exceptionHandler.handleException(ex, this.request));
+		assertThat(exchange.result()).isNull();
+		assertThat(exchange.error()).isNull();
+	}
+
+	@Test
+	void writeFailureFromLostConnectionIsRecordedOnObservation() throws Exception {
+		HttpMessageNotWritableException ex =
+				new HttpMessageNotWritableException("simulated failure", new IOException("Broken pipe"));
+
+		// same as DefaultHandlerExceptionResolver, which cannot tell a lost client from a lost remote connection
+		assertThat(observe(ex).error()).isSameAs(ex);
+	}
+
+	@Test
+	void serverErrorWithoutObservation() {
+		testException(new HttpMessageNotWritableException("simulated failure"));
+		assertThat(ServerHttpObservationFilter.findObservationContext(this.servletRequest)).isEmpty();
 	}
 
 	@Test
@@ -399,13 +460,15 @@ class ResponseEntityExceptionHandlerTests {
 			servlet.service(this.servletRequest, this.servletResponse);
 		}
 		catch (ServletException ex) {
-			boolean condition1 = ex.getCause() instanceof IllegalStateException;
-			assertThat(condition1).isTrue();
-			boolean condition = ex.getCause().getCause() instanceof ServletRequestBindingException;
-			assertThat(condition).isTrue();
+			assertThat(ex.getCause()).isInstanceOf(IllegalStateException.class);
+			assertThat(ex.getCause().getCause()).isInstanceOf(ServletRequestBindingException.class);
 		}
 	}
 
+
+	private ObservedExchange<ResponseEntity<Object>> observe(Exception ex) throws Exception {
+		return ObservedExchange.observe(this.servletRequest, this.servletResponse, () -> testException(ex));
+	}
 
 	private ResponseEntity<Object> testException(Exception ex) {
 		try {

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.client;
@@ -34,20 +23,22 @@ import org.springframework.util.Assert;
 
 /**
  * Factory to manage Reactor Netty resources, i.e. {@link LoopResources} for
- * event loop threads, and {@link ConnectionProvider} for the connection pool,
+ * event loop threads and {@link ConnectionProvider} for the connection pool,
  * within the lifecycle of a Spring {@code ApplicationContext}.
  *
  * <p>This factory implements {@link SmartLifecycle} and is expected typically
  * to be declared as a Spring-managed bean.
  *
- * <p>Notice that after a {@link SmartLifecycle} stop/restart, new instances of
+ * <p>Note that after a {@link SmartLifecycle} stop/restart, new instances of
  * the configured {@link LoopResources} and {@link ConnectionProvider} are
- * created, so any references to those should be updated.
+ * created, so any references to those should be updated. However, this factory
+ * does not participate in {@linkplain #isPauseable() pause} scenarios.
  *
  * @author Rossen Stoyanchev
  * @author Brian Clozel
  * @author Sebastien Deleuze
  * @author Juergen Hoeller
+ * @author Sam Brannen
  * @since 6.1
  */
 public class ReactorResourceFactory
@@ -326,6 +317,16 @@ public class ReactorResourceFactory
 	@Override
 	public boolean isRunning() {
 		return this.running;
+	}
+
+	/**
+	 * Returns {@code false} to indicate that a {@code ReactorResourceFactory}
+	 * should be skipped in a pause scenario.
+	 * @since 7.0
+	 */
+	@Override
+	public boolean isPauseable() {
+		return false;
 	}
 
 	@Override

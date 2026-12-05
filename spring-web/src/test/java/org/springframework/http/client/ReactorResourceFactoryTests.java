@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.client;
@@ -38,6 +27,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
  * @author Rossen Stoyanchev
  * @author Sebastien Deleuze
  * @author Juergen Hoeller
+ * @author Sam Brannen
  */
 class ReactorResourceFactoryTests {
 
@@ -157,7 +147,7 @@ class ReactorResourceFactoryTests {
 	}
 
 	@Test
-	void restartWithGlobalResources() {
+	void stopAndStartWithGlobalResources() {
 		this.resourceFactory.setUseGlobalResources(true);
 		this.resourceFactory.start();
 		this.resourceFactory.stop();
@@ -174,7 +164,7 @@ class ReactorResourceFactoryTests {
 	}
 
 	@Test
-	void restartWithLocalResources() {
+	void stopAndStartWithLocalResources() {
 		this.resourceFactory.setUseGlobalResources(false);
 		this.resourceFactory.start();
 		this.resourceFactory.stop();
@@ -197,7 +187,7 @@ class ReactorResourceFactoryTests {
 	}
 
 	@Test
-	void restartWithExternalResources() {
+	void stopAndStartWithExternalResources() {
 		this.resourceFactory.setUseGlobalResources(false);
 		this.resourceFactory.setConnectionProvider(this.connectionProvider);
 		this.resourceFactory.setLoopResources(this.loopResources);
@@ -220,7 +210,7 @@ class ReactorResourceFactoryTests {
 	}
 
 	@Test
-	void restartWithinApplicationContext() {
+	void stopAndStartWithinApplicationContext() {
 		GenericApplicationContext context = new GenericApplicationContext();
 		context.registerBean(ReactorResourceFactory.class);
 		context.refresh();
@@ -241,9 +231,42 @@ class ReactorResourceFactoryTests {
 		assertThat(resourceFactory.getConnectionProvider()).isSameAs(globalResources);
 		assertThat(resourceFactory.getLoopResources()).isSameAs(globalResources);
 		assertThat(globalResources.isDisposed()).isFalse();
+
+		context.close();
+		assertThat(resourceFactory.isRunning()).isFalse();
+		assertThat(globalResources.isDisposed()).isTrue();
+	}
+
+	@Test  // gh-35585
+	void pauseAndRestartWithinApplicationContext() {
+		GenericApplicationContext context = new GenericApplicationContext();
+		context.registerBean(ReactorResourceFactory.class);
+		context.refresh();
+
+		ReactorResourceFactory resourceFactory = context.getBean(ReactorResourceFactory.class);
+		assertThat(resourceFactory.isRunning()).isTrue();
+
+		HttpResources globalResources = HttpResources.get();
+		assertThat(resourceFactory.getConnectionProvider()).isSameAs(globalResources);
+		assertThat(resourceFactory.getLoopResources()).isSameAs(globalResources);
+		assertThat(globalResources.isDisposed()).isFalse();
+
+		context.pause();
+		globalResources = HttpResources.get();
+		assertThat(resourceFactory.isRunning()).isTrue();
+		assertThat(resourceFactory.getConnectionProvider()).isSameAs(globalResources);
+		assertThat(resourceFactory.getLoopResources()).isSameAs(globalResources);
+		assertThat(globalResources.isDisposed()).isFalse();
+
+		context.restart();
+		globalResources = HttpResources.get();
+		assertThat(resourceFactory.isRunning()).isTrue();
+		assertThat(resourceFactory.getConnectionProvider()).isSameAs(globalResources);
+		assertThat(resourceFactory.getLoopResources()).isSameAs(globalResources);
 		assertThat(globalResources.isDisposed()).isFalse();
 
 		context.close();
+		assertThat(resourceFactory.isRunning()).isFalse();
 		assertThat(globalResources.isDisposed()).isTrue();
 	}
 

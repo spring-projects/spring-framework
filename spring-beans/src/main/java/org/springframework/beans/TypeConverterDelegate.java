@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans;
@@ -295,8 +284,13 @@ class TypeConverterDelegate {
 				ClassLoader cl = this.targetObject.getClass().getClassLoader();
 				try {
 					Class<?> enumValueType = ClassUtils.forName(enumType, cl);
-					Field enumField = enumValueType.getField(fieldName);
-					convertedValue = enumField.get(null);
+					if (enumValueType.isEnum()) {
+						Field enumField = enumValueType.getField(fieldName);
+						convertedValue = enumField.get(null);
+					}
+					else if (logger.isTraceEnabled()) {
+						logger.trace("Specified enum class [" + enumType + "] is not a Java enum");
+					}
 				}
 				catch (ClassNotFoundException ex) {
 					if (logger.isTraceEnabled()) {
@@ -313,8 +307,7 @@ class TypeConverterDelegate {
 
 		if (convertedValue == currentConvertedValue) {
 			// Try field lookup as fallback: for Java enum or custom enum
-			// with values defined as static fields. Resulting value still needs
-			// to be checked, hence we don't return it right away.
+			// with values defined as static fields.
 			try {
 				Field enumField = requiredType.getField(trimmedValue);
 				ReflectionUtils.makeAccessible(enumField);

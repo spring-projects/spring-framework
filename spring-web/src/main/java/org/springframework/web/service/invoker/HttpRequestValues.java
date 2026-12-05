@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.service.invoker;
@@ -27,6 +16,7 @@ import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.core.MethodParameter;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -126,7 +116,7 @@ public class HttpRequestValues {
 	/**
 	 * Return the {@link UriBuilderFactory} to expand
 	 * the {@link HttpRequestValues#uriTemplate} and {@link #getUriVariables()} with.
-	 * <p>The {@link UriBuilderFactory} is passed into the HTTP interface method
+	 * <p>The {@link UriBuilderFactory} is passed into the HTTP Service client method
 	 * in order to override the UriBuilderFactory (and its baseUrl) used by the
 	 * underlying client.
 	 * @since 6.1
@@ -240,11 +230,12 @@ public class HttpRequestValues {
 		 * Invoked after argument resolvers have been called, and before the
 		 * {@link HttpRequestValues} is built.
 		 * @param method the {@code @HttpExchange} method
+		 * @param parameters provides access to method parameter information
 		 * @param arguments the raw argument values to the method
 		 * @param builder the builder to add request values too; the builder
 		 * also exposes method {@link Metadata} from the {@code HttpExchange} method.
 		 */
-		void process(Method method, @Nullable Object[] arguments, Builder builder);
+		void process(Method method, MethodParameter[] parameters, @Nullable Object[] arguments, Builder builder);
 
 	}
 

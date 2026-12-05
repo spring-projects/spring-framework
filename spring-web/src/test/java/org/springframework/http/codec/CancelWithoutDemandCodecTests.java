@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec;
@@ -65,7 +54,7 @@ class CancelWithoutDemandCodecTests {
 
 
 	@Test // gh-22107
-	public void cancelWithEncoderHttpMessageWriterAndSingleValue() {
+	void cancelWithEncoderHttpMessageWriterAndSingleValue() {
 		CharSequenceEncoder encoder = CharSequenceEncoder.allMimeTypes();
 		HttpMessageWriter<CharSequence> writer = new EncoderHttpMessageWriter<>(encoder);
 		CancellingOutputMessage outputMessage = new CancellingOutputMessage(this.bufferFactory);
@@ -75,7 +64,7 @@ class CancelWithoutDemandCodecTests {
 	}
 
 	@Test // gh-22107
-	public void cancelWithJackson() {
+	void cancelWithJackson() {
 		JacksonJsonEncoder encoder = new JacksonJsonEncoder();
 
 		Flux<DataBuffer> flux = encoder.encode(Flux.just(new Pojo("foofoo", "barbar"), new Pojo("bar", "baz")),
@@ -88,7 +77,7 @@ class CancelWithoutDemandCodecTests {
 	}
 
 	@Test // gh-22107
-	public void cancelWithJaxb2() {
+	void cancelWithJaxb2() {
 		Jaxb2XmlEncoder encoder = new Jaxb2XmlEncoder();
 
 		Flux<DataBuffer> flux = encoder.encode(Mono.just(new Pojo("foo", "bar")),
@@ -101,7 +90,7 @@ class CancelWithoutDemandCodecTests {
 	}
 
 	@Test // gh-22543
-	public void cancelWithProtobufEncoder() {
+	void cancelWithProtobufEncoder() {
 		ProtobufEncoder encoder = new ProtobufEncoder();
 		Msg msg = Msg.newBuilder().setFoo("Foo").setBlah(SecondMsg.newBuilder().setBlah(123).build()).build();
 
@@ -115,7 +104,7 @@ class CancelWithoutDemandCodecTests {
 	}
 
 	@Test // gh-22731
-	public void cancelWithProtobufDecoder() {
+	void cancelWithProtobufDecoder() {
 		ProtobufDecoder decoder = new ProtobufDecoder();
 
 		Mono<DataBuffer> input = Mono.fromCallable(() -> {
@@ -134,7 +123,7 @@ class CancelWithoutDemandCodecTests {
 	}
 
 	@Test // gh-22107
-	public void cancelWithMultipartContent() {
+	void cancelWithMultipartContent() {
 		MultipartBodyBuilder builder = new MultipartBodyBuilder();
 		builder.part("part1", "value1");
 		builder.part("part2", "value2");
@@ -148,7 +137,7 @@ class CancelWithoutDemandCodecTests {
 	}
 
 	@Test // gh-22107
-	public void cancelWithSse() {
+	void cancelWithSse() {
 		ServerSentEvent<?> event = ServerSentEvent.builder().data("bar").id("c42").event("foo").build();
 		ServerSentEventHttpMessageWriter writer = new ServerSentEventHttpMessageWriter(new JacksonJsonEncoder());
 		CancellingOutputMessage outputMessage = new CancellingOutputMessage(this.bufferFactory);

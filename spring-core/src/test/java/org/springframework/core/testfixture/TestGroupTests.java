@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.testfixture;
@@ -20,6 +9,8 @@ import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
 
+import org.assertj.core.api.Assumptions;
+import org.assertj.core.configuration.PreferredAssumptionException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,7 +20,7 @@ import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.springframework.core.testfixture.TestGroup.LONG_RUNNING;
 
 /**
@@ -41,6 +32,10 @@ import static org.springframework.core.testfixture.TestGroup.LONG_RUNNING;
 class TestGroupTests {
 
 	private static final String TEST_GROUPS_SYSTEM_PROPERTY = "testGroups";
+
+	static {
+		Assumptions.setPreferredAssumptionException(PreferredAssumptionException.JUNIT5);
+	}
 
 
 	private String originalTestGroups;
@@ -114,8 +109,9 @@ class TestGroupTests {
 	 */
 	private static void assumeGroup(TestGroup group) {
 		Set<TestGroup> testGroups = TestGroup.loadTestGroups();
-		assumeTrue(testGroups.contains(group),
-			() -> "Requires inactive test group " + group + "; active test groups: " + testGroups);
+		assumeThat(testGroups)
+			.as(() -> "Requires inactive test group " + group + "; active test groups: " + testGroups)
+			.contains(group);
 	}
 
 }

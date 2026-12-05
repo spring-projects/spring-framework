@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.config;
@@ -63,7 +52,7 @@ class AnnotationDrivenBeanDefinitionParserTests {
 	private final GenericWebApplicationContext appContext = new GenericWebApplicationContext();
 
 	@Test
-	void testMessageCodesResolver() {
+	void messageCodesResolver() {
 		loadBeanDefinitions("mvc-config-message-codes-resolver.xml");
 		RequestMappingHandlerAdapter adapter = this.appContext.getBean(RequestMappingHandlerAdapter.class);
 		assertThat(adapter).isNotNull();
@@ -77,7 +66,7 @@ class AnnotationDrivenBeanDefinitionParserTests {
 
 	@SuppressWarnings("removal")
 	@Test
-	public void testPathMatchingConfiguration() {
+	void pathMatchingConfiguration() {
 		loadBeanDefinitions("mvc-config-path-matching.xml");
 		RequestMappingHandlerMapping hm = this.appContext.getBean(RequestMappingHandlerMapping.class);
 		assertThat(hm).isNotNull();
@@ -87,7 +76,7 @@ class AnnotationDrivenBeanDefinitionParserTests {
 	}
 
 	@Test
-	void testMessageConverters() {
+	void messageConverters() {
 		loadBeanDefinitions("mvc-config-message-converters.xml");
 		verifyMessageConverters(this.appContext.getBean(RequestMappingHandlerAdapter.class), true);
 		verifyMessageConverters(this.appContext.getBean(ExceptionHandlerExceptionResolver.class), true);
@@ -96,14 +85,14 @@ class AnnotationDrivenBeanDefinitionParserTests {
 	}
 
 	@Test
-	void testMessageConvertersWithoutDefaultRegistrations() {
+	void messageConvertersWithoutDefaultRegistrations() {
 		loadBeanDefinitions("mvc-config-message-converters-defaults-off.xml");
 		verifyMessageConverters(this.appContext.getBean(RequestMappingHandlerAdapter.class), false);
 		verifyMessageConverters(this.appContext.getBean(ExceptionHandlerExceptionResolver.class), false);
 	}
 
 	@Test
-	void testArgumentResolvers() {
+	void argumentResolvers() {
 		loadBeanDefinitions("mvc-config-argument-resolvers.xml");
 		testArgumentResolvers(this.appContext.getBean(RequestMappingHandlerAdapter.class));
 		testArgumentResolvers(this.appContext.getBean(ExceptionHandlerExceptionResolver.class));
@@ -124,7 +113,7 @@ class AnnotationDrivenBeanDefinitionParserTests {
 	}
 
 	@Test
-	void testReturnValueHandlers() {
+	void returnValueHandlers() {
 		loadBeanDefinitions("mvc-config-return-value-handlers.xml");
 		testReturnValueHandlers(this.appContext.getBean(RequestMappingHandlerAdapter.class));
 		testReturnValueHandlers(this.appContext.getBean(ExceptionHandlerExceptionResolver.class));

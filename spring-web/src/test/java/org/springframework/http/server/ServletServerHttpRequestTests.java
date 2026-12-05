@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.server;
@@ -22,6 +11,8 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -164,6 +155,21 @@ class ServletServerHttpRequestTests {
 		mockRequest.setContentType("*/*");
 		mockRequest.removeHeader("Content-Type");
 		assertThat(request.getHeaders().isEmpty()).as("Invalid content-type should not raise exception").isTrue();
+	}
+
+	@Test // gh-36426
+	void getHeadersWithCharacterEncoding() {
+		mockRequest.setContentType("application/x-www-form-urlencoded");
+		HttpServletRequest wrapper = new HttpServletRequestWrapper(mockRequest) {
+			@Override
+			public String getCharacterEncoding() {
+				return StandardCharsets.ISO_8859_1.name();
+			}
+		};
+
+		HttpHeaders headers = new ServletServerHttpRequest(wrapper).getHeaders();
+		assertThat(headers.getContentType()).isEqualTo(
+				new MediaType(MediaType.APPLICATION_FORM_URLENCODED, StandardCharsets.ISO_8859_1));
 	}
 
 	@Test

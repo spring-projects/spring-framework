@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.io;
@@ -37,10 +26,10 @@ import java.util.Base64;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
-import okhttp3.mockwebserver.Dispatcher;
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
+import mockwebserver3.Dispatcher;
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -55,6 +44,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
 
 /**
  * Tests for various {@link Resource} implementations.
@@ -269,6 +260,60 @@ class ResourceTests {
 		}
 
 		@Test
+		void isReadableChecksExistsFirst() {
+			AtomicBoolean existsCalled = new AtomicBoolean();
+			AtomicBoolean canReadCalled = new AtomicBoolean();
+			File file = new File("/dev/my.txt") {
+				@Override
+				public boolean exists() {
+					existsCalled.set(true);
+					return false;
+				}
+				@Override
+				public boolean canRead() {
+					canReadCalled.set(true);
+					return false;
+				}
+			};
+			Resource resource = new FileSystemResource(file);
+			assertThat(resource.isReadable()).isFalse();
+			assertThat(existsCalled).isTrue();
+			assertThat(canReadCalled).isFalse();
+		}
+
+		@Test
+		void isReadableChecksCanReadAfterExists() {
+			AtomicBoolean existsCalled = new AtomicBoolean();
+			AtomicBoolean canReadCalled = new AtomicBoolean();
+			File file = new File("/dev/my.txt") {
+				@Override
+				public boolean exists() {
+					existsCalled.set(true);
+					return true;
+				}
+				@Override
+				public boolean canRead() {
+					canReadCalled.set(true);
+					return false;
+				}
+			};
+			Resource resource = new FileSystemResource(file);
+			assertThat(resource.isReadable()).isFalse();
+			assertThat(existsCalled).isTrue();
+			assertThat(canReadCalled).isTrue();
+		}
+
+		@Test
+		void getFilePath() throws Exception {
+			Path path = mock();
+			given(path.normalize()).willReturn(path);
+			given(path.toFile()).willThrow(new UnsupportedOperationException());
+			Resource resource = new FileSystemResource(path);
+			assertThat(resource.getFilePath()).isSameAs(path);
+			assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(resource::getFile);
+		}
+
+		@Test
 		void readableChannelProvidesContent() throws Exception {
 			Resource resource = new FileSystemResource(getClass().getResource("ResourceTests.class").getFile());
 			try (ReadableByteChannel channel = resource.readableChannel()) {
@@ -329,6 +374,7 @@ class ResourceTests {
 		}
 
 		@Test
+		@SuppressWarnings("deprecation")  // for deprecated URL constructor on JDK 20
 		void filenameIsExtractedFromURL() throws Exception {
 			assertThat(new UrlResource(new URL("file:test?argh")).getFilename()).isEqualTo("test");
 			assertThat(new UrlResource(new URL("file:/test?argh")).getFilename()).isEqualTo("test");
@@ -419,7 +465,7 @@ class ResourceTests {
 			assertThat(resource.exists()).isTrue();
 			RecordedRequest request = this.server.takeRequest();
 			assertThat(request.getMethod()).isEqualTo("HEAD");
-			assertThat(request.getHeader("Framework-Name")).isEqualTo("Spring");
+			assertThat(request.getHeaders().get("Framework-Name")).isEqualTo("Spring");
 		}
 
 		@Test
@@ -429,7 +475,7 @@ class ResourceTests {
 			assertThat(resource.exists()).isTrue();
 			RecordedRequest request = this.server.takeRequest();
 			assertThat(request.getMethod()).isEqualTo("HEAD");
-			assertThat(request.getHeader("Framework-Name")).isEqualTo("Spring");
+			assertThat(request.getHeaders().get("Framework-Name")).isEqualTo("Spring");
 		}
 
 		@Test
@@ -439,7 +485,7 @@ class ResourceTests {
 			assertThat(resource.getInputStream()).hasContent("Spring");
 			RecordedRequest request = this.server.takeRequest();
 			assertThat(request.getMethod()).isEqualTo("GET");
-			assertThat(request.getHeader("Framework-Name")).isEqualTo("Spring");
+			assertThat(request.getHeaders().get("Framework-Name")).isEqualTo("Spring");
 		}
 
 		@Test
@@ -449,15 +495,26 @@ class ResourceTests {
 					"http://alice:secret@localhost:" + this.server.getPort() + "/resource");
 			assertThat(resource.getInputStream()).hasContent("Spring");
 			RecordedRequest request = this.server.takeRequest();
-			String authorization = request.getHeader("Authorization");
+			String authorization = request.getHeaders().get("Authorization");
 			assertThat(authorization).isNotNull().startsWith("Basic ");
 			assertThat(new String(Base64.getDecoder().decode(authorization.substring(6)),
 					StandardCharsets.ISO_8859_1)).isEqualTo("alice:secret");
 		}
 
+		@Test
+		void useUserInfoToSetBasicAuthWithStandardBase64Alphabet() throws Exception {
+			startServer(true);
+			// "alice:se~cret" encodes to "YWxpY2U6c2V+Y3JldA==" in the standard alphabet
+			UrlResource resource = new UrlResource(
+					"http://alice:se~cret@localhost:" + this.server.getPort() + "/resource");
+			assertThat(resource.getInputStream()).hasContent("Spring");
+			RecordedRequest request = this.server.takeRequest();
+			assertThat(request.getHeaders().get("Authorization")).isEqualTo("Basic YWxpY2U6c2V+Y3JldA==");
+		}
+
 		@AfterEach
-		void shutdown() throws Exception {
-			this.server.shutdown();
+		void shutdown() {
+			this.server.close();
 		}
 
 		private String startServer(boolean withHeadSupport) throws Exception {
@@ -488,23 +545,25 @@ class ResourceTests {
 
 			@Override
 			public MockResponse dispatch(RecordedRequest request) {
-				if (request.getPath().equals("/resource")) {
+				if (request.getTarget().equals("/resource")) {
 					return switch (request.getMethod()) {
 						case "HEAD" -> (this.withHeadSupport ?
-								new MockResponse()
+								new MockResponse.Builder()
 										.addHeader("Content-Type", "text/plain")
 										.addHeader("Content-Length", "6")
-										.addHeader("Last-Modified", LAST_MODIFIED) :
-								new MockResponse().setResponseCode(405));
-						case "GET" -> new MockResponse()
+										.addHeader("Last-Modified", LAST_MODIFIED)
+										.build() :
+								new MockResponse.Builder().code(405).build());
+						case "GET" -> new MockResponse.Builder()
 									.addHeader("Content-Type", "text/plain")
 									.addHeader("Content-Length", "6")
 									.addHeader("Last-Modified", LAST_MODIFIED)
-									.setBody("Spring");
-						default -> new MockResponse().setResponseCode(404);
+									.body("Spring")
+									.build();
+						default -> new MockResponse.Builder().code(404).build();
 					};
 				}
-				return new MockResponse().setResponseCode(404);
+				return new MockResponse.Builder().code(404).build();
 			}
 		}
 	}

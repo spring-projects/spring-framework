@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.samples.client.standalone;
@@ -19,6 +8,7 @@ package org.springframework.test.web.servlet.samples.client.standalone;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
+import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
@@ -40,18 +30,18 @@ import static org.springframework.web.servlet.function.ServerResponse.ok;
  *
  * @author Arjen Poutsma
  */
-public class RouterFunctionTests {
+class RouterFunctionTests {
 
 	@Test
 	void json() {
 		execute("/person/Lee", body -> body.jsonPath("$.name").isEqualTo("Lee")
 				.jsonPath("$.age").isEqualTo(42)
-				.jsonPath("$.age").value(equalTo(42))
-				.jsonPath("$.age").value(Float.class, equalTo(42.0f)));
+				.jsonPath("$.age").value(v -> MatcherAssert.assertThat(v, equalTo(42)))
+				.jsonPath("$.age").value(Float.class, v -> MatcherAssert.assertThat(v, equalTo(42.0f))));
 	}
 
 	@Test
-	public void queryParameter() {
+	void queryParameter() {
 		execute("/search?name=George", body -> body.jsonPath("$.name").isEqualTo("George"));
 	}
 
@@ -134,4 +124,5 @@ public class RouterFunctionTests {
 			this.age = age;
 		}
 	}
+
 }

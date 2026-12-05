@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.socket.server.support;
@@ -31,6 +20,7 @@ import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.context.Lifecycle;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.http.server.ServletServerHttpRequest;
@@ -44,6 +34,7 @@ import org.springframework.web.socket.handler.LoggingWebSocketHandlerDecorator;
 import org.springframework.web.socket.server.HandshakeFailureException;
 import org.springframework.web.socket.server.HandshakeHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
+import org.springframework.web.util.WebUtils;
 
 /**
  * A {@link HttpRequestHandler} for processing WebSocket handshake requests.
@@ -65,6 +56,8 @@ public class WebSocketHttpRequestHandler implements HttpRequestHandler, Lifecycl
 	private final HandshakeHandler handshakeHandler;
 
 	private final List<HandshakeInterceptor> interceptors = new ArrayList<>();
+
+	private boolean hasOriginChecks;
 
 	private volatile boolean running;
 
@@ -110,8 +103,14 @@ public class WebSocketHttpRequestHandler implements HttpRequestHandler, Lifecycl
 	 */
 	public void setHandshakeInterceptors(@Nullable List<HandshakeInterceptor> interceptors) {
 		this.interceptors.clear();
+		this.hasOriginChecks = false;
 		if (interceptors != null) {
-			this.interceptors.addAll(interceptors);
+			interceptors.forEach(interceptor -> {
+				this.interceptors.add(interceptor);
+				if (interceptor instanceof OriginHandshakeInterceptor) {
+					this.hasOriginChecks = true;
+				}
+			});
 		}
 	}
 
@@ -162,6 +161,16 @@ public class WebSocketHttpRequestHandler implements HttpRequestHandler, Lifecycl
 
 		ServerHttpRequest request = new ServletServerHttpRequest(servletRequest);
 		ServerHttpResponse response = new ServletServerHttpResponse(servletResponse);
+
+		if (!this.hasOriginChecks && !WebUtils.isSameOrigin(request)) {
+			if (logger.isDebugEnabled()) {
+				String origin = request.getHeaders().getOrigin();
+				logger.debug("Rejecting cross-origin WebSocket request from: '" + origin + "'. " +
+						"Please, configure an OriginHandshakeInterceptor to allow expected origins.");
+			}
+			response.setStatusCode(HttpStatus.FORBIDDEN);
+			return;
+		}
 
 		HandshakeInterceptorChain chain = new HandshakeInterceptorChain(this.interceptors, this.wsHandler);
 		HandshakeFailureException failure = null;

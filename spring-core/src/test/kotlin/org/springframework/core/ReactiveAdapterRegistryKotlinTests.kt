@@ -1,28 +1,21 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core
 
+import io.micrometer.observation.Observation
+import io.micrometer.observation.tck.TestObservationRegistry
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.reactive.awaitSingle
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -41,6 +34,8 @@ import kotlin.reflect.KClass
 @OptIn(DelicateCoroutinesApi::class)
 class ReactiveAdapterRegistryKotlinTests {
 
+	private val observationRegistry = TestObservationRegistry.create()
+
 	private val registry = ReactiveAdapterRegistry.getSharedInstance()
 
 	@Test
@@ -52,11 +47,11 @@ class ReactiveAdapterRegistryKotlinTests {
 	}
 
 	@Test
-	fun publisherToDeferred() {
+	suspend fun publisherToDeferred() {
 		val source = Mono.just(1)
 		val target = getAdapter(Deferred::class).fromPublisher(source)
 		assertThat(target).isInstanceOf(Deferred::class.java)
-		assertThat(runBlocking { (target as Deferred<*>).await() }).isEqualTo(1)
+		assertThat((target as Deferred<*>).await()).isEqualTo(1)
 	}
 
 	@Test
@@ -76,11 +71,28 @@ class ReactiveAdapterRegistryKotlinTests {
 	}
 
 	@Test
-	fun publisherToFlow() {
+	suspend fun publisherToFlow() {
 		val source = Flux.just(1, 2, 3)
 		val target = getAdapter(Flow::class).fromPublisher(source)
 		assertThat(target).isInstanceOf(Flow::class.java)
-		assertThat(runBlocking { (target as Flow<*>).toList() }).contains(1, 2, 3)
+		assertThat((target as Flow<*>).toList()).contains(1, 2, 3)
+	}
+
+	@Test
+	fun propagateMicrometerContextToFlow() {
+		val source = flow {
+			val currentObservation = observationRegistry.currentObservation
+			assertThat(currentObservation).isNotNull
+			emit(currentObservation?.context?.name)
+		}
+		val observation = Observation.createNotStarted("coroutine", observationRegistry)
+		observation.observe {
+			val target: Publisher<String> = getAdapter(Flow::class).toPublisher(source)
+			val result = runBlocking(Dispatchers.IO) {
+				target.awaitSingle()
+			}
+			assertThat(result).isEqualTo("coroutine")
+		}
 	}
 
 	private fun getAdapter(reactiveType: KClass<*>): ReactiveAdapter {

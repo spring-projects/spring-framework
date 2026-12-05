@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.orm.jpa.hibernate;
@@ -74,14 +63,14 @@ import org.springframework.util.ClassUtils;
  * A Spring-provided extension of the standard Hibernate {@link Configuration} class,
  * adding {@link SpringSessionContext} as a default and providing convenient ways
  * to specify a JDBC {@link DataSource} and an application class loader.
+ * Compatible with Hibernate ORM 7.0-7.4 and 8.0.
  *
  * <p>This is designed for programmatic use, for example, in {@code @Bean} factory methods;
  * consider using {@link LocalSessionFactoryBean} for XML bean definition files.
  * Typically combined with {@link HibernateTransactionManager} for declarative
  * transactions against the {@code SessionFactory} and its JDBC {@code DataSource}.
  *
- * <p>Compatible with Hibernate ORM 7.0, as of Spring Framework 7.0.
- * This Hibernate-specific factory builder can also be a convenient way to set up
+ * <p>This Hibernate-specific factory builder can also be a convenient way to set up
  * a JPA {@code EntityManagerFactory} since the Hibernate {@code SessionFactory}
  * natively exposes the JPA {@code EntityManagerFactory} interface as well now.
  *
@@ -102,8 +91,6 @@ import org.springframework.util.ClassUtils;
 public class LocalSessionFactoryBuilder extends Configuration {
 
 	private static final String RESOURCE_PATTERN = "/**/*.class";
-
-	private static final String PACKAGE_INFO_SUFFIX = ".package-info";
 
 	private static final TypeFilter[] DEFAULT_ENTITY_TYPE_FILTERS = new TypeFilter[] {
 			new AnnotationTypeFilter(Entity.class, false),
@@ -180,32 +167,25 @@ public class LocalSessionFactoryBuilder extends Configuration {
 	/**
 	 * Set the Spring {@link JtaTransactionManager} or the JTA {@link TransactionManager}
 	 * to be used with Hibernate, if any. Allows for using a Spring-managed transaction
-	 * manager for Hibernate 5's session and cache synchronization, with the
+	 * manager for Hibernate's session and cache synchronization, with the
 	 * "hibernate.transaction.jta.platform" automatically set to it.
 	 * <p>A passed-in Spring {@link JtaTransactionManager} needs to contain a JTA
-	 * {@link TransactionManager} reference to be usable here, except for the WebSphere
-	 * case where we'll automatically set {@code WebSphereExtendedJtaPlatform} accordingly.
+	 * {@link TransactionManager} reference to be usable here.
 	 * <p>Note: If this is set, the Hibernate settings should not contain a JTA platform
 	 * setting to avoid meaningless double configuration.
+	 * @see AvailableSettings#JTA_PLATFORM
 	 */
 	public LocalSessionFactoryBuilder setJtaTransactionManager(Object jtaTransactionManager) {
 		Assert.notNull(jtaTransactionManager, "Transaction manager reference must not be null");
 
 		if (jtaTransactionManager instanceof JtaTransactionManager springJtaTm) {
-			boolean webspherePresent = ClassUtils.isPresent("com.ibm.wsspi.uow.UOWManager", getClass().getClassLoader());
-			if (webspherePresent) {
-				getProperties().put(AvailableSettings.JTA_PLATFORM,
-						"org.hibernate.engine.transaction.jta.platform.internal.WebSphereExtendedJtaPlatform");
+			if (springJtaTm.getTransactionManager() == null) {
+				throw new IllegalArgumentException(
+						"Can only apply JtaTransactionManager which has a TransactionManager reference set");
 			}
-			else {
-				if (springJtaTm.getTransactionManager() == null) {
-					throw new IllegalArgumentException(
-							"Can only apply JtaTransactionManager which has a TransactionManager reference set");
-				}
-				getProperties().put(AvailableSettings.JTA_PLATFORM,
-						new ConfigurableJtaPlatform(springJtaTm.getTransactionManager(), springJtaTm.getUserTransaction(),
-								springJtaTm.getTransactionSynchronizationRegistry()));
-			}
+			getProperties().put(AvailableSettings.JTA_PLATFORM,
+					new ConfigurableJtaPlatform(springJtaTm.getTransactionManager(), springJtaTm.getUserTransaction(),
+							springJtaTm.getTransactionSynchronizationRegistry()));
 		}
 		else if (jtaTransactionManager instanceof TransactionManager jtaTm) {
 			getProperties().put(AvailableSettings.JTA_PLATFORM,
@@ -261,7 +241,7 @@ public class LocalSessionFactoryBuilder extends Configuration {
 	 * @see AvailableSettings#MULTI_TENANT_IDENTIFIER_RESOLVER
 	 */
 	@Override
-	public LocalSessionFactoryBuilder setCurrentTenantIdentifierResolver(CurrentTenantIdentifierResolver<Object> currentTenantIdentifierResolver) {
+	public LocalSessionFactoryBuilder setCurrentTenantIdentifierResolver(CurrentTenantIdentifierResolver<?> currentTenantIdentifierResolver) {
 		getProperties().put(AvailableSettings.MULTI_TENANT_IDENTIFIER_RESOLVER, currentTenantIdentifierResolver);
 		super.setCurrentTenantIdentifierResolver(currentTenantIdentifierResolver);
 		return this;
@@ -284,6 +264,7 @@ public class LocalSessionFactoryBuilder extends Configuration {
 	 * @see #addPackage
 	 * @see #scanPackages
 	 */
+	@Override
 	public LocalSessionFactoryBuilder addPackages(String... annotatedPackages) {
 		for (String annotatedPackage : annotatedPackages) {
 			addPackage(annotatedPackage);
@@ -318,8 +299,9 @@ public class LocalSessionFactoryBuilder extends Configuration {
 						else if (CONVERTER_TYPE_FILTER.match(reader, readerFactory)) {
 							converterClassNames.add(className);
 						}
-						else if (className.endsWith(PACKAGE_INFO_SUFFIX)) {
-							packageNames.add(className.substring(0, className.length() - PACKAGE_INFO_SUFFIX.length()));
+						else if (className.endsWith(ClassUtils.PACKAGE_INFO_SUFFIX)) {
+							packageNames.add(className.substring(0,
+									className.length() - ClassUtils.PACKAGE_INFO_SUFFIX.length()));
 						}
 					}
 					catch (FileNotFoundException ex) {
@@ -331,7 +313,7 @@ public class LocalSessionFactoryBuilder extends Configuration {
 						}
 					}
 					catch (Throwable ex) {
-						throw new MappingException("Failed to read candidate component class: " + resource, ex);
+						throw new MappingException("Failed to read candidate entity class: " + resource, ex);
 					}
 				}
 			}

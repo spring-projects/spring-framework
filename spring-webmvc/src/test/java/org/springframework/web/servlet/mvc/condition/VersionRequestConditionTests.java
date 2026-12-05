@@ -1,28 +1,19 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.condition;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.web.accept.ApiVersionHolder;
 import org.springframework.web.accept.DefaultApiVersionStrategy;
 import org.springframework.web.accept.NotAcceptableApiVersionException;
 import org.springframework.web.accept.SemanticApiVersionParser;
@@ -36,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Unit tests for {@link VersionRequestCondition}.
  * @author Rossen Stoyanchev
  */
-public class VersionRequestConditionTests {
+class VersionRequestConditionTests {
 
 	private DefaultApiVersionStrategy strategy;
 
@@ -49,7 +40,7 @@ public class VersionRequestConditionTests {
 	private static DefaultApiVersionStrategy initVersionStrategy(@Nullable String defaultVersion) {
 		return new DefaultApiVersionStrategy(
 				List.of(request -> request.getParameter("api-version")),
-				new SemanticApiVersionParser(), true, defaultVersion, false, null);
+				new SemanticApiVersionParser(), null, defaultVersion, false, null, null);
 	}
 
 	@Test
@@ -124,7 +115,8 @@ public class VersionRequestConditionTests {
 		String version = "1.2";
 		this.strategy = initVersionStrategy(version);
 		VersionRequestCondition condition = condition(version);
-		VersionRequestCondition match = condition.getMatchingCondition(new MockHttpServletRequest("GET", "/path"));
+
+		VersionRequestCondition match = condition.getMatchingCondition(requestWithVersion(null));
 
 		assertThat(match).isSameAs(condition);
 	}
@@ -140,10 +132,30 @@ public class VersionRequestConditionTests {
 	private void testCompare(String expected, String... versions) {
 		List<VersionRequestCondition> list = Arrays.stream(versions)
 				.map(this::condition)
-				.sorted((c1, c2) -> c1.compareTo(c2, new MockHttpServletRequest()))
+				.sorted((c1, c2) -> c1.compareTo(c2, requestWithVersion(null)))
 				.toList();
 
 		assertThat(list.get(0)).isEqualTo(condition(expected));
+	}
+
+	@Test
+	void compareWithoutRequestVersion() {
+		VersionRequestCondition condition = Stream.of(condition("1.1"), condition("1.2"), emptyCondition())
+				.min((c1, c2) -> c1.compareTo(c2, requestWithVersion(null)))
+				.get();
+
+		assertThat(condition).isEqualTo(emptyCondition());
+	}
+
+	@Test // gh-35236
+	void noRequestVersion() {
+		MockHttpServletRequest request = requestWithVersion(null);
+		VersionRequestCondition condition = condition("1.1");
+
+		VersionRequestCondition match = condition.getMatchingCondition(request);
+		assertThat(match).isSameAs(condition);
+
+		condition.handleMatch(request);
 	}
 
 	private VersionRequestCondition condition(String v) {
@@ -157,7 +169,8 @@ public class VersionRequestConditionTests {
 
 	private MockHttpServletRequest requestWithVersion(String v) {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/path");
-		request.setAttribute(HandlerMapping.API_VERSION_ATTRIBUTE, this.strategy.parseVersion(v));
+		Comparable<?> version = (v != null ? strategy.parseVersion(v) : null);
+		request.setAttribute(HandlerMapping.API_VERSION_ATTRIBUTE, ApiVersionHolder.fromVersion(version));
 		return request;
 	}
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.transaction.interceptor;
@@ -28,7 +17,10 @@ import org.jspecify.annotations.Nullable;
 
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.BeanFactory;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ApplicationEventPublisherAware;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionExecution;
 import org.springframework.transaction.TransactionManager;
 
 /**
@@ -52,7 +44,11 @@ import org.springframework.transaction.TransactionManager;
  * @see org.springframework.aop.framework.ProxyFactory
  */
 @SuppressWarnings("serial")
-public class TransactionInterceptor extends TransactionAspectSupport implements MethodInterceptor, Serializable {
+public class TransactionInterceptor extends TransactionAspectSupport
+		implements MethodInterceptor, ApplicationEventPublisherAware, Serializable {
+
+	private @Nullable ApplicationEventPublisher applicationEventPublisher;
+
 
 	/**
 	 * Create a new TransactionInterceptor.
@@ -66,14 +62,14 @@ public class TransactionInterceptor extends TransactionAspectSupport implements 
 
 	/**
 	 * Create a new TransactionInterceptor.
-	 * @param ptm the default transaction manager to perform the actual transaction management
+	 * @param tm the default transaction manager to perform the actual transaction management
 	 * @param tas the attribute source to be used to find transaction attributes
 	 * @since 5.2.5
 	 * @see #setTransactionManager
 	 * @see #setTransactionAttributeSource
 	 */
-	public TransactionInterceptor(TransactionManager ptm, TransactionAttributeSource tas) {
-		setTransactionManager(ptm);
+	public TransactionInterceptor(TransactionManager tm, TransactionAttributeSource tas) {
+		setTransactionManager(tm);
 		setTransactionAttributeSource(tas);
 	}
 
@@ -108,6 +104,11 @@ public class TransactionInterceptor extends TransactionAspectSupport implements 
 
 
 	@Override
+	public void setApplicationEventPublisher(ApplicationEventPublisher applicationEventPublisher) {
+		this.applicationEventPublisher = applicationEventPublisher;
+	}
+
+	@Override
 	public @Nullable Object invoke(MethodInvocation invocation) throws Throwable {
 		// Work out the target class: may be {@code null}.
 		// The TransactionAttributeSource should be passed the target class
@@ -115,7 +116,27 @@ public class TransactionInterceptor extends TransactionAspectSupport implements 
 		Class<?> targetClass = (invocation.getThis() != null ? AopUtils.getTargetClass(invocation.getThis()) : null);
 
 		// Adapt to TransactionAspectSupport's invokeWithinTransaction...
-		return invokeWithinTransaction(invocation.getMethod(), targetClass, invocation::proceed);
+		return invokeWithinTransaction(invocation.getMethod(), targetClass, new InvocationCallback() {
+			@Override
+			public @Nullable Object proceedWithInvocation() throws Throwable {
+				return invocation.proceed();
+			}
+			@Override
+			public void onRollback(Throwable failure, TransactionExecution execution) {
+				MethodRollbackEvent event = new MethodRollbackEvent(invocation, failure, execution);
+				logger.trace(event, failure);
+				if (applicationEventPublisher != null) {
+					try {
+						applicationEventPublisher.publishEvent(event);
+					}
+					catch (Throwable ex) {
+						if (logger.isWarnEnabled()) {
+							logger.warn("Failed to publish " + event, ex);
+						}
+					}
+				}
+			}
+		});
 	}
 
 

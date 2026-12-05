@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.orm.jpa.hibernate;
@@ -19,13 +8,11 @@ package org.springframework.orm.jpa.hibernate;
 import org.hibernate.FlushMode;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
-import org.hibernate.engine.spi.SessionImplementor;
 
 import org.springframework.core.Ordered;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.jdbc.datasource.DataSourceUtils;
-import org.springframework.orm.jpa.EntityManagerFactoryUtils;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -44,7 +31,7 @@ class SpringSessionSynchronization implements TransactionSynchronization, Ordere
 	 * to execute Session cleanup before JDBC Connection cleanup, if any.
 	 * @see DataSourceUtils#CONNECTION_SYNCHRONIZATION_ORDER
 	 */
-	private static final int SESSION_SYNCHRONIZATION_ORDER =
+	static final int SESSION_SYNCHRONIZATION_ORDER =
 			DataSourceUtils.CONNECTION_SYNCHRONIZATION_ORDER - 100;
 
 	private final SessionHolder sessionHolder;
@@ -56,19 +43,10 @@ class SpringSessionSynchronization implements TransactionSynchronization, Ordere
 	private boolean holderActive = true;
 
 
-	public SpringSessionSynchronization(SessionHolder sessionHolder, SessionFactory sessionFactory) {
-		this(sessionHolder, sessionFactory, false);
-	}
-
 	public SpringSessionSynchronization(SessionHolder sessionHolder, SessionFactory sessionFactory, boolean newSession) {
 		this.sessionHolder = sessionHolder;
 		this.sessionFactory = sessionFactory;
 		this.newSession = newSession;
-	}
-
-
-	private Session getCurrentSession() {
-		return this.sessionHolder.getSession();
 	}
 
 
@@ -81,11 +59,6 @@ class SpringSessionSynchronization implements TransactionSynchronization, Ordere
 	public void suspend() {
 		if (this.holderActive) {
 			TransactionSynchronizationManager.unbindResource(this.sessionFactory);
-			// Eagerly disconnect the Session here, to make release mode "on_close" work on JBoss.
-			Session session = getCurrentSession();
-			if (session instanceof SessionImplementor sessionImpl) {
-				sessionImpl.getJdbcCoordinator().getLogicalConnection().manualDisconnect();
-			}
 		}
 	}
 
@@ -98,23 +71,25 @@ class SpringSessionSynchronization implements TransactionSynchronization, Ordere
 
 	@Override
 	public void flush() {
-		try {
-			getCurrentSession().flush();
-		}
-		catch (RuntimeException ex) {
-			throw DataAccessUtils.translateIfNecessary(ex, SpringFlushSynchronization.exceptionTranslator);
+		if (this.sessionHolder.hasSession()) {
+			try {
+				this.sessionHolder.getSession().flush();
+			}
+			catch (RuntimeException ex) {
+				throw DataAccessUtils.translateIfNecessary(ex, SpringFlushSynchronization.exceptionTranslator);
+			}
 		}
 	}
 
 	@Override
 	public void beforeCommit(boolean readOnly) throws DataAccessException {
-		if (!readOnly) {
-			Session session = getCurrentSession();
+		if (!readOnly && this.sessionHolder.hasSession()) {
+			Session session = this.sessionHolder.getSession();
 			// Read-write transaction -> flush the Hibernate Session.
 			// Further check: only flush when not FlushMode.MANUAL.
 			if (!FlushMode.MANUAL.equals(session.getHibernateFlushMode())) {
 				try {
-					getCurrentSession().flush();
+					session.flush();
 				}
 				catch (RuntimeException ex) {
 					throw DataAccessUtils.translateIfNecessary(ex, SpringFlushSynchronization.exceptionTranslator);
@@ -126,14 +101,12 @@ class SpringSessionSynchronization implements TransactionSynchronization, Ordere
 	@Override
 	public void beforeCompletion() {
 		try {
-			Session session = this.sessionHolder.getSession();
-			if (this.sessionHolder.getPreviousFlushMode() != null) {
-				// In case of pre-bound Session, restore previous flush mode.
-				session.setHibernateFlushMode(this.sessionHolder.getPreviousFlushMode());
-			}
-			// Eagerly disconnect the Session here, to make release mode "on_close" work nicely.
-			if (session instanceof SessionImplementor sessionImpl) {
-				sessionImpl.getJdbcCoordinator().getLogicalConnection().manualDisconnect();
+			if (this.sessionHolder.hasSession()) {
+				Session session = this.sessionHolder.getSession();
+				if (this.sessionHolder.getPreviousFlushMode() != null) {
+					// In case of pre-bound Session, restore previous flush mode.
+					session.setHibernateFlushMode(this.sessionHolder.getPreviousFlushMode());
+				}
 			}
 		}
 		finally {
@@ -152,7 +125,7 @@ class SpringSessionSynchronization implements TransactionSynchronization, Ordere
 	@Override
 	public void afterCompletion(int status) {
 		try {
-			if (status != STATUS_COMMITTED) {
+			if (status != STATUS_COMMITTED && this.sessionHolder.hasSession()) {
 				// Clear all pending inserts/updates/deletes in the Session.
 				// Necessary for pre-bound Sessions, to avoid inconsistent state.
 				this.sessionHolder.getSession().clear();
@@ -162,7 +135,7 @@ class SpringSessionSynchronization implements TransactionSynchronization, Ordere
 			this.sessionHolder.setSynchronizedWithTransaction(false);
 			// Call close() at this point if it's a new Session...
 			if (this.newSession) {
-				EntityManagerFactoryUtils.closeEntityManager(this.sessionHolder.getSession());
+				this.sessionHolder.closeAll();
 			}
 		}
 	}

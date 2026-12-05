@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aot.hint;
@@ -20,6 +9,7 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.util.HashSet;
@@ -55,7 +45,7 @@ public class BindingReflectionHintsRegistrar {
 
 	private static final String JACKSON_ANNOTATION = "com.fasterxml.jackson.annotation.JacksonAnnotation";
 
-	private static final boolean jacksonAnnotationPresent =
+	private static final boolean JACKSON_ANNOTATION_PRESENT =
 			ClassUtils.isPresent(JACKSON_ANNOTATION, BindingReflectionHintsRegistrar.class.getClassLoader());
 
 
@@ -113,9 +103,10 @@ public class BindingReflectionHintsRegistrar {
 							registerPropertyHints(hints, seen, method, -1);
 						}
 					}
-					if (jacksonAnnotationPresent) {
+					if (JACKSON_ANNOTATION_PRESENT) {
 						registerJacksonHints(hints, clazz);
 					}
+					registerObjectToObjectConverterHints(hints, clazz);
 				}
 				if (KotlinDetector.isKotlinType(clazz)) {
 					KotlinDelegate.registerComponentHints(hints, clazz);
@@ -154,6 +145,25 @@ public class BindingReflectionHintsRegistrar {
 				hints.registerMethod(serializerMethod, ExecutableMode.INVOKE);
 			}
 		}
+	}
+
+	// See also the static hints registered by ObjectToObjectConverterRuntimeHints
+	private void registerObjectToObjectConverterHints(ReflectionHints hints, Class<?> clazz) {
+		for (Method method : clazz.getMethods()) {
+			String name = method.getName();
+			boolean isStatic = Modifier.isStatic(method.getModifiers());
+			if (isStatic && (clazz != String.class) && areRelatedTypes(method.getReturnType(), clazz) &&
+					(name.equals("valueOf") || name.equals("of") || name.equals("from"))) {
+					hints.registerMethod(method, ExecutableMode.INVOKE);
+			}
+			if (!isStatic && (method.getReturnType() != String.class) && name.equals("to" + method.getReturnType().getSimpleName())) {
+				hints.registerMethod(method, ExecutableMode.INVOKE);
+			}
+		}
+	}
+
+	private static boolean areRelatedTypes(Class<?> type1, Class<?> type2) {
+		return (ClassUtils.isAssignable(type1, type2) || ClassUtils.isAssignable(type2, type1));
 	}
 
 	private void collectReferencedTypes(Set<Class<?>> types, ResolvableType resolvableType) {

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.validation.beanvalidation;
@@ -40,12 +29,15 @@ import jakarta.validation.ValidatorFactory;
 import jakarta.validation.constraints.NotNull;
 import org.hibernate.validator.HibernateValidator;
 import org.hibernate.validator.HibernateValidatorFactory;
+import org.hibernate.validator.bean.BeanRetrieval;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.support.StaticApplicationContext;
 import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.core.env.Environment;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -340,6 +332,18 @@ class ValidatorFactoryTests {
 		validator.destroy();
 	}
 
+	@Test
+	void accessBeanProvider() {
+		@SuppressWarnings("resource")
+		LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+		StaticApplicationContext context = new StaticApplicationContext();
+		validator.setApplicationContext(context);
+		validator.afterPropertiesSet();
+
+		assertThat(validator.unwrap(HibernateValidatorFactory.class).getBeanResolver()
+				.resolve(MessageSource.class, BeanRetrieval.ANY).get()).isSameAs(context.getStaticMessageSource());
+	}
+
 
 	@NameAddressValid
 	public static class ValidPerson {
@@ -426,10 +430,6 @@ class ValidatorFactoryTests {
 		private Environment environment;
 
 		@Override
-		public void initialize(NameAddressValid constraintAnnotation) {
-		}
-
-		@Override
 		public boolean isValid(ValidPerson value, ConstraintValidatorContext context) {
 			if (value.expectsAutowiredValidator) {
 				assertThat(this.environment).isNotNull();
@@ -496,10 +496,6 @@ class ValidatorFactoryTests {
 	public static class InnerValidator implements ConstraintValidator<InnerValid, InnerBean> {
 
 		@Override
-		public void initialize(InnerValid constraintAnnotation) {
-		}
-
-		@Override
 		public boolean isValid(InnerBean bean, ConstraintValidatorContext context) {
 			context.disableDefaultConstraintViolation();
 			if (bean.getValue() == null) {
@@ -541,10 +537,6 @@ class ValidatorFactoryTests {
 
 
 	public static class NotXListValidator implements ConstraintValidator<NotXList, List<String>> {
-
-		@Override
-		public void initialize(NotXList constraintAnnotation) {
-		}
 
 		@Override
 		public boolean isValid(List<String> list, ConstraintValidatorContext context) {

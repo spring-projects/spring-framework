@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.orm.jpa.support;
@@ -65,7 +54,7 @@ import static org.mockito.Mockito.withSettings;
 class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 
 	@Test
-	void testPrivatePersistenceContextField() throws Exception {
+	void privatePersistenceContextField() throws Exception {
 		mockEmf = mock(EntityManagerFactory.class, withSettings().serializable());
 		GenericApplicationContext gac = new GenericApplicationContext();
 		gac.getDefaultListableBeanFactory().registerSingleton("entityManagerFactory", mockEmf);
@@ -89,7 +78,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPrivateVendorSpecificPersistenceContextField() {
+	void privateVendorSpecificPersistenceContextField() {
 		GenericApplicationContext gac = new GenericApplicationContext();
 		gac.getDefaultListableBeanFactory().registerSingleton("entityManagerFactory", mockEmf);
 		gac.registerBeanDefinition("annotationProcessor",
@@ -104,7 +93,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPublicExtendedPersistenceContextSetter() {
+	void publicExtendedPersistenceContextSetter() {
 		EntityManager mockEm = mock();
 		given(mockEmf.createEntityManager()).willReturn(mockEm);
 
@@ -122,7 +111,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPublicSpecificExtendedPersistenceContextSetter() {
+	void publicSpecificExtendedPersistenceContextSetter() {
 		EntityManagerFactory mockEmf2 = mock();
 		EntityManager mockEm2 = mock();
 		given(mockEmf2.createEntityManager()).willReturn(mockEm2);
@@ -145,7 +134,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testInjectionIntoExistingObjects() {
+	void injectionIntoExistingObjects() {
 		EntityManager mockEm = mock();
 		given(mockEmf.createEntityManager()).willReturn(mockEm);
 
@@ -165,7 +154,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPublicExtendedPersistenceContextSetterWithSerialization() throws Exception {
+	void publicExtendedPersistenceContextSetterWithSerialization() throws Exception {
 		DummyInvocationHandler ih = new DummyInvocationHandler();
 		Object mockEm = Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {EntityManager.class}, ih);
 		given(mockEmf.createEntityManager()).willReturn((EntityManager) mockEm);
@@ -194,7 +183,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 
 	@Test
 	@SuppressWarnings({"unchecked", "rawtypes"})
-	public void testPublicExtendedPersistenceContextSetterWithEntityManagerInfoAndSerialization() throws Exception {
+	void publicExtendedPersistenceContextSetterWithEntityManagerInfoAndSerialization() throws Exception {
 		EntityManager mockEm = mock(EntityManager.class, withSettings().serializable());
 		given(mockEm.isOpen()).willReturn(true);
 		EntityManagerFactoryWithInfo mockEmf = mock();
@@ -218,7 +207,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPublicExtendedPersistenceContextSetterWithOverriding() {
+	void publicExtendedPersistenceContextSetterWithOverriding() {
 		EntityManager mockEm2 = mock();
 
 		GenericApplicationContext gac = new GenericApplicationContext();
@@ -236,7 +225,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPrivatePersistenceUnitField() {
+	void privatePersistenceUnitField() {
 		GenericApplicationContext gac = new GenericApplicationContext();
 		gac.getDefaultListableBeanFactory().registerSingleton("entityManagerFactory", mockEmf);
 		gac.registerBeanDefinition("annotationProcessor",
@@ -251,7 +240,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPublicPersistenceUnitSetter() {
+	void publicPersistenceUnitSetter() {
 		GenericApplicationContext gac = new GenericApplicationContext();
 		gac.getDefaultListableBeanFactory().registerSingleton("entityManagerFactory", mockEmf);
 		gac.registerBeanDefinition("annotationProcessor",
@@ -266,7 +255,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPublicPersistenceUnitSetterWithOverriding() {
+	void publicPersistenceUnitSetterWithOverriding() {
 		EntityManagerFactory mockEmf2 = mock();
 
 		GenericApplicationContext gac = new GenericApplicationContext();
@@ -284,7 +273,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPublicPersistenceUnitSetterWithUnitIdentifiedThroughBeanName() {
+	void publicPersistenceUnitSetterWithUnitIdentifiedThroughBeanName() {
 		EntityManagerFactory mockEmf2 = mock();
 
 		GenericApplicationContext gac = new GenericApplicationContext();
@@ -309,7 +298,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPublicPersistenceUnitSetterWithMultipleUnitsIdentifiedThroughUnitName() {
+	void publicPersistenceUnitSetterWithMultipleUnitsIdentifiedThroughUnitName() {
 		EntityManagerFactoryWithInfo mockEmf2 = mock();
 		given(mockEmf2.getPersistenceUnitName()).willReturn("Person");
 
@@ -334,7 +323,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPersistenceUnitsFromJndi() {
+	void persistenceUnitsFromJndi() {
 		EntityManager mockEm = mock();
 		given(mockEmf.createEntityManager()).willReturn(mockEm);
 
@@ -376,7 +365,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPersistenceUnitsFromJndiWithDefaultUnit() {
+	void persistenceUnitsFromJndiWithDefaultUnit() {
 		EntityManagerFactoryWithInfo mockEmf2 = mock();
 
 		Map<String, String> persistenceUnits = new HashMap<>();
@@ -406,7 +395,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testSinglePersistenceUnitFromJndi() {
+	void singlePersistenceUnitFromJndi() {
 		Map<String, String> persistenceUnits = new HashMap<>();
 		persistenceUnits.put("Person", "pu1");
 		ExpectedLookupTemplate jt = new ExpectedLookupTemplate();
@@ -431,7 +420,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPersistenceContextsFromJndi() {
+	void persistenceContextsFromJndi() {
 		EntityManager mockEm = mock();
 		EntityManager mockEm2 = mock();
 		EntityManager mockEm3 = mock();
@@ -471,7 +460,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPersistenceContextsFromJndiWithDefaultUnit() {
+	void persistenceContextsFromJndiWithDefaultUnit() {
 		EntityManager mockEm = mock();
 		EntityManager mockEm2 = mock();
 		EntityManager mockEm3 = mock();
@@ -512,7 +501,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testSinglePersistenceContextFromJndi() {
+	void singlePersistenceContextFromJndi() {
 		EntityManager mockEm = mock();
 		EntityManager mockEm2 = mock();
 
@@ -544,28 +533,28 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testFieldOfWrongTypeAnnotatedWithPersistenceUnit() {
+	void fieldOfWrongTypeAnnotatedWithPersistenceUnit() {
 		PersistenceAnnotationBeanPostProcessor pabpp = new PersistenceAnnotationBeanPostProcessor();
 		assertThatIllegalStateException().isThrownBy(() ->
 				pabpp.postProcessProperties(null, new FieldOfWrongTypeAnnotatedWithPersistenceUnit(), "bean"));
 	}
 
 	@Test
-	void testSetterOfWrongTypeAnnotatedWithPersistenceUnit() {
+	void setterOfWrongTypeAnnotatedWithPersistenceUnit() {
 		PersistenceAnnotationBeanPostProcessor pabpp = new PersistenceAnnotationBeanPostProcessor();
 		assertThatIllegalStateException().isThrownBy(() ->
 				pabpp.postProcessProperties(null, new SetterOfWrongTypeAnnotatedWithPersistenceUnit(), "bean"));
 	}
 
 	@Test
-	void testSetterWithNoArgs() {
+	void setterWithNoArgs() {
 		PersistenceAnnotationBeanPostProcessor pabpp = new PersistenceAnnotationBeanPostProcessor();
 		assertThatIllegalStateException().isThrownBy(() ->
 				pabpp.postProcessProperties(null, new SetterWithNoArgs(), "bean"));
 	}
 
 	@Test
-	void testNoPropertiesPassedIn() {
+	void noPropertiesPassedIn() {
 		EntityManager mockEm = mock();
 		given(mockEmf.createEntityManager()).willReturn(mockEm);
 
@@ -576,7 +565,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPropertiesPassedIn() {
+	void propertiesPassedIn() {
 		Properties props = new Properties();
 		props.put("foo", "bar");
 		EntityManager mockEm = mock();
@@ -590,7 +579,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPropertiesForTransactionalEntityManager() {
+	void propertiesForTransactionalEntityManager() {
 		Properties props = new Properties();
 		props.put("foo", "bar");
 		EntityManager em = mock();
@@ -614,7 +603,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	 * generate new EMs or not.
 	 */
 	@Test
-	void testPropertiesForSharedEntityManager1() {
+	void propertiesForSharedEntityManager1() {
 		Properties props = new Properties();
 		props.put("foo", "bar");
 		EntityManager em = mock();
@@ -647,7 +636,7 @@ class PersistenceInjectionTests extends AbstractEntityManagerFactoryBeanTests {
 	}
 
 	@Test
-	void testPropertiesForSharedEntityManager2() {
+	void propertiesForSharedEntityManager2() {
 		Properties props = new Properties();
 		props.put("foo", "bar");
 		EntityManager em = mock();

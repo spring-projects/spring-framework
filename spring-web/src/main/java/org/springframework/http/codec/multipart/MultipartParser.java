@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.multipart;
@@ -40,6 +29,7 @@ import reactor.util.context.Context;
 import org.springframework.core.codec.DecodingException;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
+import org.springframework.core.io.buffer.DataBufferMatcher;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpHeaders;
 
@@ -60,8 +50,6 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 	private static final byte HYPHEN = '-';
 
 	private static final byte[] TWO_HYPHENS = {HYPHEN, HYPHEN};
-
-	private static final String HEADER_ENTRY_SEPARATOR = "\\r\\n";
 
 	private static final Log logger = LogFactory.getLog(MultipartParser.class);
 
@@ -96,12 +84,12 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 	 */
 	public static Flux<Token> parse(Flux<DataBuffer> buffers, byte[] boundary, int maxHeadersSize,
 			Charset headersCharset) {
-		return Flux.create(sink -> {
+		return Flux.<Token>create(sink -> {
 			MultipartParser parser = new MultipartParser(sink, boundary, maxHeadersSize, headersCharset);
 			sink.onCancel(parser::onSinkCancel);
 			sink.onRequest(l -> parser.requestBuffer());
 			buffers.subscribe(parser);
-		});
+		}).doOnDiscard(BodyToken.class, body -> DataBufferUtils.release(body.buffer()));
 	}
 
 	@Override
@@ -196,6 +184,17 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 				this.requestOutstanding.compareAndSet(false, true)) {
 			request(1);
 		}
+	}
+
+	/**
+	 * Return the two ways {@code boundary} may legally be followed, per RFC-2046:
+	 * {@code CR LF}, for an encapsulation boundary, or {@code --}, for the close delimiter.
+	 */
+	private static byte[][] boundaryVariants(byte[] boundary) {
+		return new byte[][] {
+				MultipartUtils.concat(boundary, CR_LF),
+				MultipartUtils.concat(boundary, TWO_HYPHENS)
+		};
 	}
 
 
@@ -306,12 +305,12 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 	 */
 	private final class PreambleState implements State {
 
-		private final DataBufferUtils.Matcher firstBoundary;
+		private final DataBufferMatcher firstBoundary;
 
 
 		public PreambleState() {
-			this.firstBoundary = DataBufferUtils.matcher(
-					MultipartUtils.concat(TWO_HYPHENS, MultipartParser.this.boundary));
+			this.firstBoundary = DataBufferUtils.matcher(boundaryVariants(
+					MultipartUtils.concat(TWO_HYPHENS, MultipartParser.this.boundary)));
 		}
 
 		/**
@@ -326,7 +325,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 				if (logger.isTraceEnabled()) {
 					logger.trace("First boundary found @" + endIdx + " in " + buf);
 				}
-				DataBuffer preambleBuffer = buf.split(endIdx + 1);
+				DataBuffer preambleBuffer = buf.split(endIdx - 1);
 				DataBufferUtils.release(preambleBuffer);
 
 				changeState(this, new HeadersState(), buf);
@@ -359,7 +358,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 	 */
 	private final class HeadersState implements State {
 
-		private final DataBufferUtils.Matcher endHeaders = DataBufferUtils.matcher(MultipartUtils.concat(CR_LF, CR_LF));
+		private final DataBufferMatcher endHeaders = DataBufferUtils.matcher(MultipartUtils.concat(CR_LF, CR_LF));
 
 		private final AtomicInteger byteCount = new AtomicInteger();
 
@@ -397,9 +396,20 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 				if (belowMaxHeaderSize(count)) {
 					DataBuffer headerBuf = buf.split(endIdx + 1);
 					this.buffers.add(headerBuf);
-					emitHeaders(parseHeaders());
-
+					HttpHeaders headers;
+					try {
+						headers = parseHeaders();
+					}
+					catch (DecodingException ex) {
+						emitError(ex);
+						changeState(this, DisposedState.INSTANCE, buf);
+						return;
+					}
+					emitHeaders(headers);
 					changeState(this, new BodyState(), buf);
+				}
+				else {
+					changeState(this, DisposedState.INSTANCE, buf);
 				}
 			}
 			else {
@@ -407,6 +417,9 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 				if (belowMaxHeaderSize(count)) {
 					this.buffers.add(buf);
 					requestBuffer();
+				}
+				else {
+					changeState(this, DisposedState.INSTANCE, buf);
 				}
 			}
 		}
@@ -443,8 +456,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 
 		/**
 		 * Parses the list of buffers into a {@link HttpHeaders} instance.
-		 * Converts the joined buffers into a string using ISO=8859-1, and parses
-		 * that string into key and values.
+		 * @throws DecodingException if the headers are malformed
 		 */
 		private HttpHeaders parseHeaders() {
 			if (this.buffers.isEmpty()) {
@@ -454,20 +466,56 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 			this.buffers.clear();
 			String string = joined.toString(MultipartParser.this.headersCharset);
 			DataBufferUtils.release(joined);
-			String[] lines = string.split(HEADER_ENTRY_SEPARATOR);
+
 			HttpHeaders result = new HttpHeaders();
-			for (String line : lines) {
-				int idx = line.indexOf(':');
-				if (idx != -1) {
-					String name = line.substring(0, idx);
-					String value = line.substring(idx + 1);
-					while (value.startsWith(" ")) {
-						value = value.substring(1);
+			int length = string.length();
+			int lineStart = 0;
+			for (int i = 0; i < length; i++) {
+				char c = string.charAt(i);
+				if (c == LF) {
+					if (i == lineStart || string.charAt(i - 1) != CR) {
+						throw new DecodingException("Invalid header: line contains a bare LF");
 					}
-					result.add(name, value);
+					parseHeaderLine(result, string, lineStart, i - 1);
+					lineStart = i + 1;
+				}
+				else if (c == CR && (i + 1 == length || string.charAt(i + 1) != LF)) {
+					throw new DecodingException("Invalid header: line contains a bare CR");
 				}
 			}
+			if (lineStart != length) {
+				throw new DecodingException("Invalid header: headers not terminated by CR LF");
+			}
 			return result;
+		}
+
+		/**
+		 * Parses a single header line into a name/value pair added to
+		 * {@code headers}.
+		 */
+		private static void parseHeaderLine(HttpHeaders headers, String string, int start, int end) {
+			if (start == end) {
+				return;
+			}
+			int colonIdx = string.indexOf(':', start);
+			if (colonIdx <= start || colonIdx >= end) {
+				throw new DecodingException(
+						"Invalid header: no name/value separator found in \"" + string.substring(start, end) + "\"");
+			}
+			String name = string.substring(start, colonIdx);
+			int valueStart = colonIdx + 1;
+			while (valueStart < end && isOptionalWhitespace(string.charAt(valueStart))) {
+				valueStart++;
+			}
+			int valueEnd = end;
+			while (valueEnd > valueStart && isOptionalWhitespace(string.charAt(valueEnd - 1))) {
+				valueEnd--;
+			}
+			headers.add(name, string.substring(valueStart, valueEnd));
+		}
+
+		private static boolean isOptionalWhitespace(char c) {
+			return c == ' ' || c == '\t';
 		}
 
 		@Override
@@ -498,7 +546,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 	 */
 	private final class BodyState implements State {
 
-		private final DataBufferUtils.Matcher boundary;
+		private final DataBufferMatcher boundary;
 
 		private final int boundaryLength;
 
@@ -506,7 +554,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 
 		public BodyState() {
 			byte[] delimiter = MultipartUtils.concat(CR_LF, TWO_HYPHENS, MultipartParser.this.boundary);
-			this.boundary = DataBufferUtils.matcher(delimiter);
+			this.boundary = DataBufferUtils.matcher(boundaryVariants(delimiter));
 			this.boundaryLength = delimiter.length;
 		}
 
@@ -522,11 +570,11 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 		public void onNext(DataBuffer buffer) {
 			int endIdx = this.boundary.match(buffer);
 			if (endIdx != -1) {
-				DataBuffer boundaryBuffer = buffer.split(endIdx + 1);
+				DataBuffer boundaryBuffer = buffer.split(endIdx - 1);
 				if (logger.isTraceEnabled()) {
 					logger.trace("Boundary found @" + endIdx + " in " + buffer);
 				}
-				int len = endIdx - this.boundaryLength + 1 - boundaryBuffer.readPosition();
+				int len = endIdx - this.boundaryLength - 1 - boundaryBuffer.readPosition();
 				if (len > 0) {
 					// whole boundary in buffer.
 					// slice off the body part, and flush
@@ -540,6 +588,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 					// iterate over buffers in reverse order
 					DataBufferUtils.release(boundaryBuffer);
 					DataBuffer prev;
+					boolean found = false;
 					while ((prev = this.queue.pollLast()) != null) {
 						int prevByteCount = prev.readableByteCount();
 						int prevLen = prevByteCount + len;
@@ -549,6 +598,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 							DataBufferUtils.release(prev);
 							enqueue(body);
 							flush();
+							found = true;
 							break;
 						}
 						else {
@@ -557,11 +607,21 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 							len += prevByteCount;
 						}
 					}
+					if (!found) {
+						// all buffered bytes were boundary bytes: the part had an empty body
+						emitBody(buffer.factory().allocateBuffer(0), true);
+					}
 				}
 				else /* if (len == 0) */ {
 					// buffer starts with complete delimiter, flush out the previous buffers
 					DataBufferUtils.release(boundaryBuffer);
-					flush();
+					if (this.queue.isEmpty()) {
+						// nothing was ever buffered for this part: the part had an empty body
+						emitBody(buffer.factory().allocateBuffer(0), true);
+					}
+					else {
+						flush();
+					}
 				}
 
 				changeState(this, new HeadersState(), buffer);
@@ -596,13 +656,17 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 			emit.forEach(buffer -> MultipartParser.this.emitBody(buffer, false));
 		}
 
+		/**
+		 * Emit all queued buffers, removing each from the queue before emitting it so
+		 * that {@link #dispose()} cannot release a buffer that was already handed over
+		 * to the sink. A cancellation arriving while this method emits would otherwise
+		 * release such a buffer a second time.
+		 */
 		private void flush() {
-			for (Iterator<DataBuffer> iterator = this.queue.iterator(); iterator.hasNext(); ) {
-				DataBuffer buffer = iterator.next();
-				boolean last = !iterator.hasNext();
-				MultipartParser.this.emitBody(buffer, last);
+			DataBuffer buffer;
+			while ((buffer = this.queue.poll()) != null) {
+				MultipartParser.this.emitBody(buffer, this.queue.isEmpty());
 			}
-			this.queue.clear();
 		}
 
 		@Override

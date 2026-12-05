@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.orm.jpa;
@@ -41,7 +30,7 @@ class ApplicationManagedEntityManagerIntegrationTests extends AbstractEntityMana
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void testEntityManagerProxyIsProxy() {
+	void entityManagerProxyIsProxy() {
 		EntityManager em = entityManagerFactory.createEntityManager();
 		assertThat(Proxy.isProxyClass(em.getClass())).isTrue();
 		Query q = em.createQuery("select p from Person as p");
@@ -54,20 +43,20 @@ class ApplicationManagedEntityManagerIntegrationTests extends AbstractEntityMana
 	}
 
 	@Test
-	void testEntityManagerProxyAcceptsProgrammaticTxJoining() {
+	void entityManagerProxyAcceptsProgrammaticTxJoining() {
 		EntityManager em = entityManagerFactory.createEntityManager();
 		em.joinTransaction();
 	}
 
 	@Test
-	void testInstantiateAndSave() {
+	void instantiateAndSave() {
 		EntityManager em = entityManagerFactory.createEntityManager();
 		em.joinTransaction();
 		doInstantiateAndSave(em);
 	}
 
 	@Test
-	void testCannotFlushWithoutGettingTransaction() {
+	void cannotFlushWithoutGettingTransaction() {
 		EntityManager em = entityManagerFactory.createEntityManager();
 		assertThatExceptionOfType(TransactionRequiredException.class).isThrownBy(() ->
 				doInstantiateAndSave(em));
@@ -80,8 +69,8 @@ class ApplicationManagedEntityManagerIntegrationTests extends AbstractEntityMana
 		setComplete();
 	}
 
-	protected void doInstantiateAndSave(EntityManager em) {
-		testStateClean();
+	void doInstantiateAndSave(EntityManager em) {
+		stateClean();
 		Person p = new Person();
 
 		p.setFirstName("Tony");
@@ -93,12 +82,12 @@ class ApplicationManagedEntityManagerIntegrationTests extends AbstractEntityMana
 	}
 
 	@Test
-	void testStateClean() {
+	void stateClean() {
 		assertThat(countRowsInTable("person")).as("Should be no people from previous transactions").isEqualTo(0);
 	}
 
 	@Test
-	void testReuseInNewTransaction() {
+	void reuseInNewTransaction() {
 		EntityManager em = entityManagerFactory.createEntityManager();
 		em.joinTransaction();
 
@@ -134,7 +123,7 @@ class ApplicationManagedEntityManagerIntegrationTests extends AbstractEntityMana
 	}
 
 	@Test
-	void testRollbackOccurs() {
+	void rollbackOccurs() {
 		EntityManager em = entityManagerFactory.createEntityManager();
 		em.joinTransaction();
 		doInstantiateAndSave(em);
@@ -143,7 +132,7 @@ class ApplicationManagedEntityManagerIntegrationTests extends AbstractEntityMana
 	}
 
 	@Test
-	void testCommitOccurs() {
+	void commitOccurs() {
 		EntityManager em = entityManagerFactory.createEntityManager();
 		em.joinTransaction();
 		doInstantiateAndSave(em);

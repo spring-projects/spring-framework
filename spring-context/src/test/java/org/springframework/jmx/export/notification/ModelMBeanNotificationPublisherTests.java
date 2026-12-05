@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jmx.export.notification;
@@ -37,25 +26,25 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 class ModelMBeanNotificationPublisherTests {
 
 	@Test
-	void testCtorWithNullMBean() {
+	void ctorWithNullMBean() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				new ModelMBeanNotificationPublisher(null, createObjectName(), this));
 	}
 
 	@Test
-	void testCtorWithNullObjectName() {
+	void ctorWithNullObjectName() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				new ModelMBeanNotificationPublisher(new SpringModelMBean(), null, this));
 	}
 
 	@Test
-	void testCtorWithNullManagedResource() {
+	void ctorWithNullManagedResource() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				new ModelMBeanNotificationPublisher(new SpringModelMBean(), createObjectName(), null));
 	}
 
 	@Test
-	void testSendNullNotification() throws Exception {
+	void sendNullNotification() throws Exception {
 		NotificationPublisher publisher
 				= new ModelMBeanNotificationPublisher(new SpringModelMBean(), createObjectName(), this);
 		assertThatIllegalArgumentException().isThrownBy(() ->
@@ -63,7 +52,7 @@ class ModelMBeanNotificationPublisherTests {
 	}
 
 	@Test
-	void testSendVanillaNotification() throws Exception {
+	void sendVanillaNotification() throws Exception {
 		StubSpringModelMBean mbean = new StubSpringModelMBean();
 		Notification notification = new Notification("network.alarm.router", mbean, 1872);
 		ObjectName objectName = createObjectName();
@@ -77,7 +66,7 @@ class ModelMBeanNotificationPublisherTests {
 	}
 
 	@Test
-	void testSendAttributeChangeNotification() throws Exception {
+	void sendAttributeChangeNotification() throws Exception {
 		StubSpringModelMBean mbean = new StubSpringModelMBean();
 		Notification notification = new AttributeChangeNotification(mbean, 1872, System.currentTimeMillis(), "Shall we break for some tea?", "agree", "java.lang.Boolean", Boolean.FALSE, Boolean.TRUE);
 		ObjectName objectName = createObjectName();
@@ -86,14 +75,13 @@ class ModelMBeanNotificationPublisherTests {
 		publisher.sendNotification(notification);
 
 		assertThat(mbean.getActualNotification()).isNotNull();
-		boolean condition = mbean.getActualNotification() instanceof AttributeChangeNotification;
-		assertThat(condition).isTrue();
+		assertThat(mbean.getActualNotification()).isInstanceOf(AttributeChangeNotification.class);
 		assertThat(mbean.getActualNotification()).as("The exact same Notification is not being passed through from the publisher to the mbean.").isSameAs(notification);
 		assertThat(mbean.getActualNotification().getSource()).as("The 'source' property of the Notification is not being set to the ObjectName of the associated MBean.").isSameAs(objectName);
 	}
 
 	@Test
-	void testSendAttributeChangeNotificationWhereSourceIsNotTheManagedResource() throws Exception {
+	void sendAttributeChangeNotificationWhereSourceIsNotTheManagedResource() throws Exception {
 		StubSpringModelMBean mbean = new StubSpringModelMBean();
 		Notification notification = new AttributeChangeNotification(this, 1872, System.currentTimeMillis(), "Shall we break for some tea?", "agree", "java.lang.Boolean", Boolean.FALSE, Boolean.TRUE);
 		ObjectName objectName = createObjectName();
@@ -102,8 +90,7 @@ class ModelMBeanNotificationPublisherTests {
 		publisher.sendNotification(notification);
 
 		assertThat(mbean.getActualNotification()).isNotNull();
-		boolean condition = mbean.getActualNotification() instanceof AttributeChangeNotification;
-		assertThat(condition).isTrue();
+		assertThat(mbean.getActualNotification()).isInstanceOf(AttributeChangeNotification.class);
 		assertThat(mbean.getActualNotification()).as("The exact same Notification is not being passed through from the publisher to the mbean.").isSameAs(notification);
 		assertThat(mbean.getActualNotification().getSource()).as("The 'source' property of the Notification is *wrongly* being set to the ObjectName of the associated MBean.").isSameAs(this);
 	}

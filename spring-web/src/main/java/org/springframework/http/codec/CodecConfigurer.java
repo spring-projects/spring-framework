@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec;
@@ -115,6 +104,7 @@ public interface CodecConfigurer {
 		 * <p>Note that {@link #maxInMemorySize(int)}, if configured, will be
 		 * applied to the given decoder.
 		 * @param decoder the decoder instance to use
+		 * @since 7.0
 		 * @see org.springframework.http.codec.json.JacksonJsonDecoder
 		 */
 		void jacksonJsonDecoder(Decoder<?> decoder);
@@ -125,12 +115,17 @@ public interface CodecConfigurer {
 		 * applied to the given decoder.
 		 * @param decoder the decoder instance to use
 		 * @see org.springframework.http.codec.json.Jackson2JsonDecoder
+		 * @deprecated in favor of {@link #jacksonJsonDecoder(Decoder)}.
 		 */
-		void jackson2JsonDecoder(Decoder<?> decoder);
+		@Deprecated(since = "7.0", forRemoval = true)
+		default void jackson2JsonDecoder(Decoder<?> decoder) {
+			jacksonJsonDecoder(decoder);
+		}
 
 		/**
 		 * Override the default Jackson 3.x JSON {@code Encoder}.
 		 * @param encoder the encoder instance to use
+		 * @since 7.0
 		 * @see org.springframework.http.codec.json.JacksonJsonEncoder
 		 */
 		void jacksonJsonEncoder(Encoder<?> encoder);
@@ -139,14 +134,33 @@ public interface CodecConfigurer {
 		 * Override the default Jackson 2.x JSON {@code Encoder}.
 		 * @param encoder the encoder instance to use
 		 * @see org.springframework.http.codec.json.Jackson2JsonEncoder
+		 * @deprecated in favor of {@link #jacksonJsonEncoder(Encoder)}.
 		 */
-		void jackson2JsonEncoder(Encoder<?> encoder);
+		@Deprecated(since = "7.0", forRemoval = true)
+		default void jackson2JsonEncoder(Encoder<?> encoder) {
+			jacksonJsonEncoder(encoder);
+		}
+
+		/**
+		 * Override the default Gson {@code Decoder}.
+		 * @param decoder the decoder instance to use
+		 * @see org.springframework.http.codec.json.GsonDecoder
+		 */
+		void gsonDecoder(Decoder<?> decoder);
+
+		/**
+		 * Override the default Gson {@code Encoder}.
+		 * @param encoder the encoder instance to use
+		 * @see org.springframework.http.codec.json.GsonEncoder
+		 */
+		void gsonEncoder(Encoder<?> encoder);
 
 		/**
 		 * Override the default Jackson 3.x Smile {@code Decoder}.
 		 * <p>Note that {@link #maxInMemorySize(int)}, if configured, will be
 		 * applied to the given decoder.
 		 * @param decoder the decoder instance to use
+		 * @since 7.0
 		 * @see JacksonSmileDecoder
 		 */
 		void jacksonSmileDecoder(Decoder<?> decoder);
@@ -157,12 +171,17 @@ public interface CodecConfigurer {
 		 * applied to the given decoder.
 		 * @param decoder the decoder instance to use
 		 * @see org.springframework.http.codec.json.Jackson2SmileDecoder
+		 * @deprecated in favor of {@link #jacksonSmileDecoder(Decoder)}.
 		 */
-		void jackson2SmileDecoder(Decoder<?> decoder);
+		@Deprecated(since = "7.0", forRemoval = true)
+		default void jackson2SmileDecoder(Decoder<?> decoder) {
+			jacksonSmileDecoder(decoder);
+		}
 
 		/**
 		 * Override the default Jackson 3.x Smile {@code Encoder}.
 		 * @param encoder the encoder instance to use
+		 * @since 7.0
 		 * @see JacksonSmileEncoder
 		 */
 		void jacksonSmileEncoder(Encoder<?> encoder);
@@ -171,8 +190,48 @@ public interface CodecConfigurer {
 		 * Override the default Jackson 2.x Smile {@code Encoder}.
 		 * @param encoder the encoder instance to use
 		 * @see org.springframework.http.codec.json.Jackson2SmileEncoder
+		 * @deprecated in favor of {@link #jacksonSmileEncoder(Encoder)}.
 		 */
-		void jackson2SmileEncoder(Encoder<?> encoder);
+		@Deprecated(since = "7.0", forRemoval = true)
+		default void jackson2SmileEncoder(Encoder<?> encoder) {
+			jacksonSmileEncoder(encoder);
+		}
+
+		/**
+		 * Override the default Jackson 3.x CBOR {@code Decoder}.
+		 * <p>Note that {@link #maxInMemorySize(int)}, if configured, will be
+		 * applied to the given decoder.
+		 * @param decoder the decoder instance to use
+		 * @since 7.0
+		 * @see org.springframework.http.codec.cbor.JacksonCborDecoder
+		 */
+		void jacksonCborDecoder(Decoder<?> decoder);
+
+		/**
+		 * Override the default Jackson 3.x CBOR {@code Encoder}.
+		 * @param encoder the encoder instance to use
+		 * @since 7.0
+		 * @see org.springframework.http.codec.cbor.JacksonCborEncoder
+		 */
+		void jacksonCborEncoder(Encoder<?> encoder);
+
+		/**
+		 * Override the default Jackson 3.x XML {@code Decoder}.
+		 * <p>Note that {@link #maxInMemorySize(int)}, if configured, will be
+		 * applied to the given decoder.
+		 * @param decoder the decoder instance to use
+		 * @since 7.0.3
+		 * @see org.springframework.http.codec.xml.JacksonXmlDecoder
+		 */
+		void jacksonXmlDecoder(Decoder<?> decoder);
+
+		/**
+		 * Override the default Jackson 3.x XML {@code Encoder}.
+		 * @param encoder the encoder instance to use
+		 * @since 7.0.3
+		 * @see org.springframework.http.codec.xml.JacksonXmlEncoder
+		 */
+		void jacksonXmlEncoder(Encoder<?> encoder);
 
 		/**
 		 * Override the default Protobuf {@code Decoder}.

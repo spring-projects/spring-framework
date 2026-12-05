@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.cache.caffeine;
@@ -22,6 +11,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import com.github.benmanes.caffeine.cache.AsyncCache;
+import com.github.benmanes.caffeine.cache.AsyncLoadingCache;
 import com.github.benmanes.caffeine.cache.LoadingCache;
 import org.jspecify.annotations.Nullable;
 
@@ -36,7 +26,7 @@ import org.springframework.util.Assert;
  * operations through Caffeine's {@link AsyncCache}, when provided via the
  * {@link #CaffeineCache(String, AsyncCache, boolean)} constructor.
  *
- * <p>Requires Caffeine 3.0 or higher, as of Spring Framework 6.1.
+ * <p>Requires Caffeine 3.0 or higher.
  *
  * @author Ben Manes
  * @author Juergen Hoeller
@@ -127,6 +117,7 @@ public class CaffeineCache extends AbstractValueAdaptingCache {
 		return this.asyncCache;
 	}
 
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public <T> @Nullable T get(Object key, Callable<T> valueLoader) {
@@ -134,8 +125,20 @@ public class CaffeineCache extends AbstractValueAdaptingCache {
 	}
 
 	@Override
+	protected @Nullable Object lookup(Object key) {
+		if (this.cache instanceof LoadingCache<Object, Object> loadingCache) {
+			return loadingCache.get(key);
+		}
+		return this.cache.getIfPresent(key);
+	}
+
+	@Override
 	public @Nullable CompletableFuture<?> retrieve(Object key) {
-		CompletableFuture<?> result = getAsyncCache().getIfPresent(key);
+		AsyncCache<Object, Object> asyncCache = getAsyncCache();
+		if (asyncCache instanceof AsyncLoadingCache<Object, Object> loadingCache) {
+			return loadingCache.get(key);
+		}
+		CompletableFuture<?> result = asyncCache.getIfPresent(key);
 		if (result != null && isAllowNullValues()) {
 			result = result.thenApply(this::toValueWrapper);
 		}
@@ -153,14 +156,6 @@ public class CaffeineCache extends AbstractValueAdaptingCache {
 		else {
 			return (CompletableFuture<T>) getAsyncCache().get(key, (k, e) -> valueLoader.get());
 		}
-	}
-
-	@Override
-	protected @Nullable Object lookup(Object key) {
-		if (this.cache instanceof LoadingCache<Object, Object> loadingCache) {
-			return loadingCache.get(key);
-		}
-		return this.cache.getIfPresent(key);
 	}
 
 	@Override

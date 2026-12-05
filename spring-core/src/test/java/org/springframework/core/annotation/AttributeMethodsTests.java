@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.annotation;
@@ -90,6 +79,18 @@ class AttributeMethodsTests {
 	}
 
 	@Test
+	void canThrowTypeNotPresentExceptionWhenHasEnumArrayAttributeReturnsTrue() {
+		AttributeMethods methods = AttributeMethods.forAnnotationType(EnumArrayValue.class);
+		assertThat(methods.canThrowTypeNotPresentException(0)).isTrue();
+	}
+
+	@Test
+	void canThrowTypeNotPresentExceptionWhenHasNonEnumArrayAttributeReturnsFalse() {
+		AttributeMethods methods = AttributeMethods.forAnnotationType(StringArrayValue.class);
+		assertThat(methods.canThrowTypeNotPresentException(0)).isFalse();
+	}
+
+	@Test
 	void canThrowTypeNotPresentExceptionWhenNotClassOrClassArrayAttributeReturnsFalse() {
 		AttributeMethods methods = AttributeMethods.forAnnotationType(ValueOnly.class);
 		assertThat(methods.canThrowTypeNotPresentException(0)).isFalse();
@@ -112,7 +113,7 @@ class AttributeMethodsTests {
 		ClassValue annotation = mockAnnotation(ClassValue.class);
 		given(annotation.value()).willThrow(TypeNotPresentException.class);
 		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
-		assertThat(attributes.canLoad(annotation)).isFalse();
+		assertThat(attributes.canLoad(annotation, getClass())).isFalse();
 	}
 
 	@Test
@@ -121,7 +122,7 @@ class AttributeMethodsTests {
 		ClassValue annotation = mock();
 		given(annotation.value()).willReturn((Class) InputStream.class);
 		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
-		assertThat(attributes.canLoad(annotation)).isTrue();
+		assertThat(attributes.canLoad(annotation, getClass())).isTrue();
 	}
 
 	@Test
@@ -137,6 +138,38 @@ class AttributeMethodsTests {
 	void validateWhenDoesNotHaveTypeNotPresentExceptionThrowsNothing() {
 		ClassValue annotation = mockAnnotation(ClassValue.class);
 		given(annotation.value()).willReturn((Class) InputStream.class);
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		attributes.validate(annotation);
+	}
+
+	@Test
+	void isValidWhenHasEnumConstantNotPresentExceptionReturnsFalse() {
+		EnumArrayValue annotation = mockAnnotation(EnumArrayValue.class);
+		given(annotation.value()).willThrow(new EnumConstantNotPresentException(ExampleEnum.class, "MISSING"));
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThat(attributes.canLoad(annotation, getClass())).isFalse();
+	}
+
+	@Test
+	void isValidWhenDoesNotHaveEnumConstantNotPresentExceptionReturnsTrue() {
+		EnumArrayValue annotation = mockAnnotation(EnumArrayValue.class);
+		given(annotation.value()).willReturn(new ExampleEnum[] {ExampleEnum.ONE});
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThat(attributes.canLoad(annotation, getClass())).isTrue();
+	}
+
+	@Test
+	void validateWhenHasEnumConstantNotPresentExceptionThrowsException() {
+		EnumArrayValue annotation = mockAnnotation(EnumArrayValue.class);
+		given(annotation.value()).willThrow(new EnumConstantNotPresentException(ExampleEnum.class, "MISSING"));
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThatIllegalStateException().isThrownBy(() -> attributes.validate(annotation));
+	}
+
+	@Test
+	void validateWhenDoesNotHaveEnumConstantNotPresentExceptionThrowsNothing() {
+		EnumArrayValue annotation = mockAnnotation(EnumArrayValue.class);
+		given(annotation.value()).willReturn(new ExampleEnum[] {ExampleEnum.ONE});
 		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
 		attributes.validate(annotation);
 	}
@@ -205,6 +238,26 @@ class AttributeMethodsTests {
 		String two();
 
 		String three() default "3";
+
+	}
+
+	@Retention(RetentionPolicy.RUNTIME)
+	@interface EnumArrayValue {
+
+		ExampleEnum[] value();
+
+	}
+
+	@Retention(RetentionPolicy.RUNTIME)
+	@interface StringArrayValue {
+
+		String[] value();
+
+	}
+
+	enum ExampleEnum {
+
+		ONE
 
 	}
 

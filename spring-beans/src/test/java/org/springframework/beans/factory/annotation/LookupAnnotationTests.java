@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory.annotation;
@@ -33,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 class LookupAnnotationTests {
 
 	@Test
-	void testWithoutConstructorArg() {
+	void withoutConstructorArg() {
 		DefaultListableBeanFactory beanFactory = configureBeanFactory();
 		AbstractBean bean = (AbstractBean) beanFactory.getBean("abstractBean");
 		Object expected = bean.get();
@@ -42,7 +31,7 @@ class LookupAnnotationTests {
 	}
 
 	@Test
-	void testWithOverloadedArg() {
+	void withOverloadedArg() {
 		DefaultListableBeanFactory beanFactory = configureBeanFactory();
 		AbstractBean bean = (AbstractBean) beanFactory.getBean("abstractBean");
 		TestBean expected = bean.get("haha");
@@ -52,7 +41,7 @@ class LookupAnnotationTests {
 	}
 
 	@Test
-	void testWithOneConstructorArg() {
+	void withOneConstructorArg() {
 		DefaultListableBeanFactory beanFactory = configureBeanFactory();
 		AbstractBean bean = (AbstractBean) beanFactory.getBean("abstractBean");
 		TestBean expected = bean.getOneArgument("haha");
@@ -62,7 +51,7 @@ class LookupAnnotationTests {
 	}
 
 	@Test
-	void testWithTwoConstructorArg() {
+	void withTwoConstructorArg() {
 		DefaultListableBeanFactory beanFactory = configureBeanFactory();
 		AbstractBean bean = (AbstractBean) beanFactory.getBean("abstractBean");
 		TestBean expected = bean.getTwoArguments("haha", 72);
@@ -73,7 +62,7 @@ class LookupAnnotationTests {
 	}
 
 	@Test
-	void testWithThreeArgsShouldFail() {
+	void withThreeArgsShouldFail() {
 		DefaultListableBeanFactory beanFactory = configureBeanFactory();
 		AbstractBean bean = (AbstractBean) beanFactory.getBean("abstractBean");
 		assertThatExceptionOfType(AbstractMethodError.class).as("TestBean has no three arg constructor").isThrownBy(() ->
@@ -82,7 +71,7 @@ class LookupAnnotationTests {
 	}
 
 	@Test
-	void testWithEarlyInjection() {
+	void withEarlyInjection() {
 		DefaultListableBeanFactory beanFactory = configureBeanFactory();
 		AbstractBean bean = beanFactory.getBean("beanConsumer", BeanConsumer.class).abstractBean;
 		Object expected = bean.get();
@@ -91,7 +80,7 @@ class LookupAnnotationTests {
 	}
 
 	@Test  // gh-25806
-	public void testWithNullBean() {
+	void withNullBean() {
 		RootBeanDefinition tbd = new RootBeanDefinition(TestBean.class, () -> null);
 		tbd.setScope(BeanDefinition.SCOPE_PROTOTYPE);
 		DefaultListableBeanFactory beanFactory = configureBeanFactory(tbd);
@@ -103,7 +92,7 @@ class LookupAnnotationTests {
 	}
 
 	@Test
-	void testWithGenericBean() {
+	void withGenericBean() {
 		DefaultListableBeanFactory beanFactory = configureBeanFactory();
 		beanFactory.registerBeanDefinition("numberBean", new RootBeanDefinition(NumberBean.class));
 		beanFactory.registerBeanDefinition("doubleStore", new RootBeanDefinition(DoubleStore.class));
@@ -115,7 +104,7 @@ class LookupAnnotationTests {
 	}
 
 	@Test
-	void testSingletonWithoutMetadataCaching() {
+	void singletonWithoutMetadataCaching() {
 		DefaultListableBeanFactory beanFactory = configureBeanFactory();
 		beanFactory.setCacheBeanMetadata(false);
 
@@ -129,7 +118,7 @@ class LookupAnnotationTests {
 	}
 
 	@Test
-	void testPrototypeWithoutMetadataCaching() {
+	void prototypeWithoutMetadataCaching() {
 		DefaultListableBeanFactory beanFactory = configureBeanFactory();
 		beanFactory.setCacheBeanMetadata(false);
 

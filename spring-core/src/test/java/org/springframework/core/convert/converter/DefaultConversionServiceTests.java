@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.convert.converter;
@@ -22,12 +11,17 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.sql.Time;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Currency;
+import java.util.Date;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -40,6 +34,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -54,6 +49,7 @@ import org.springframework.core.convert.ConverterNotFoundException;
 import org.springframework.core.convert.TypeDescriptor;
 import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.util.ClassUtils;
+import org.springframework.util.unit.DataSize;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -71,6 +67,8 @@ import static org.assertj.core.api.Assertions.entry;
  * @author Juergen Hoeller
  * @author Stephane Nicoll
  * @author Sam Brannen
+ * @author YeongJae Min
+ * @author Yanming Zhou
  */
 class DefaultConversionServiceTests {
 
@@ -225,6 +223,53 @@ class DefaultConversionServiceTests {
 	@Test
 	void stringToNumberEmptyString() {
 		assertThat(conversionService.convert("", Number.class)).isNull();
+	}
+
+	@Test  // gh-36830
+	void stringToDataSizeWithInvalidString() {
+		assertThatExceptionOfType(ConversionFailedException.class)
+				.isThrownBy(() -> conversionService.convert("10WB", DataSize.class))
+				.havingRootCause()
+					.isInstanceOf(IllegalArgumentException.class)
+					.withMessage("Unknown data unit suffix 'WB'");
+	}
+
+	@Test  // gh-36830
+	void stringToDataSizeWithEmptyString() {
+		assertThat(conversionService.convert("", DataSize.class)).isNull();
+	}
+
+	@Test  // gh-36830
+	void stringToDataSize() {
+		assertThat(conversionService.convert("10", DataSize.class)).isEqualTo(DataSize.ofBytes(10));
+		assertThat(conversionService.convert("10B", DataSize.class)).isEqualTo(DataSize.ofBytes(10));
+		assertThat(conversionService.convert("+10KB", DataSize.class)).isEqualTo(DataSize.ofKilobytes(10));
+		assertThat(conversionService.convert("-10MB", DataSize.class)).isEqualTo(DataSize.ofMegabytes(-10));
+	}
+
+	@Test  // gh-36830
+	void numberToDataSizeConversionRejectsNumberWithFractionalPart() {
+		assertThatExceptionOfType(ConversionFailedException.class)
+				.isThrownBy(() -> conversionService.convert(-10.5, DataSize.class))
+				.havingRootCause()
+					.isInstanceOf(IllegalArgumentException.class)
+					.withMessage("'-10.5' is not a valid data size");
+		assertThatExceptionOfType(ConversionFailedException.class)
+				.isThrownBy(() -> conversionService.convert(new BigDecimal("10.5"), DataSize.class))
+				.havingRootCause()
+					.isInstanceOf(IllegalArgumentException.class)
+					.withMessage("'10.5' is not a valid data size");
+	}
+
+	@Test  // gh-36830
+	void numberToDataSize() {
+		assertThat(conversionService.convert(10, DataSize.class)).isEqualTo(DataSize.ofBytes(10));
+		assertThat(conversionService.convert(10.0, DataSize.class)).isEqualTo(DataSize.ofBytes(10));
+		assertThat(conversionService.convert(-10L, DataSize.class)).isEqualTo(DataSize.ofBytes(-10));
+		assertThat(conversionService.convert(-10.0, DataSize.class)).isEqualTo(DataSize.ofBytes(-10));
+		assertThat(conversionService.convert(new BigDecimal("10"), DataSize.class)).isEqualTo(DataSize.ofBytes(10));
+		assertThat(conversionService.convert(new BigDecimal("10.0"), DataSize.class)).isEqualTo(DataSize.ofBytes(10));
+		assertThat(conversionService.convert(new AtomicInteger(1000), DataSize.class)).isEqualTo(DataSize.ofBytes(1000));
 	}
 
 	@Test
@@ -957,6 +1002,72 @@ class DefaultConversionServiceTests {
 
 		private static final TypeDescriptor rawOptionalType = TypeDescriptor.valueOf(Optional.class);
 
+		@SuppressWarnings("unused")
+		private Optional<?> unboundedWildcardOptional;
+
+		@SuppressWarnings("unused")
+		private Optional<? extends Number> boundedWildcardOptional;
+
+
+		@Test  // raw Optional: no element type information, so the converter remains permissive
+		void canConvertRawOptionalRemainsPermissive() {
+			assertThat(conversionService.canConvert(rawOptionalType, TypeDescriptor.valueOf(LocalDate.class))).isTrue();
+		}
+
+		@Test  // Optional<?>: the Object upper bound resolves to null, so the converter remains permissive
+		void canConvertOptionalWithUnboundedWildcardRemainsPermissive() throws Exception {
+			TypeDescriptor unboundedWildcardOptionalType = optionalTypeFor("unboundedWildcardOptional");
+			assertThat(conversionService.canConvert(unboundedWildcardOptionalType, TypeDescriptor.valueOf(LocalDate.class))).isTrue();
+		}
+
+		@Test  // Optional<T> with an unresolved type variable also remains permissive
+		void canConvertOptionalWithUnresolvedTypeVariableRemainsPermissive() throws Exception {
+			TypeDescriptor typeVariableOptionalType =
+					new TypeDescriptor(TypeVariableHolder.class.getDeclaredField("typeVariableOptional"));
+			assertThat(conversionService.canConvert(typeVariableOptionalType, TypeDescriptor.valueOf(LocalDate.class))).isTrue();
+		}
+
+		@Test  // Optional<? extends Number>: applicability is decided against the Number upper bound
+		void canConvertOptionalWithBoundedWildcardReflectsUpperBound() throws Exception {
+			TypeDescriptor boundedWildcardOptionalType = optionalTypeFor("boundedWildcardOptional");
+			TypeDescriptor localDateType = TypeDescriptor.valueOf(LocalDate.class);
+
+			assertThat(conversionService.canConvert(boundedWildcardOptionalType, TypeDescriptor.valueOf(String.class))).isTrue();
+			assertThat(conversionService.convert(Optional.of(42), boundedWildcardOptionalType,
+					TypeDescriptor.valueOf(String.class))).isEqualTo("42");
+			assertThat(conversionService.canConvert(boundedWildcardOptionalType, localDateType)).isFalse();
+			assertThatExceptionOfType(ConverterNotFoundException.class)
+					.isThrownBy(() -> conversionService.convert(Optional.of(42), boundedWildcardOptionalType, localDateType));
+		}
+
+		private static TypeDescriptor optionalTypeFor(String fieldName) throws Exception {
+			return new TypeDescriptor(OptionalConversionTests.class.getDeclaredField(fieldName));
+		}
+
+		@SuppressWarnings("unused")
+		private static class TypeVariableHolder<T> {
+
+			Optional<T> typeVariableOptional;
+		}
+
+		@Test
+		void canConvertOptionalToObjectReflectsContainedElementType() {
+			TypeDescriptor integerOptionalType =
+					new TypeDescriptor(ResolvableType.forClassWithGenerics(Optional.class, Integer.class), null, null);
+			TypeDescriptor localDateType = TypeDescriptor.valueOf(LocalDate.class);
+
+			// Integer -> String is convertible
+			assertThat(conversionService.canConvert(integerOptionalType, TypeDescriptor.valueOf(String.class))).isTrue();
+
+			// Integer -> LocalDate is not convertible, so canConvert must not over-report...
+			assertThat(conversionService.canConvert(integerOptionalType, localDateType)).isFalse();
+			// ...and must stay consistent with convert(): no converter is selected
+			assertThatExceptionOfType(ConverterNotFoundException.class)
+					.isThrownBy(() -> conversionService.convert(Optional.of(42), integerOptionalType, localDateType));
+
+			// An Optional with an unknown element type remains permissive
+			assertThat(conversionService.canConvert(rawOptionalType, localDateType)).isTrue();
+		}
 
 		@Test
 		@SuppressWarnings("unchecked")
@@ -965,7 +1076,7 @@ class DefaultConversionServiceTests {
 			MethodParameter parameter = new MethodParameter(method, 0);
 			TypeDescriptor descriptor = new TypeDescriptor(parameter);
 			Object actual = conversionService.convert("1,2,3", TypeDescriptor.valueOf(String.class), descriptor);
-			assertThat(((Optional<List<Integer>>) actual)).contains(List.of(1, 2, 3));
+			assertThat((Optional<List<Integer>>) actual).contains(List.of(1, 2, 3));
 		}
 
 		@Test
@@ -1066,6 +1177,88 @@ class DefaultConversionServiceTests {
 		}
 	}
 
+	@Test  // gh-35175
+	void convertDateToInstant() {
+		TypeDescriptor dateDescriptor = TypeDescriptor.valueOf(Date.class);
+		TypeDescriptor instantDescriptor = TypeDescriptor.valueOf(Instant.class);
+		Date date = new Date();
+
+		// Conversion performed by DateToInstantConverter.
+		assertThat(conversionService.convert(date, dateDescriptor, instantDescriptor))
+				.isEqualTo(date.toInstant());
+	}
+
+	@Test  // gh-35175
+	void convertSqlDateToInstant() {
+		TypeDescriptor sqlDateDescriptor = TypeDescriptor.valueOf(java.sql.Date.class);
+		TypeDescriptor instantDescriptor = TypeDescriptor.valueOf(Instant.class);
+		java.sql.Date sqlDate = new java.sql.Date(System.currentTimeMillis());
+
+		// DateToInstantConverter blindly invokes toInstant() on any java.util.Date
+		// subtype, which results in an UnsupportedOperationException since
+		// java.sql.Date does not have a time component. However, even if
+		// DateToInstantConverter were not registered, ObjectToObjectConverter
+		// would still attempt to invoke toInstant() on a java.sql.Date by convention,
+		// which results in the same UnsupportedOperationException.
+		assertThatExceptionOfType(ConversionFailedException.class)
+				.isThrownBy(() -> conversionService.convert(sqlDate, sqlDateDescriptor, instantDescriptor))
+				.withCauseExactlyInstanceOf(UnsupportedOperationException.class);
+	}
+
+	@Test  // gh-35175
+	void convertSqlTimeToInstant() {
+		TypeDescriptor timeDescriptor = TypeDescriptor.valueOf(Time.class);
+		TypeDescriptor instantDescriptor = TypeDescriptor.valueOf(Instant.class);
+		Time time = new Time(System.currentTimeMillis());
+
+		// DateToInstantConverter blindly invokes toInstant() on any java.util.Date
+		// subtype, which results in an UnsupportedOperationException since
+		// java.sql.Date does not have a time component. However, even if
+		// DateToInstantConverter were not registered, ObjectToObjectConverter
+		// would still attempt to invoke toInstant() on a java.sql.Date by convention,
+		// which results in the same UnsupportedOperationException.
+		assertThatExceptionOfType(ConversionFailedException.class)
+				.isThrownBy(() -> conversionService.convert(time, timeDescriptor, instantDescriptor))
+				.withCauseExactlyInstanceOf(UnsupportedOperationException.class);
+	}
+
+	@Test  // gh-35175
+	void convertSqlTimestampToInstant() {
+		TypeDescriptor timestampDescriptor = TypeDescriptor.valueOf(Timestamp.class);
+		TypeDescriptor instantDescriptor = TypeDescriptor.valueOf(Instant.class);
+		Timestamp timestamp = new Timestamp(System.currentTimeMillis());
+
+		// Conversion performed by DateToInstantConverter.
+		assertThat(conversionService.convert(timestamp, timestampDescriptor, instantDescriptor))
+				.isEqualTo(timestamp.toInstant());
+	}
+
+	@Test  // gh-35175
+	void convertInstantToDate() {
+		TypeDescriptor instantDescriptor = TypeDescriptor.valueOf(Instant.class);
+		TypeDescriptor dateDescriptor = TypeDescriptor.valueOf(Date.class);
+		Date date = new Date();
+		Instant instant = date.toInstant();
+
+		// Conversion performed by InstantToDateConverter.
+		assertThat(conversionService.convert(instant, instantDescriptor, dateDescriptor))
+				.isExactlyInstanceOf(Date.class)
+				.isEqualTo(date);
+	}
+
+	@Test
+	void convertInstantToSqlTimestamp() {
+		TypeDescriptor instantDescriptor = TypeDescriptor.valueOf(Instant.class);
+		TypeDescriptor timestampDescriptor = TypeDescriptor.valueOf(Timestamp.class);
+		Timestamp timestamp = new Timestamp(System.currentTimeMillis());
+		Instant instant = timestamp.toInstant();
+
+		// Conversion performed by ObjectToObjectConverter.
+		assertThat(conversionService.convert(instant, instantDescriptor, timestampDescriptor))
+				.isExactlyInstanceOf(Timestamp.class)
+				.isEqualTo(timestamp);
+	}
+
 
 	// test fields and helpers
 
@@ -1109,7 +1302,7 @@ class DefaultConversionServiceTests {
 	}
 
 
-	public class ColorConverter implements Converter<String, Color> {
+	public static class ColorConverter implements Converter<String, Color> {
 
 		@Override
 		public Color convert(String source) {

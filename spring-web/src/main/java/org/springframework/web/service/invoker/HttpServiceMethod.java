@@ -1,23 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.service.invoker;
 
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Method;
+import java.lang.reflect.Type;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +20,7 @@ import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import org.springframework.core.DefaultParameterNameDiscoverer;
+import org.springframework.core.GenericTypeResolver;
 import org.springframework.core.KotlinDetector;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.ParameterizedTypeReference;
@@ -85,7 +75,7 @@ final class HttpServiceMethod {
 
 
 	HttpServiceMethod(
-			Method method, Class<?> containingClass, List<HttpServiceArgumentResolver> argumentResolvers,
+			Method method, Class<?> serviceType, List<HttpServiceArgumentResolver> argumentResolvers,
 			HttpRequestValues.Processor valuesProcessor, HttpExchangeAdapter adapter,
 			@Nullable StringValueResolver embeddedValueResolver) {
 
@@ -98,12 +88,12 @@ final class HttpServiceMethod {
 
 		this.requestValuesInitializer =
 				HttpRequestValuesInitializer.create(
-						method, containingClass, embeddedValueResolver,
+						method, serviceType, embeddedValueResolver,
 						(isReactorAdapter ? ReactiveHttpRequestValues::builder : HttpRequestValues::builder));
 
 		this.responseFunction = (isReactorAdapter ?
-				ReactorExchangeResponseFunction.create((ReactorHttpExchangeAdapter) adapter, method) :
-				ExchangeResponseFunction.create(adapter, method));
+				ReactorExchangeResponseFunction.create((ReactorHttpExchangeAdapter) adapter, method, serviceType) :
+				ExchangeResponseFunction.create(adapter, method, serviceType));
 	}
 
 	private static MethodParameter[] initMethodParameters(Method method) {
@@ -115,11 +105,9 @@ final class HttpServiceMethod {
 			count -= 1;
 		}
 
-		DefaultParameterNameDiscoverer nameDiscoverer = new DefaultParameterNameDiscoverer();
 		MethodParameter[] parameters = new MethodParameter[count];
 		for (int i = 0; i < count; i++) {
 			parameters[i] = new SynthesizingMethodParameter(method, i);
-			parameters[i].initParameterNameDiscovery(nameDiscoverer);
 		}
 		return parameters;
 	}
@@ -133,7 +121,7 @@ final class HttpServiceMethod {
 	public @Nullable Object invoke(@Nullable Object[] arguments) {
 		HttpRequestValues.Builder requestValues = this.requestValuesInitializer.initializeRequestValuesBuilder();
 		applyArguments(requestValues, arguments);
-		this.requestValuesProcessor.process(this.method, arguments, requestValues);
+		this.requestValuesProcessor.process(this.method, this.parameters, arguments, requestValues);
 		return this.responseFunction.execute(requestValues.build());
 	}
 
@@ -367,7 +355,7 @@ final class HttpServiceMethod {
 			}
 
 			@Override
-			public boolean equals(Object obj) {
+			public boolean equals(@Nullable Object obj) {
 				return (obj instanceof AnnotationDescriptor that && this.httpExchange.equals(that.httpExchange));
 			}
 
@@ -406,13 +394,15 @@ final class HttpServiceMethod {
 		/**
 		 * Create the {@code ResponseFunction} that matches the method return type.
 		 */
-		public static ResponseFunction create(HttpExchangeAdapter client, Method method) {
+		public static ResponseFunction create(
+				HttpExchangeAdapter client, Method method, Class<?> serviceType) {
+
 			if (KotlinDetector.isSuspendingFunction(method)) {
 				throw new IllegalStateException(
 						"Kotlin Coroutines are only supported with reactive implementations");
 			}
 
-			MethodParameter param = new MethodParameter(method, -1).nestedIfOptional();
+			MethodParameter param = new MethodParameter(method, -1).withContainingClass(serviceType).nestedIfOptional();
 			Class<?> paramType = param.getNestedParameterType();
 
 			Function<HttpRequestValues, @Nullable Object> responseFunction;
@@ -432,15 +422,17 @@ final class HttpServiceMethod {
 							asOptionalIfNecessary(client.exchangeForBodilessEntity(request), param);
 				}
 				else {
+					Type type = bodyParam.getNestedGenericParameterType();
 					ParameterizedTypeReference<?> bodyTypeRef =
-							ParameterizedTypeReference.forType(bodyParam.getNestedGenericParameterType());
+							ParameterizedTypeReference.forType(GenericTypeResolver.resolveType(type, serviceType));
 					responseFunction = request ->
 							asOptionalIfNecessary(client.exchangeForEntity(request, bodyTypeRef), param);
 				}
 			}
 			else {
+				Type type = param.getNestedGenericParameterType();
 				ParameterizedTypeReference<?> bodyTypeRef =
-						ParameterizedTypeReference.forType(param.getNestedGenericParameterType());
+						ParameterizedTypeReference.forType(GenericTypeResolver.resolveType(type, serviceType));
 				responseFunction = request ->
 						asOptionalIfNecessary(client.exchangeForBody(request, bodyTypeRef), param);
 			}
@@ -461,6 +453,8 @@ final class HttpServiceMethod {
 			Function<HttpRequestValues, Publisher<?>> responseFunction,
 			@Nullable ReactiveAdapter returnTypeAdapter,
 			boolean blockForOptional, @Nullable Duration blockTimeout) implements ResponseFunction {
+
+		private static final String COROUTINES_FLOW_CLASS_NAME = "kotlinx.coroutines.flow.Flow";
 
 		@Override
 		public @Nullable Object execute(HttpRequestValues requestValues) {
@@ -487,18 +481,22 @@ final class HttpServiceMethod {
 		/**
 		 * Create the {@code ResponseFunction} that matches the method return type.
 		 */
-		public static ResponseFunction create(ReactorHttpExchangeAdapter client, Method method) {
-			MethodParameter returnParam = new MethodParameter(method, -1);
+		public static ResponseFunction create(
+				ReactorHttpExchangeAdapter client, Method method, Class<?> serviceType) {
+
+			MethodParameter returnParam = new MethodParameter(method, -1).withContainingClass(serviceType);
 			Class<?> returnType = returnParam.getParameterType();
 			boolean isSuspending = KotlinDetector.isSuspendingFunction(method);
+			boolean hasFlowReturnType = COROUTINES_FLOW_CLASS_NAME.equals(returnType.getName());
+			boolean isUnwrapped = isSuspending && !hasFlowReturnType;
 			if (isSuspending) {
-				returnType = Mono.class;
+				returnType = (hasFlowReturnType ? Flux.class : Mono.class);
 			}
 
 			ReactiveAdapter reactiveAdapter = client.getReactiveAdapterRegistry().getAdapter(returnType);
 
 			MethodParameter actualParam = (reactiveAdapter != null ? returnParam.nested() : returnParam.nestedIfOptional());
-			Class<?> actualType = isSuspending ? actualParam.getParameterType() : actualParam.getNestedParameterType();
+			Class<?> actualType = isUnwrapped ? actualParam.getParameterType() : actualParam.getNestedParameterType();
 
 			Function<HttpRequestValues, Publisher<?>> responseFunction;
 			if (ClassUtils.isVoidType(actualType)) {
@@ -511,18 +509,19 @@ final class HttpServiceMethod {
 				responseFunction = client::exchangeForHeadersMono;
 			}
 			else if (actualType.equals(ResponseEntity.class)) {
-				MethodParameter bodyParam = isSuspending ? actualParam : actualParam.nested();
+				MethodParameter bodyParam = (isUnwrapped ? actualParam : actualParam.nested());
 				Class<?> bodyType = bodyParam.getNestedParameterType();
 				if (bodyType.equals(Void.class)) {
 					responseFunction = client::exchangeForBodilessEntityMono;
 				}
 				else {
 					ReactiveAdapter bodyAdapter = client.getReactiveAdapterRegistry().getAdapter(bodyType);
-					responseFunction = initResponseEntityFunction(client, bodyParam, bodyAdapter, isSuspending);
+					responseFunction = initResponseEntityFunction(client, bodyParam, serviceType, bodyAdapter, isUnwrapped);
 				}
 			}
 			else {
-				responseFunction = initBodyFunction(client, actualParam, reactiveAdapter, isSuspending);
+				responseFunction = initBodyFunction(
+						client, actualParam, serviceType, reactiveAdapter, isUnwrapped);
 			}
 
 			return new ReactorExchangeResponseFunction(
@@ -531,20 +530,26 @@ final class HttpServiceMethod {
 
 		@SuppressWarnings("ConstantConditions")
 		private static Function<HttpRequestValues, Publisher<?>> initResponseEntityFunction(
-				ReactorHttpExchangeAdapter client, MethodParameter methodParam,
-				@Nullable ReactiveAdapter reactiveAdapter, boolean isSuspending) {
+				ReactorHttpExchangeAdapter client, MethodParameter methodParam, Class<?> serviceType,
+				@Nullable ReactiveAdapter reactiveAdapter, boolean isUnwrapped) {
 
 			if (reactiveAdapter == null) {
-				return request -> client.exchangeForEntityMono(
-						request, ParameterizedTypeReference.forType(methodParam.getNestedGenericParameterType()));
+				return request -> {
+					Type type = methodParam.getNestedGenericParameterType();
+					Type resolvedType = GenericTypeResolver.resolveType(type, serviceType);
+					return client.exchangeForEntityMono(request, ParameterizedTypeReference.forType(resolvedType));
+				};
 			}
 
 			Assert.isTrue(reactiveAdapter.isMultiValue(),
 					"ResponseEntity body must be a concrete value or a multi-value Publisher");
 
+			Type type = (isUnwrapped ?
+					methodParam.nested().getGenericParameterType() :
+					methodParam.nested().getNestedGenericParameterType());
+
 			ParameterizedTypeReference<?> bodyType =
-					ParameterizedTypeReference.forType(isSuspending ? methodParam.nested().getGenericParameterType() :
-							methodParam.nested().getNestedGenericParameterType());
+					ParameterizedTypeReference.forType(GenericTypeResolver.resolveType(type, serviceType));
 
 			// Shortcut for Flux
 			if (reactiveAdapter.getReactiveType().equals(Flux.class)) {
@@ -561,12 +566,16 @@ final class HttpServiceMethod {
 		}
 
 		private static Function<HttpRequestValues, Publisher<?>> initBodyFunction(
-				ReactorHttpExchangeAdapter client, MethodParameter methodParam,
+				ReactorHttpExchangeAdapter client,
+				MethodParameter methodParam, Class<?> serviceType,
 				@Nullable ReactiveAdapter reactiveAdapter, boolean isSuspending) {
 
+			Type type = (isSuspending ?
+					methodParam.getGenericParameterType() :
+					methodParam.getNestedGenericParameterType());
+
 			ParameterizedTypeReference<?> bodyType =
-					ParameterizedTypeReference.forType(isSuspending ? methodParam.getGenericParameterType() :
-							methodParam.getNestedGenericParameterType());
+					ParameterizedTypeReference.forType(GenericTypeResolver.resolveType(type, serviceType));
 
 			return (reactiveAdapter != null && reactiveAdapter.isMultiValue() ?
 					request -> client.exchangeForBodyFlux(request, bodyType) :

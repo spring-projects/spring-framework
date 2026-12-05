@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.method;
@@ -64,9 +53,10 @@ public final class HandlerTypePredicate implements Predicate<Class<?>> {
 	private HandlerTypePredicate(Set<String> basePackages, List<Class<?>> assignableTypes,
 			List<Class<? extends Annotation>> annotations) {
 
-		this.basePackages = Collections.unmodifiableSet(basePackages);
-		this.assignableTypes = Collections.unmodifiableList(assignableTypes);
-		this.annotations = Collections.unmodifiableList(annotations);
+		// Defensive copies, since the Builder's collections may be modified after build().
+		this.basePackages = Collections.unmodifiableSet(new LinkedHashSet<>(basePackages));
+		this.assignableTypes = Collections.unmodifiableList(new ArrayList<>(assignableTypes));
+		this.annotations = Collections.unmodifiableList(new ArrayList<>(annotations));
 	}
 
 
@@ -199,7 +189,8 @@ public final class HandlerTypePredicate implements Predicate<Class<?>> {
 		 * Match types that are annotated with one of the given annotations.
 		 * @param annotations one or more annotations to check for
 		 */
-		@SuppressWarnings("unchecked")
+		@SafeVarargs // Making the method final allows us to use @SafeVarargs.
+		@SuppressWarnings("varargs")
 		public final Builder annotation(Class<? extends Annotation>... annotations) {
 			this.annotations.addAll(Arrays.asList(annotations));
 			return this;

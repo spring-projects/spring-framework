@@ -1,24 +1,15 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util.backoff;
 
 /**
  * A simple {@link BackOff} implementation that provides a fixed interval
- * between two attempts and a maximum number of retries.
+ * between two attempts and a maximum number of back-off attempts (in a
+ * retry scenario, this is equivalent to the maximum number of retries
+ * excluding the original invocation).
  *
  * @author Stephane Nicoll
  * @author Sam Brannen
@@ -88,14 +79,18 @@ public class FixedBackOff implements BackOff {
 	}
 
 	/**
-	 * Set the maximum number of attempts.
+	 * Set the maximum number of back-off attempts.
+	 * <p>Note that in a retry scenario, this is equivalent to the maximum number
+	 * of retries excluding the original invocation.
 	 */
 	public void setMaxAttempts(long maxAttempts) {
 		this.maxAttempts = maxAttempts;
 	}
 
 	/**
-	 * Return the maximum number of attempts.
+	 * Return the maximum number of back-off attempts.
+	 * <p>Note that in a retry scenario, this is equivalent to the maximum number
+	 * of retries excluding the original invocation.
 	 */
 	public long getMaxAttempts() {
 		return this.maxAttempts;

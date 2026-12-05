@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.samples.client.standalone.resultmatches;
@@ -26,10 +15,12 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlElementWrapper;
 import jakarta.xml.bind.annotation.XmlRootElement;
+import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.xml.Jaxb2RootElementHttpMessageConverter;
 import org.springframework.stereotype.Controller;
 import org.springframework.test.web.Person;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -52,13 +43,14 @@ import static org.springframework.web.bind.annotation.RequestMethod.HEAD;
  *
  * @author Rossen Stoyanchev
  */
-public class XpathAssertionTests {
+class XpathAssertionTests {
 
 	private static final Map<String, String> musicNamespace =
 			Collections.singletonMap("ns", "https://example.org/music/people");
 
 	private final WebTestClient testClient =
 			MockMvcWebTestClient.bindToController(new MusicController())
+					.messageConverters(new Jaxb2RootElementHttpMessageConverter())
 					.alwaysExpect(status().isOk())
 					.alwaysExpect(content().contentType(MediaType.parseMediaType("application/xml;charset=UTF-8")))
 					.configureClient()
@@ -67,7 +59,7 @@ public class XpathAssertionTests {
 
 
 	@Test
-	public void testExists() {
+	void exists() {
 		String composer = "/ns:people/composers/composer[%s]";
 		String performer = "/ns:people/performers/performer[%s]";
 
@@ -80,11 +72,11 @@ public class XpathAssertionTests {
 				.xpath(composer, musicNamespace, 4).exists()
 				.xpath(performer, musicNamespace, 1).exists()
 				.xpath(performer, musicNamespace, 2).exists()
-				.xpath(composer, musicNamespace, 1).string(notNullValue());
+				.xpath(composer, musicNamespace, 1).string(v -> MatcherAssert.assertThat(v, notNullValue()));
 	}
 
 	@Test
-	public void testDoesNotExist() {
+	void doesNotExist() {
 		String composer = "/ns:people/composers/composer[%s]";
 		String performer = "/ns:people/performers/performer[%s]";
 
@@ -98,7 +90,7 @@ public class XpathAssertionTests {
 	}
 
 	@Test
-	public void testString() {
+	void string() {
 
 		String composerName = "/ns:people/composers/composer[%s]/name";
 		String performerName = "/ns:people/performers/performer[%s]/name";
@@ -112,13 +104,13 @@ public class XpathAssertionTests {
 				.xpath(composerName, musicNamespace, 4).isEqualTo("Robert Schumann")
 				.xpath(performerName, musicNamespace, 1).isEqualTo("Vladimir Ashkenazy")
 				.xpath(performerName, musicNamespace, 2).isEqualTo("Yehudi Menuhin")
-				.xpath(composerName, musicNamespace, 1).string(equalTo("Johann Sebastian Bach")) // Hamcrest..
-				.xpath(composerName, musicNamespace, 1).string(startsWith("Johann"))
-				.xpath(composerName, musicNamespace, 1).string(notNullValue());
+				.xpath(composerName, musicNamespace, 1).string(v -> MatcherAssert.assertThat(v, equalTo("Johann Sebastian Bach"))) // Hamcrest..
+				.xpath(composerName, musicNamespace, 1).string(v -> MatcherAssert.assertThat(v, startsWith("Johann")))
+				.xpath(composerName, musicNamespace, 1).string(v -> MatcherAssert.assertThat(v, notNullValue()));
 	}
 
 	@Test
-	public void testNumber() {
+	void number() {
 		String expression = "/ns:people/composers/composer[%s]/someDouble";
 
 		testClient.get().uri("/music/people")
@@ -128,12 +120,12 @@ public class XpathAssertionTests {
 				.xpath(expression, musicNamespace, 2).isEqualTo(.0025)
 				.xpath(expression, musicNamespace, 3).isEqualTo(1.6035)
 				.xpath(expression, musicNamespace, 4).isEqualTo(Double.NaN)
-				.xpath(expression, musicNamespace, 1).number(equalTo(21d))  // Hamcrest..
-				.xpath(expression, musicNamespace, 3).number(closeTo(1.6, .01));
+				.xpath(expression, musicNamespace, 1).number(v -> MatcherAssert.assertThat(v, equalTo(21d)))  // Hamcrest..
+				.xpath(expression, musicNamespace, 3).number(v -> MatcherAssert.assertThat(v, closeTo(1.6, .01)));
 	}
 
 	@Test
-	public void testBoolean() {
+	void booleanCase() {
 		String expression = "/ns:people/performers/performer[%s]/someBoolean";
 
 		testClient.get().uri("/music/people")
@@ -144,18 +136,18 @@ public class XpathAssertionTests {
 	}
 
 	@Test
-	public void testNodeCount() {
+	void nodeCount() {
 		testClient.get().uri("/music/people")
 				.exchange()
 				.expectBody()
 				.xpath("/ns:people/composers/composer", musicNamespace).nodeCount(4)
 				.xpath("/ns:people/performers/performer", musicNamespace).nodeCount(2)
-				.xpath("/ns:people/composers/composer", musicNamespace).nodeCount(equalTo(4)) // Hamcrest..
-				.xpath("/ns:people/performers/performer", musicNamespace).nodeCount(equalTo(2));
+				.xpath("/ns:people/composers/composer", musicNamespace).nodeCount(v -> MatcherAssert.assertThat(v, equalTo(4))) // Hamcrest..
+				.xpath("/ns:people/performers/performer", musicNamespace).nodeCount(v -> MatcherAssert.assertThat(v, equalTo(2)));
 	}
 
 	@Test
-	public void testFeedWithLinefeedChars() {
+	void feedWithLinefeedChars() {
 		MockMvcWebTestClient.bindToController(new BlogFeedController()).build()
 				.get().uri("/blog.atom")
 				.accept(MediaType.APPLICATION_ATOM_XML)
@@ -229,7 +221,7 @@ public class XpathAssertionTests {
 					<feed xmlns="http://www.w3.org/2005/Atom">
 						<title>Test Feed</title>
 						<icon>https://www.example.com/favicon.ico</icon>
-					</feed>""".replaceAll("\n", "\r\n");
+					</feed>""".replace("\n", "\r\n");
 		}
 	}
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.format.number;
@@ -70,7 +59,7 @@ class NumberFormattingTests {
 
 
 	@Test
-	void testDefaultNumberFormatting() {
+	void defaultNumberFormatting() {
 		MutablePropertyValues propertyValues = new MutablePropertyValues();
 		propertyValues.add("numberDefault", "3,339.12");
 		binder.bind(propertyValues);
@@ -79,7 +68,7 @@ class NumberFormattingTests {
 	}
 
 	@Test
-	void testDefaultNumberFormattingAnnotated() {
+	void defaultNumberFormattingAnnotated() {
 		MutablePropertyValues propertyValues = new MutablePropertyValues();
 		propertyValues.add("numberDefaultAnnotated", "3,339.12");
 		binder.bind(propertyValues);
@@ -88,7 +77,7 @@ class NumberFormattingTests {
 	}
 
 	@Test
-	void testCurrencyFormatting() {
+	void currencyFormatting() {
 		MutablePropertyValues propertyValues = new MutablePropertyValues();
 		propertyValues.add("currency", "$3,339.12");
 		binder.bind(propertyValues);
@@ -97,7 +86,7 @@ class NumberFormattingTests {
 	}
 
 	@Test
-	void testPercentFormatting() {
+	void percentFormatting() {
 		MutablePropertyValues propertyValues = new MutablePropertyValues();
 		propertyValues.add("percent", "53%");
 		binder.bind(propertyValues);
@@ -106,7 +95,7 @@ class NumberFormattingTests {
 	}
 
 	@Test
-	void testPatternFormatting() {
+	void patternFormatting() {
 		MutablePropertyValues propertyValues = new MutablePropertyValues();
 		propertyValues.add("pattern", "1,25.00");
 		binder.bind(propertyValues);
@@ -115,7 +104,7 @@ class NumberFormattingTests {
 	}
 
 	@Test
-	void testPatternArrayFormatting() {
+	void patternArrayFormatting() {
 		MutablePropertyValues propertyValues = new MutablePropertyValues();
 		propertyValues.add("patternArray", new String[] { "1,25.00", "2,35.00" });
 		binder.bind(propertyValues);
@@ -133,7 +122,7 @@ class NumberFormattingTests {
 	}
 
 	@Test
-	void testPatternListFormatting() {
+	void patternListFormatting() {
 		MutablePropertyValues propertyValues = new MutablePropertyValues();
 		propertyValues.add("patternList", new String[] { "1,25.00", "2,35.00" });
 		binder.bind(propertyValues);
@@ -151,7 +140,7 @@ class NumberFormattingTests {
 	}
 
 	@Test
-	void testPatternList2FormattingListElement() {
+	void patternList2FormattingListElement() {
 		MutablePropertyValues propertyValues = new MutablePropertyValues();
 		propertyValues.add("patternList2[0]", "1,25.00");
 		propertyValues.add("patternList2[1]", "2,35.00");
@@ -162,7 +151,7 @@ class NumberFormattingTests {
 	}
 
 	@Test
-	void testPatternList2FormattingList() {
+	void patternList2FormattingList() {
 		MutablePropertyValues propertyValues = new MutablePropertyValues();
 		propertyValues.add("patternList2[0]", "1,25.00");
 		propertyValues.add("patternList2[1]", "2,35.00");

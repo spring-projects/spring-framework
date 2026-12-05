@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.server.reactive;
@@ -29,8 +18,6 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 import io.netty.handler.codec.http.DefaultHttpHeaders;
-import io.undertow.util.HeaderMap;
-import io.undertow.util.HttpString;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.tomcat.util.http.MimeHeaders;
 import org.eclipse.jetty.http.HttpFields;
@@ -82,6 +69,19 @@ class HeadersAdaptersTests {
 				.doesNotContainKey("TestHEADER")
 				.doesNotContainKey("testheader")
 				.hasSize(0);
+	}
+
+	@ParameterizedHeadersTest
+	void shouldReturnNullWhenRemoveUnknown(MultiValueMap<String, String> headers) {
+		assertThat(headers.remove("unknown")).isEqualTo(null);
+	}
+
+	@ParameterizedHeadersTest
+	void shouldReturnPreviousValuesWhenRemove(MultiValueMap<String, String> headers) {
+		headers.add("TestHeader", "first");
+		headers.add("TestHEADER", "second");
+
+		assertThat(headers.remove("testheader")).hasSize(2);
 	}
 
 	@ParameterizedPopulatedHeadersTest
@@ -273,7 +273,6 @@ class HeadersAdaptersTests {
 				argumentSet("Map", CollectionUtils.toMultiValueMap(new LinkedCaseInsensitiveMap<>(8, Locale.ENGLISH))),
 				argumentSet("Netty", new Netty4HeadersAdapter(new DefaultHttpHeaders())),
 				argumentSet("Tomcat", new TomcatHeadersAdapter(new MimeHeaders())),
-				argumentSet("Undertow", new UndertowHeadersAdapter(new HeaderMap())),
 				argumentSet("Jetty", new JettyHeadersAdapter(HttpFields.build())),
 				argumentSet("HttpComponents", new HttpComponentsHeadersAdapter(new HttpGet("https://example.com")))
 		);
@@ -288,14 +287,14 @@ class HeadersAdaptersTests {
 
 	static Stream<Arguments> nativeHeadersWithCasedEntries() {
 		return Stream.of(
-				argumentSet("Netty", new Netty4HeadersAdapter(withHeaders(new DefaultHttpHeaders(), h -> h::add))),
-				argumentSet("Tomcat", new TomcatHeadersAdapter(withHeaders(new MimeHeaders(),
-						h -> (k, v) -> h.addValue(k).setString(v)))),
-				argumentSet("Undertow", new UndertowHeadersAdapter(withHeaders(new HeaderMap(),
-						h -> (k, v) -> h.add(HttpString.tryFromString(k), v)))),
-				argumentSet("Jetty", new JettyHeadersAdapter(withHeaders(HttpFields.build(), h -> h::add))),
-				argumentSet("HttpComponents", new HttpComponentsHeadersAdapter(withHeaders(new HttpGet("https://example.com"),
-						h -> h::addHeader)))
+				argumentSet("Netty", new Netty4HeadersAdapter(
+						withHeaders(new DefaultHttpHeaders(), h -> h::add))),
+				argumentSet("Tomcat", new TomcatHeadersAdapter(
+						withHeaders(new MimeHeaders(), h -> (k, v) -> h.addValue(k).setString(v)))),
+				argumentSet("Jetty", new JettyHeadersAdapter(
+						withHeaders(HttpFields.build(), h -> h::add))),
+				argumentSet("HttpComponents", new HttpComponentsHeadersAdapter(
+						withHeaders(new HttpGet("https://example.com"), h -> h::addHeader)))
 		);
 	}
 

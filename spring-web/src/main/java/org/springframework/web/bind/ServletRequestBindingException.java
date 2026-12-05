@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.bind;
@@ -25,12 +14,11 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponse;
 
 /**
- * Fatal binding exception, thrown when we want to
- * treat binding exceptions as unrecoverable.
+ * Fatal binding exception, thrown when we want to treat binding exceptions as
+ * unrecoverable.
  *
- * <p>Extends ServletException for convenient throwing in any Servlet resource
- * (such as a Filter), and NestedServletException for proper root cause handling
- * (as the plain ServletException doesn't expose its root cause at all).
+ * <p>Extends {@link ServletException} for convenient throwing in any Servlet
+ * resource (such as a Filter).
  *
  * @author Rod Johnson
  * @author Juergen Hoeller
@@ -38,11 +26,11 @@ import org.springframework.web.ErrorResponse;
 @SuppressWarnings("serial")
 public class ServletRequestBindingException extends ServletException implements ErrorResponse {
 
-	private final ProblemDetail body = ProblemDetail.forStatus(getStatusCode());
-
 	private final String messageDetailCode;
 
 	private final Object @Nullable [] messageDetailArguments;
+
+	private @Nullable ProblemDetail body;
 
 
 	/**
@@ -95,6 +83,7 @@ public class ServletRequestBindingException extends ServletException implements 
 		this.messageDetailArguments = messageDetailArguments;
 	}
 
+
 	private String initMessageDetailCode(@Nullable String messageDetailCode) {
 		return (messageDetailCode != null ?
 				messageDetailCode : ErrorResponse.getDefaultDetailMessageCode(getClass(), null));
@@ -107,7 +96,10 @@ public class ServletRequestBindingException extends ServletException implements 
 	}
 
 	@Override
-	public ProblemDetail getBody() {
+	public synchronized ProblemDetail getBody() {
+		if (this.body == null) {
+			this.body = ProblemDetail.forStatus(getStatusCode());
+		}
 		return this.body;
 	}
 

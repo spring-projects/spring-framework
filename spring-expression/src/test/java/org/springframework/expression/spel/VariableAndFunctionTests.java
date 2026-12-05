@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel;
@@ -315,7 +304,7 @@ class VariableAndFunctionTests extends AbstractExpressionTests {
 			// Since ArrayHolder is an "instanceof Object" and Object is the varargs component type,
 			// we expect the ArrayHolder not to be converted to an array but rather to be passed
 			// "as is" as a single argument to the varargs method.
-			evaluate("#varargsObjectFunction(#arrayHolder)", "[" + arrayHolder.toString() + "]");
+			evaluate("#varargsObjectFunction(#arrayHolder)", "[" + arrayHolder + "]");
 		}
 
 		@Test
@@ -328,7 +317,7 @@ class VariableAndFunctionTests extends AbstractExpressionTests {
 			// Since ArrayHolder is an "instanceof Object" and Object is the varargs component type,
 			// we expect the ArrayHolder not to be converted to an array but rather to be passed
 			// "as is" as a single argument to the varargs method.
-			evaluate("#varargsObjectFunctionHandle(#arrayHolder)", "[" + arrayHolder.toString() + "]");
+			evaluate("#varargsObjectFunctionHandle(#arrayHolder)", "[" + arrayHolder + "]");
 		}
 
 		private void evaluate(String expression, Object expectedValue) {

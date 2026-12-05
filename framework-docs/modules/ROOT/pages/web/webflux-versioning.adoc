@@ -13,9 +13,11 @@ Please, see also related content in:
 in the WebFlux Config
 - xref:web/webflux/controller/ann-requestmapping.adoc#webflux-ann-requestmapping-version[Map requests]
 to annotated controller methods with an API version
+- xref:web/webflux-functional.adoc#api-version[Route requests]
+to functional endpoints with an API version
 
 Client support for API versioning is available also in `RestClient`, `WebClient`, and
-xref:integration/rest-clients.adoc#rest-http-interface[HTTP Service] clients, as well as
+xref:integration/rest-clients.adoc#rest-http-service-client[HTTP Service] clients, as well as
 for testing in `WebTestClient`.
 
 
@@ -28,9 +30,9 @@ for testing in `WebTestClient`.
 This is the central strategy for API versioning that holds all configured preferences
 related to versioning. It does the following:
 
-- Resolves versions from the requests via xref:#webflux-versioning-resolver[ApiVersionResolver]
-- Parses raw version values into `Comparable<?>` with xref:#webflux-versioning-parser[ApiVersionParser]
-- xref:#webflux-versioning-validation[Validates] request versions
+- Resolves versions from the requests via <<webflux-versioning-resolver,ApiVersionResolver>>
+- Parses raw version values into `Comparable<?>` with <<webflux-versioning-parser,ApiVersionParser>>
+- <<webflux-versioning-validation,Validates>> request versions
 
 `ApiVersionStrategy` helps to map requests to `@RequestMapping` controller methods,
 and is initialized by the WebFlux config. Typically, applications do not interact
@@ -44,8 +46,12 @@ directly with it.
 [.small]#xref:web/webmvc-versioning.adoc#mvc-versioning-resolver[See equivalent in the Servlet stack]#
 
 This strategy resolves the API version from a request. The WebFlux config provides built-in
-options to resolve from a header, a request parameter, or from the URL path.
-You can also use a custom `ApiVersionResolver`.
+options to resolve from a header, query parameter, media type parameter,
+or from the URL path. You can also use a custom `ApiVersionResolver`.
+
+The path resolver selects the version from a path segment specified by index, or
+raises `InvalidApiVersionException`, and therefore never results in `null` (no version)
+unless it is configured with a `Predicate<RequestPath>` to determine if a path is versioned.
 
 
 

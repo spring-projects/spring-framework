@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.result;
@@ -26,26 +15,26 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 /**
  * @author Craig Walls
  */
-public class FlashAttributeResultMatchersTests {
+class FlashAttributeResultMatchersTests {
 
 	@Test
-	public void attributeExists() throws Exception {
+	void attributeExists() throws Exception {
 		new FlashAttributeResultMatchers().attributeExists("good").match(getStubMvcResult());
 	}
 
 	@Test
-	public void attributeExists_DoesNotExist() {
+	void attributeExists_DoesNotExist() {
 		assertThatExceptionOfType(AssertionError.class).isThrownBy(() ->
 				new FlashAttributeResultMatchers().attributeExists("bad").match(getStubMvcResult()));
 	}
 
 	@Test
-	public void attribute() throws Exception {
+	void attribute() throws Exception {
 		new FlashAttributeResultMatchers().attribute("good", "good").match(getStubMvcResult());
 	}
 
 	@Test
-	public void attribute_incorrectValue() {
+	void attribute_incorrectValue() {
 		assertThatExceptionOfType(AssertionError.class).isThrownBy(() ->
 				new FlashAttributeResultMatchers().attribute("good", "not good").match(getStubMvcResult()));
 	}

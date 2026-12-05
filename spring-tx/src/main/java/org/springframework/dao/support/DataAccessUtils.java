@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.dao.support;
@@ -22,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DataAccessException;
@@ -51,7 +41,8 @@ public abstract class DataAccessUtils {
 	 * @throws IncorrectResultSizeDataAccessException if more than one
 	 * element has been found in the given Collection
 	 */
-	public static <T> @Nullable T singleResult(@Nullable Collection<T> results) throws IncorrectResultSizeDataAccessException {
+	public static <T extends @Nullable Object> @Nullable T singleResult(@Nullable Collection<T> results)
+			throws IncorrectResultSizeDataAccessException {
 		if (CollectionUtils.isEmpty(results)) {
 			return null;
 		}
@@ -71,7 +62,8 @@ public abstract class DataAccessUtils {
 	 * element has been found in the given Stream
 	 * @since 6.1
 	 */
-	public static <T> @Nullable T singleResult(@Nullable Stream<T> results) throws IncorrectResultSizeDataAccessException {
+	public static <T extends @Nullable Object> @Nullable T singleResult(@Nullable Stream<T> results)
+			throws IncorrectResultSizeDataAccessException {
 		if (results == null) {
 			return null;
 		}
@@ -94,7 +86,8 @@ public abstract class DataAccessUtils {
 	 * element has been found in the given Iterator
 	 * @since 6.1
 	 */
-	public static <T> @Nullable T singleResult(@Nullable Iterator<T> results) throws IncorrectResultSizeDataAccessException {
+	public static <T extends @Nullable Object> @Nullable T singleResult(@Nullable Iterator<T> results)
+			throws IncorrectResultSizeDataAccessException {
 		if (results == null) {
 			return null;
 		}
@@ -115,7 +108,9 @@ public abstract class DataAccessUtils {
 	 * element has been found in the given Collection
 	 * @since 6.1
 	 */
-	public static <T> Optional<T> optionalResult(@Nullable Collection<T> results) throws IncorrectResultSizeDataAccessException {
+	public static <T> Optional<T> optionalResult(@Nullable Collection<? extends @Nullable T> results)
+			throws IncorrectResultSizeDataAccessException {
+
 		return Optional.ofNullable(singleResult(results));
 	}
 
@@ -129,7 +124,8 @@ public abstract class DataAccessUtils {
 	 * element has been found in the given Stream
 	 * @since 6.1
 	 */
-	public static <T> Optional<T> optionalResult(@Nullable Stream<T> results) throws IncorrectResultSizeDataAccessException {
+	public static <T> Optional<T> optionalResult(@Nullable Stream<? extends @Nullable T> results)
+			throws IncorrectResultSizeDataAccessException {
 		return Optional.ofNullable(singleResult(results));
 	}
 
@@ -143,7 +139,8 @@ public abstract class DataAccessUtils {
 	 * element has been found in the given Iterator
 	 * @since 6.1
 	 */
-	public static <T> Optional<T> optionalResult(@Nullable Iterator<T> results) throws IncorrectResultSizeDataAccessException {
+	public static <T> Optional<T> optionalResult(@Nullable Iterator<? extends @Nullable T> results)
+			throws IncorrectResultSizeDataAccessException {
 		return Optional.ofNullable(singleResult(results));
 	}
 
@@ -158,7 +155,9 @@ public abstract class DataAccessUtils {
 	 * @throws EmptyResultDataAccessException if no element at all
 	 * has been found in the given Collection
 	 */
-	public static <T> T requiredSingleResult(@Nullable Collection<T> results) throws IncorrectResultSizeDataAccessException {
+	public static <T extends @Nullable Object> @NonNull T requiredSingleResult(@Nullable Collection<T> results)
+			throws IncorrectResultSizeDataAccessException {
+
 		if (CollectionUtils.isEmpty(results)) {
 			throw new EmptyResultDataAccessException(1);
 		}
@@ -184,7 +183,9 @@ public abstract class DataAccessUtils {
 	 * has been found in the given Collection
 	 * @since 5.0.2
 	 */
-	public static <T> @Nullable T nullableSingleResult(@Nullable Collection<T> results) throws IncorrectResultSizeDataAccessException {
+	public static <T extends @Nullable Object> T nullableSingleResult(@Nullable Collection<T> results)
+			throws IncorrectResultSizeDataAccessException {
+
 		// This is identical to the requiredSingleResult implementation but differs in the
 		// semantics of the incoming Collection (which we currently can't formally express)
 		if (CollectionUtils.isEmpty(results)) {
@@ -206,7 +207,8 @@ public abstract class DataAccessUtils {
 	 * result object has been found in the given Collection
 	 * @see org.springframework.util.CollectionUtils#hasUniqueObject
 	 */
-	public static <T> @Nullable T uniqueResult(@Nullable Collection<T> results) throws IncorrectResultSizeDataAccessException {
+	public static <T extends @Nullable Object> @Nullable T uniqueResult(@Nullable Collection<T> results)
+			throws IncorrectResultSizeDataAccessException {
 		if (CollectionUtils.isEmpty(results)) {
 			return null;
 		}
@@ -228,7 +230,8 @@ public abstract class DataAccessUtils {
 	 * has been found in the given Collection
 	 * @see org.springframework.util.CollectionUtils#hasUniqueObject
 	 */
-	public static <T> T requiredUniqueResult(@Nullable Collection<T> results) throws IncorrectResultSizeDataAccessException {
+	public static <T extends @Nullable Object> @NonNull T requiredUniqueResult(@Nullable Collection<T> results)
+			throws IncorrectResultSizeDataAccessException {
 		if (CollectionUtils.isEmpty(results)) {
 			throw new EmptyResultDataAccessException(1);
 		}

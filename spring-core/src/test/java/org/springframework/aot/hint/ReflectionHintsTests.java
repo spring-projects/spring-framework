@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aot.hint;
@@ -20,7 +9,9 @@ import java.io.Serializable;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -221,6 +212,30 @@ class ReflectionHintsTests {
 						typeHint.getMemberCategories().contains(MemberCategory.INTROSPECT_PUBLIC_METHODS))
 				.anyMatch(typeHint -> typeHint.getType().getCanonicalName().equals(FirstInterface.class.getCanonicalName()) &&
 						typeHint.getMemberCategories().contains(MemberCategory.INTROSPECT_PUBLIC_METHODS));
+	}
+
+	@Test
+	void registerLambda() {
+		this.reflectionHints.registerLambda(String.class, lambdaHint -> lambdaHint.withInterfaces(Supplier.class));
+		assertThat(this.reflectionHints.lambdaHints()).singleElement().satisfies(lambdaHint -> {
+			assertThat(lambdaHint.getDeclaringClass()).isEqualTo(TypeReference.of(String.class));
+			assertThat(lambdaHint.getReachableType()).isNull();
+			assertThat(lambdaHint.getDeclaringMethod()).isNull();
+			assertThat(lambdaHint.getInterfaces()).containsExactly(TypeReference.of(Supplier.class));
+		});
+	}
+
+	@Test
+	void registerLambdaWithDeclaringMethod() {
+		this.reflectionHints.registerLambda(TypeReference.of("com.example.Demo"), lambdaHint -> lambdaHint.withInterfaces(Supplier.class)
+				.withDeclaringMethod("hello", String.class, Integer.class));
+		assertThat(this.reflectionHints.lambdaHints()).singleElement().satisfies(lambdaHint -> {
+			assertThat(lambdaHint.getDeclaringClass()).isEqualTo(TypeReference.of("com.example.Demo"));
+			assertThat(lambdaHint.getReachableType()).isNull();
+			assertThat(lambdaHint.getDeclaringMethod()).isEqualTo(new LambdaHint.DeclaringMethod("hello",
+					List.of(TypeReference.of(String.class), TypeReference.of(Integer.class))));
+			assertThat(lambdaHint.getInterfaces()).containsExactly(TypeReference.of(Supplier.class));
+		});
 	}
 
 	private void assertTestTypeMethodHints(Consumer<ExecutableHint> methodHint) {

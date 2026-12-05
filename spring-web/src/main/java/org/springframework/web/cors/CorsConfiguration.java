@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.cors;
@@ -189,7 +178,7 @@ public class CorsConfiguration {
 	 * domain1.com on port 8080 or port 8081
 	 * <li>{@literal https://*.domain1.com:[*]} -- domains ending with
 	 * domain1.com on any port, including the default port
-	 * <li>comma-delimited list of patters, for example,
+	 * <li>comma-delimited list of patterns, for example,
 	 * {@code "https://*.a1.com,https://*.a2.com"}; this is convenient when a
 	 * value is resolved through a property placeholder, for example, {@code "${origin}"};
 	 * note that such placeholders must be resolved externally.
@@ -428,7 +417,7 @@ public class CorsConfiguration {
 	/**
 	 * Whether user credentials are supported.
 	 * <p>Setting this property has an impact on how {@link #setAllowedOrigins(List)
-	 * origins}, {@link #setAllowedOriginPatterns(List) originPatterns},
+	 * allowedOrigins}, {@link #setAllowedOriginPatterns(List) allowedOriginPatterns},
 	 * {@link #setAllowedMethods(List)  allowedMethods} and
 	 * {@link #setAllowedHeaders(List) allowedHeaders} are processed, see related
 	 * API documentation for more details.

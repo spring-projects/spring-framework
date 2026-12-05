@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.client;
@@ -27,12 +16,16 @@ import org.assertj.core.api.InstanceOfAssertFactories;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.ClientHttpRequestInitializer;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.JettyClientHttpRequestFactory;
 import org.springframework.http.client.support.BasicAuthenticationInterceptor;
+import org.springframework.http.converter.ByteArrayHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.http.converter.multipart.MultipartHttpMessageConverter;
 import org.springframework.web.util.DefaultUriBuilderFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,13 +34,14 @@ import static org.assertj.core.api.Assertions.fail;
 
 
 /**
+ * Tests for {@link DefaultRestClientBuilder}.
  * @author Arjen Poutsma
  * @author Sebastien Deleuze
  * @author Nicklas Wiegandt
  */
-public class RestClientBuilderTests {
+class RestClientBuilderTests {
 
-	@SuppressWarnings("unchecked")
+	@SuppressWarnings({"unchecked", "removal"})
 	@Test
 	void createFromRestTemplate() {
 		JettyClientHttpRequestFactory requestFactory = new JettyClientHttpRequestFactory();
@@ -88,6 +82,7 @@ public class RestClientBuilderTests {
 	}
 
 	@Test
+	@SuppressWarnings("removal")
 	void defaultUriBuilderFactory() {
 		RestTemplate restTemplate = new RestTemplate();
 
@@ -110,6 +105,7 @@ public class RestClientBuilderTests {
 		assertThat(fieldValue("baseUrl", defaultBuilder)).isEqualTo(baseUrl.toString());
 	}
 
+	@SuppressWarnings("removal")
 	@Test
 	void messageConvertersList() {
 		StringHttpMessageConverter stringConverter = new StringHttpMessageConverter();
@@ -124,6 +120,7 @@ public class RestClientBuilderTests {
 				.containsExactly(stringConverter);
 	}
 
+	@SuppressWarnings("removal")
 	@Test
 	void messageConvertersListEmpty() {
 		RestClient.Builder builder = RestClient.builder();
@@ -131,12 +128,69 @@ public class RestClientBuilderTests {
 		assertThatIllegalArgumentException().isThrownBy(() -> builder.messageConverters(converters));
 	}
 
+	@SuppressWarnings("removal")
 	@Test
 	void messageConvertersListWithNullElement() {
 		RestClient.Builder builder = RestClient.builder();
 		List<HttpMessageConverter<?>> converters = new ArrayList<>();
 		converters.add(null);
 		assertThatIllegalArgumentException().isThrownBy(() -> builder.messageConverters(converters));
+	}
+
+	@Test
+	void configureMessageConverters() {
+		StringHttpMessageConverter stringConverter = new StringHttpMessageConverter();
+		RestClient.Builder builder = RestClient.builder();
+		builder.configureMessageConverters(clientBuilder -> clientBuilder.addCustomConverter(stringConverter));
+		assertThat(builder).isInstanceOf(DefaultRestClientBuilder.class);
+		DefaultRestClient restClient = (DefaultRestClient) builder.build();
+
+		assertThat(fieldValue("messageConverters", restClient))
+				.asInstanceOf(InstanceOfAssertFactories.LIST)
+				.startsWith(stringConverter)
+				.hasAtLeastOneElementOfType(ByteArrayHttpMessageConverter.class)
+				.hasAtLeastOneElementOfType(JacksonJsonHttpMessageConverter.class)
+				.hasAtLeastOneElementOfType(MultipartHttpMessageConverter.class);
+	}
+
+	@Test
+	void configureMessageConvertersWithDisabledDefaults() {
+		StringHttpMessageConverter stringConverter = new StringHttpMessageConverter();
+		RestClient.Builder builder = RestClient.builder();
+		builder.configureMessageConverters(clientBuilder -> clientBuilder.disableDefaults()
+				.addCustomConverter(stringConverter));
+		DefaultRestClient restClient = (DefaultRestClient) builder.build();
+
+		assertThat(fieldValue("messageConverters", restClient))
+				.asInstanceOf(InstanceOfAssertFactories.LIST)
+				.hasExactlyElementsOfTypes(StringHttpMessageConverter.class, MultipartHttpMessageConverter.class);
+	}
+
+	@Test
+	void configureMessageConvertersOverridesDefaultConverter() {
+		JacksonJsonHttpMessageConverter jsonConverter = new JacksonJsonHttpMessageConverter();
+		RestClient.Builder builder = RestClient.builder();
+		builder.configureMessageConverters(clientBuilder -> clientBuilder.withJsonConverter(jsonConverter));
+		DefaultRestClient restClient = (DefaultRestClient) builder.build();
+
+		assertThat(fieldValue("messageConverters", restClient))
+				.asInstanceOf(InstanceOfAssertFactories.LIST)
+				.hasAtLeastOneElementOfType(ByteArrayHttpMessageConverter.class)
+				.filteredOn(JacksonJsonHttpMessageConverter.class::isInstance)
+				.containsExactly(jsonConverter);
+	}
+
+	@Test
+	void configureMessageConvertersAfterMutateCustomizesDefaultConverters() {
+		RestClient restClient = RestClient.builder().build();
+		List<HttpMessageConverter<?>> converters = new ArrayList<>();
+		restClient.mutate()
+				.configureMessageConverters(clientBuilder ->
+						clientBuilder.configureMessageConvertersList(converters::addAll))
+				.build();
+
+		assertThat(converters).isNotEmpty()
+				.hasAtLeastOneElementOfType(JacksonJsonHttpMessageConverter.class);
 	}
 
 	@Test
@@ -213,6 +267,7 @@ public class RestClientBuilderTests {
 		DefaultRestClientBuilder copiedBuilder = new DefaultRestClientBuilder(sourceBuilder);
 
 		sourceBuilder.defaultCookie("thirdCookie", "thirdValue");
+		sourceBuilder.defaultCookie("firstCookie", "fourthValue");
 
 		assertThat(fieldValue("defaultCookies", copiedBuilder))
 				.asInstanceOf(InstanceOfAssertFactories.MAP)
@@ -220,6 +275,20 @@ public class RestClientBuilderTests {
 						Map.entry("firstCookie", List.of("firstValue")),
 						Map.entry("secondCookie", List.of("secondValue"))
 				);
+	}
+
+	@Test
+	void copyConstructorCopiesDefaultHeadersImmutable() {
+		DefaultRestClientBuilder sourceBuilder = new DefaultRestClientBuilder();
+		sourceBuilder.defaultHeaders(headers -> headers.add("firstHeader", "firstValue"));
+		DefaultRestClientBuilder copiedBuilder = new DefaultRestClientBuilder(sourceBuilder);
+
+		sourceBuilder.defaultHeaders(headers -> headers.add("firstHeader", "secondValue"));
+
+		assertThat(fieldValue("defaultHeaders", copiedBuilder))
+				.asInstanceOf(InstanceOfAssertFactories.type(HttpHeaders.class))
+				.extracting(headers -> headers.get("firstHeader"), InstanceOfAssertFactories.LIST)
+				.containsExactly("firstValue");
 	}
 
 	@Test

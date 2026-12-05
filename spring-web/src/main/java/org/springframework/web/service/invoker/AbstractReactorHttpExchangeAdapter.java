@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.service.invoker;
@@ -63,9 +52,13 @@ public abstract class AbstractReactorHttpExchangeAdapter implements ReactorHttpE
 	/**
 	 * Configure how long to block for the response of an HTTP service method
 	 * as described in {@link #getBlockTimeout()}.
+	 * <p>A timeout value of {@code null} or 0 specifies an infinite timeout.
+	 * <p>Negative values are not permitted.
 	 */
 	public void setBlockTimeout(@Nullable Duration blockTimeout) {
-		this.blockTimeout = blockTimeout;
+		Assert.isTrue(blockTimeout == null || !blockTimeout.isNegative(),
+				"Timeout must be a non-negative value");
+		this.blockTimeout = (blockTimeout != null && !blockTimeout.isZero() ? blockTimeout : null);
 	}
 
 	@Override

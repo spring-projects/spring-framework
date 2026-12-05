@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http;
@@ -64,26 +53,26 @@ class HttpEntityTests {
 	}
 
 	@Test
-	void testEquals() {
+	void equals() {
 		HttpHeaders headers1 = new HttpHeaders();
 		headers1.set("Content-Type", "text/plain");
 
 		HttpHeaders headers2 = new HttpHeaders();
 		headers2.set("Content-Type", "application/json");
 
-		assertThat(new HttpEntity<>().equals(new HttpEntity<>())).isTrue();
-		assertThat(new HttpEntity<>(headers1).equals(new HttpEntity<>())).isFalse();
-		assertThat(new HttpEntity<>().equals(new HttpEntity<>(headers2))).isFalse();
+		assertThat(new HttpEntity<>()).isEqualTo(new HttpEntity<>());
+		assertThat(new HttpEntity<>(headers1)).isNotEqualTo(new HttpEntity<>());
+		assertThat(new HttpEntity<>()).isNotEqualTo(new HttpEntity<>(headers2));
 
-		assertThat(new HttpEntity<>(headers1).equals(new HttpEntity<>(headers1))).isTrue();
-		assertThat(new HttpEntity<>(headers1).equals(new HttpEntity<>(headers2))).isFalse();
+		assertThat(new HttpEntity<>(headers1)).isEqualTo(new HttpEntity<>(headers1));
+		assertThat(new HttpEntity<>(headers1)).isNotEqualTo(new HttpEntity<>(headers2));
 
 		assertThat(new HttpEntity<String>(null, (HttpHeaders) null).equals(new HttpEntity<>(null, (HttpHeaders) null))).isTrue();
-		assertThat(new HttpEntity<>("foo", (HttpHeaders) null).equals(new HttpEntity<>(null, (HttpHeaders) null))).isFalse();
-		assertThat(new HttpEntity<String>(null, (HttpHeaders) null).equals(new HttpEntity<>("bar", (HttpHeaders) null))).isFalse();
+		assertThat(new HttpEntity<>("foo", (HttpHeaders) null)).isNotEqualTo(new HttpEntity<>(null, (HttpHeaders) null));
+		assertThat(new HttpEntity<String>(null, (HttpHeaders) null)).isNotEqualTo(new HttpEntity<>("bar", (HttpHeaders) null));
 
-		assertThat(new HttpEntity<>("foo", headers1).equals(new HttpEntity<>("foo", headers1))).isTrue();
-		assertThat(new HttpEntity<>("foo", headers1).equals(new HttpEntity<>("bar", headers1))).isFalse();
+		assertThat(new HttpEntity<>("foo", headers1)).isEqualTo(new HttpEntity<>("foo", headers1));
+		assertThat(new HttpEntity<>("foo", headers1)).isNotEqualTo(new HttpEntity<>("bar", headers1));
 	}
 
 	@Test
@@ -134,6 +123,16 @@ class HttpEntityTests {
 		assertThat(HttpEntity.EMPTY.getHeaders().headerNames())
 				.as("Headers of HttpEntity.EMPTY should remain empty")
 				.isEmpty();
+	}
+
+	@Test
+	void headerAreMutable() {
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.TEXT_PLAIN);
+		String body = "foo";
+		HttpEntity<String> httpEntity = new HttpEntity<>(body, headers);
+		httpEntity.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+
 	}
 
 }

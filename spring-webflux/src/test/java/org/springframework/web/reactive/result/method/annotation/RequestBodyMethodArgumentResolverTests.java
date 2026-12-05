@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.result.method.annotation;
@@ -109,7 +98,7 @@ class RequestBodyMethodArgumentResolverTests {
 	}
 
 	@Test // SPR-15758
-	public void emptyBodyWithoutContentType() {
+	void emptyBodyWithoutContentType() {
 		MethodParameter param = this.testMethod.annot(requestBody().notRequired()).arg(Map.class);
 		String body = resolveValueWithEmptyBody(param);
 
@@ -118,7 +107,7 @@ class RequestBodyMethodArgumentResolverTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void emptyBodyWithMono() {
+	void emptyBodyWithMono() {
 		MethodParameter param = this.testMethod.annot(requestBody()).arg(Mono.class, String.class);
 		StepVerifier.create((Mono<Void>) resolveValueWithEmptyBody(param))
 				.expectNextCount(0)
@@ -134,7 +123,7 @@ class RequestBodyMethodArgumentResolverTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void emptyBodyWithFlux() {
+	void emptyBodyWithFlux() {
 		MethodParameter param = this.testMethod.annot(requestBody()).arg(Flux.class, String.class);
 		StepVerifier.create((Flux<Void>) resolveValueWithEmptyBody(param))
 				.expectNextCount(0)
@@ -217,7 +206,7 @@ class RequestBodyMethodArgumentResolverTests {
 	}
 
 	@Test // gh-29565
-	public void invalidContentType() {
+	void invalidContentType() {
 		MethodParameter parameter = this.testMethod.annot(requestBody()).arg(String.class);
 
 		ServerWebExchange exchange = MockServerWebExchange.from(
@@ -233,9 +222,7 @@ class RequestBodyMethodArgumentResolverTests {
 		Mono<Object> result = this.resolver.readBody(param, true, new BindingContext(), exchange);
 		Object value = result.block(Duration.ofSeconds(5));
 
-		assertThat(value).isNotNull();
-		assertThat(param.getParameterType().isAssignableFrom(value.getClass()))
-				.as("Unexpected return value type: " + value).isTrue();
+		assertThat(value).isInstanceOf(param.getParameterType());
 
 		//no inspection unchecked
 		return (T) value;
@@ -248,8 +235,7 @@ class RequestBodyMethodArgumentResolverTests {
 		Object value = result.block(Duration.ofSeconds(5));
 
 		if (value != null) {
-			assertThat(param.getParameterType().isAssignableFrom(value.getClass()))
-					.as("Unexpected parameter type: " + value).isTrue();
+			assertThat(value).isInstanceOf(param.getParameterType());
 		}
 
 		//no inspection unchecked

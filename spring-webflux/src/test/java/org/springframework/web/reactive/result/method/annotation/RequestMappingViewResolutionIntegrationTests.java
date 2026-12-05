@@ -1,24 +1,12 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.result.method.annotation;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
-import java.net.URI;
 import java.util.Optional;
 
 import org.springframework.context.ApplicationContext;
@@ -28,13 +16,12 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.RequestEntity;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.reactive.config.EnableWebFlux;
 import org.springframework.web.reactive.config.ViewResolverRegistry;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
@@ -69,9 +56,9 @@ class RequestMappingViewResolutionIntegrationTests extends AbstractRequestMappin
 	void etagCheckWithNotModifiedResponse(HttpServer httpServer) throws Exception {
 		startServer(httpServer);
 
-		URI uri = URI.create("http://localhost:" + this.port + "/html");
-		RequestEntity<Void> request = RequestEntity.get(uri).ifNoneMatch("\"deadb33f8badf00d\"").build();
-		ResponseEntity<String> response = getRestTemplate().exchange(request, String.class);
+		ResponseEntity<String> response = getRestClient().get().uri("/html")
+				.headers(headers -> headers.setIfNoneMatch("\"deadb33f8badf00d\""))
+				.retrieve().toEntity(String.class);
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_MODIFIED);
 		assertThat(response.getBody()).isNull();
@@ -89,9 +76,10 @@ class RequestMappingViewResolutionIntegrationTests extends AbstractRequestMappin
 			}
 		};
 
-		URI uri = URI.create("http://localhost:" + this.port + "/redirect");
-		RequestEntity<Void> request = RequestEntity.get(uri).accept(MediaType.ALL).build();
-		ResponseEntity<Void> response = new RestTemplate(factory).exchange(request, Void.class);
+		RestClient restClient = RestClient.builder().requestFactory(factory)
+				.baseUrl("http://localhost:" + this.port).build();
+		ResponseEntity<Void> response = restClient.get().uri("/redirect").accept(MediaType.ALL)
+				.retrieve().toEntity(Void.class);
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SEE_OTHER);
 		assertThat(response.getHeaders().getLocation().toString()).isEqualTo("/");

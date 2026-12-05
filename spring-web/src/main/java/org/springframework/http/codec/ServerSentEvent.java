@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec;
@@ -20,8 +9,8 @@ import java.time.Duration;
 
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.util.Assert;
 import org.springframework.util.ObjectUtils;
-import org.springframework.util.StringUtils;
 
 /**
  * Representation for a Server-Sent Event for use with Spring's reactive Web support.
@@ -96,7 +85,7 @@ public final class ServerSentEvent<T> {
 
 	/**
 	 * Return a StringBuilder with the id, event, retry, and comment fields fully
-	 * serialized, and also appending "data:" if there is data.
+	 * serialized, and also appending "data: " if there is data.
 	 * @since 6.2.1
 	 */
 	public String format() {
@@ -111,10 +100,12 @@ public final class ServerSentEvent<T> {
 			appendAttribute("retry", this.retry.toMillis(), sb);
 		}
 		if (this.comment != null) {
-			sb.append(':').append(StringUtils.replace(this.comment, "\n", "\n:")).append('\n');
+			sb.append(':');
+			appendFieldValue("", this.comment, sb);
+			sb.append('\n');
 		}
 		if (this.data != null) {
-			sb.append("data:");
+			sb.append("data: ");
 		}
 		return sb.toString();
 	}
@@ -144,6 +135,42 @@ public final class ServerSentEvent<T> {
 				this.retry + ", comment='" + this.comment + "', data=" + this.data + ']');
 	}
 
+
+	// Package-local copy of org.springframework.web.util.SeeUtils
+	// in order to avoid public utility methods in org.springframework.http
+	// as well as a package dependency cycle between the http and web packages.
+
+	static void appendFieldValue(String field, String value, StringBuilder output) {
+		if (value.indexOf('\n') == -1 && value.indexOf('\r') == -1) {
+			output.append(value);
+			return;
+		}
+		String lineSeparatorReplacement = "\n" + field + (field.isEmpty() ? ":" : ": ");
+		int length = value.length();
+		for (int i = 0; i < length; i++) {
+			char c = value.charAt(i);
+			if (c == '\r') {
+				if (i + 1 < length && value.charAt(i + 1) == '\n') {
+					i++;
+				}
+				output.append(lineSeparatorReplacement);
+			}
+			else if (c == '\n') {
+				output.append(lineSeparatorReplacement);
+			}
+			else {
+				output.append(c);
+			}
+		}
+	}
+
+	static void assertNoLineSeparator(String content) {
+		Assert.isTrue(content.indexOf('\n') == -1 && content.indexOf('\r') == -1,
+				"illegal character '\\n' or '\\r' in event content");
+	}
+
+
+	// Builder methods
 
 	/**
 	 * Return a builder for a {@code ServerSentEvent}.
@@ -239,12 +266,14 @@ public final class ServerSentEvent<T> {
 
 		@Override
 		public Builder<T> id(String id) {
+			assertNoLineSeparator(id);
 			this.id = id;
 			return this;
 		}
 
 		@Override
 		public Builder<T> event(String event) {
+			assertNoLineSeparator(event);
 			this.event = event;
 			return this;
 		}

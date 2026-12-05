@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.service.registry;
@@ -64,20 +53,30 @@ public interface HttpServiceGroupConfigurer<CB> extends Ordered {
 		Groups<CB> filter(Predicate<HttpServiceGroup> predicate);
 
 		/**
-		 * Configure the client builder for each
-		 * {@link #filter(Predicate) filtered} group.
+		 * Callback to customize the client builder for every group matched by
+		 * the specified name or predicate filters, or to all groups
+		 * if no filters are specified.
 		 */
 		void forEachClient(ClientCallback<CB> callback);
 
 		/**
-		 * Configure the {@code HttpServiceProxyFactory} for each
-		 * {@link #filter(Predicate) filtered} group.
+		 * Callback to supply the client builder for every group matched by
+		 * the specified name or predicate filters, or to all groups
+		 * if no filters are specified.
+		 */
+		void forEachClient(InitializingClientCallback<CB> callback);
+
+		/**
+		 * Callback to customize the proxy factory for every group matched by
+		 * the specified name or predicate filters, or to all groups
+		 * if no filters are specified.
 		 */
 		void forEachProxyFactory(ProxyFactoryCallback callback);
 
 		/**
-		 * Configure the client builder and {@code HttpServiceProxyFactory} for each
-		 * {@link #filter(Predicate) filtered} group.
+		 * Callback to customize the client builder and the proxy factory for
+		 * every group matched by the specified name or predicate filters,
+		 * or to all groups if no filters are specified.
 		 */
 		void forEachGroup(GroupCallback<CB> callback);
 	}
@@ -91,6 +90,17 @@ public interface HttpServiceGroupConfigurer<CB> extends Ordered {
 	interface ClientCallback<CB> {
 
 		void withClient(HttpServiceGroup group, CB clientBuilder);
+	}
+
+
+	/**
+	 * Callback to provide the client builder rather than customize it.
+	 * @param <CB> the type of client builder, i.e. {@code RestClient} or {@code WebClient} builder.
+	 */
+	@FunctionalInterface
+	interface InitializingClientCallback<CB> {
+
+		CB initClient(HttpServiceGroup group);
 	}
 
 

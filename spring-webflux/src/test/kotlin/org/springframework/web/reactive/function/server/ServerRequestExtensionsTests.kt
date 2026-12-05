@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.server
@@ -19,7 +8,6 @@ package org.springframework.web.reactive.function.server
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.core.ParameterizedTypeReference
@@ -70,71 +58,55 @@ class ServerRequestExtensionsTests {
 	}
 
 	@Test
-	fun `awaitBody with reified type parameters`() {
+	suspend fun `awaitBody with reified type parameters`() {
 		every { request.bodyToMono<String>() } returns Mono.just("foo")
-		runBlocking {
-			assertThat(request.awaitBody<String>()).isEqualTo("foo")
-		}
+		assertThat(request.awaitBody<String>()).isEqualTo("foo")
 	}
 
 	@Test
-	fun `awaitBody with KClass parameters`() {
+	suspend fun `awaitBody with KClass parameters`() {
 		every { request.bodyToMono(String::class.java) } returns Mono.just("foo")
-		runBlocking {
-			assertThat(request.awaitBody(String::class)).isEqualTo("foo")
-		}
+		assertThat(request.awaitBody(String::class)).isEqualTo("foo")
 	}
 
 	@Test
-	fun `awaitBodyOrNull with reified type parameters`() {
+	suspend fun `awaitBodyOrNull with reified type parameters`() {
 		every { request.bodyToMono<String>() } returns Mono.empty()
-		runBlocking {
-			assertThat(request.awaitBodyOrNull<String>()).isNull()
-		}
+		assertThat(request.awaitBodyOrNull<String>()).isNull()
 	}
 
 	@Test
-	fun `awaitBodyOrNull with KClass parameters`() {
+	suspend fun `awaitBodyOrNull with KClass parameters`() {
 		every { request.bodyToMono(String::class.java) } returns Mono.empty()
-		runBlocking {
-			assertThat(request.awaitBodyOrNull(String::class)).isNull()
-		}
+		assertThat(request.awaitBodyOrNull(String::class)).isNull()
 	}
 
 	@Test
-	fun awaitFormData() {
+	suspend fun awaitFormData() {
 		val map = mockk<MultiValueMap<String, String>>()
 		every { request.formData() } returns Mono.just(map)
-		runBlocking {
-			assertThat(request.awaitFormData()).isEqualTo(map)
-		}
+		assertThat(request.awaitFormData()).isEqualTo(map)
 	}
 
 	@Test
-	fun awaitMultipartData() {
+	suspend fun awaitMultipartData() {
 		val map = mockk<MultiValueMap<String, Part>>()
 		every { request.multipartData() } returns Mono.just(map)
-		runBlocking {
-			assertThat(request.awaitMultipartData()).isEqualTo(map)
-		}
+		assertThat(request.awaitMultipartData()).isEqualTo(map)
 	}
 
 	@Test
-	fun awaitPrincipal() {
+	suspend fun awaitPrincipal() {
 		val principal = mockk<Principal>()
 		every { request.principal() } returns Mono.just(principal)
-		runBlocking {
-			assertThat(request.awaitPrincipal()).isEqualTo(principal)
-		}
+		assertThat(request.awaitPrincipal()).isEqualTo(principal)
 	}
 
 	@Test
-	fun awaitSession() {
+	suspend fun awaitSession() {
 		val session = mockk<WebSession>()
 		every { request.session() } returns Mono.just(session)
-		runBlocking {
-			assertThat(request.awaitSession()).isEqualTo(session)
-		}
+		assertThat(request.awaitSession()).isEqualTo(session)
 	}
 
 	@Test
@@ -227,6 +199,36 @@ class ServerRequestExtensionsTests {
 		every { request.pathVariables() } returns emptyMap()
 		assert(request.pathVariableOrNull("name") == null)
 		verify { request.pathVariables() }
+	}
+
+	@Test
+	suspend fun `bindAndAwait non-null`() {
+		val foo = Foo()
+		every { request.bind(Foo::class.java) } returns Mono.just(foo)
+		assertThat(request.bindAndAwait<Foo>()).isEqualTo(foo)
+		verify { request.bind(Foo::class.java) }
+	}
+
+	@Test
+	suspend fun `bindAndAwait null`() {
+		every { request.bind(Foo::class.java) } returns Mono.empty()
+		assertThat(request.bindAndAwait<Foo>()).isNull()
+		verify { request.bind(Foo::class.java) }
+	}
+
+	@Test
+	suspend fun `bindAndAwait non-null with customize`() {
+		val foo = Foo()
+		every { request.bind(Foo::class.java, any()) } returns Mono.just(foo)
+		assertThat(request.bindAndAwait<Foo> { it.setAllowedFields("name") }).isEqualTo(foo)
+		verify { request.bind(Foo::class.java, any()) }
+	}
+
+	@Test
+	suspend fun `bindAndAwait null with customize`() {
+		every { request.bind(Foo::class.java, any()) } returns Mono.empty()
+		assertThat(request.bindAndAwait<Foo> { it.setAllowedFields("name") }).isNull()
+		verify { request.bind(Foo::class.java, any()) }
 	}
 
 	class Foo

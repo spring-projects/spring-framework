@@ -1,29 +1,20 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.client;
 
 import java.io.IOException;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import io.micrometer.common.KeyValue;
 import io.micrometer.common.KeyValues;
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.util.StringUtils;
@@ -64,6 +55,8 @@ public class DefaultClientRequestObservationConvention implements ClientRequestO
 	private static final KeyValue EXCEPTION_NONE = KeyValue.of(LowCardinalityKeyNames.EXCEPTION, KeyValue.NONE_VALUE);
 
 	private static final KeyValue HTTP_URL_NONE = KeyValue.of(HighCardinalityKeyNames.HTTP_URL, KeyValue.NONE_VALUE);
+
+	private static final Set<HttpMethod> HTTP_METHODS = Set.of(HttpMethod.values());
 
 
 	private final String name;
@@ -119,11 +112,12 @@ public class DefaultClientRequestObservationConvention implements ClientRequestO
 
 	protected KeyValue method(ClientRequestObservationContext context) {
 		if (context.getRequest() != null) {
-			return KeyValue.of(LowCardinalityKeyNames.METHOD, context.getRequest().method().name());
+			HttpMethod httpMethod = context.getRequest().method();
+			if (HTTP_METHODS.contains(httpMethod)) {
+				return KeyValue.of(LowCardinalityKeyNames.METHOD, httpMethod.name());
+			}
 		}
-		else {
-			return METHOD_NONE;
-		}
+		return METHOD_NONE;
 	}
 
 	protected KeyValue status(ClientRequestObservationContext context) {

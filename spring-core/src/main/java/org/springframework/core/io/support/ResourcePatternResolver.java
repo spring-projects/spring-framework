@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.io.support;
@@ -56,18 +45,6 @@ import org.springframework.core.io.ResourceLoader;
  * @see org.springframework.context.ResourceLoaderAware
  */
 public interface ResourcePatternResolver extends ResourceLoader {
-
-	/**
-	 * Pseudo URL prefix for all matching resources from the class path: {@code "classpath*:"}.
-	 * <p>This differs from ResourceLoader's {@code "classpath:"} URL prefix in
-	 * that it retrieves all matching resources for a given path &mdash; for
-	 * example, to locate all "beans.xml" files in the root of all deployed JAR
-	 * files you can use the location pattern {@code "classpath*:/beans.xml"}.
-	 * <p>As of Spring Framework 6.0, the semantics for the {@code "classpath*:"}
-	 * prefix have been expanded to include the module path as well as the class path.
-	 * @see org.springframework.core.io.ResourceLoader#CLASSPATH_URL_PREFIX
-	 */
-	String CLASSPATH_ALL_URL_PREFIX = "classpath*:";
 
 	/**
 	 * Resolve the given location pattern into {@code Resource} objects.

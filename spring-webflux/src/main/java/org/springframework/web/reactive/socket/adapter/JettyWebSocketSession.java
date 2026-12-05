@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.socket.adapter;
@@ -66,6 +55,7 @@ public class JettyWebSocketSession extends AbstractWebSocketSession<Session> {
 
 	private final Sinks.@Nullable Empty<Void> handlerCompletionSink;
 
+
 	public JettyWebSocketSession(Session session, HandshakeInfo info, DataBufferFactory factory) {
 		this(session, info, factory, null);
 	}
@@ -104,6 +94,7 @@ public class JettyWebSocketSession extends AbstractWebSocketSession<Session> {
 			});
 		});
 	}
+
 
 	void handleMessage(WebSocketMessage message) {
 		Assert.state(this.sink != null, "No sink available");
@@ -147,7 +138,7 @@ public class JettyWebSocketSession extends AbstractWebSocketSession<Session> {
 		if (JettyWebSocketSession.this.handlerCompletionSink != null) {
 			JettyWebSocketSession.this.handlerCompletionSink.tryEmitError(error);
 		}
-		getDelegate().close(StatusCode.SERVER_ERROR, error.getMessage(), Callback.NOOP);
+		getDelegate().close(StatusCode.SERVER_ERROR, null, Callback.NOOP);
 	}
 
 	void onHandleComplete() {
@@ -187,7 +178,6 @@ public class JettyWebSocketSession extends AbstractWebSocketSession<Session> {
 	}
 
 	protected Mono<Void> sendMessage(WebSocketMessage message) {
-
 		Callback.Completable completable = new Callback.Completable();
 		DataBuffer dataBuffer = message.getPayload();
 		Session session = getDelegate();
@@ -208,7 +198,7 @@ public class JettyWebSocketSession extends AbstractWebSocketSession<Session> {
 							}
 
 							ByteBuffer buffer = iterator.next();
-							boolean last = iterator.hasNext();
+							boolean last = !iterator.hasNext();
 							session.sendPartialBinary(buffer, last, Callback.from(this::succeeded, this::failed));
 							return Action.SCHEDULED;
 						}
@@ -243,4 +233,5 @@ public class JettyWebSocketSession extends AbstractWebSocketSession<Session> {
 		}
 		return Mono.fromFuture(completable);
 	}
+
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.type;
@@ -149,6 +138,14 @@ public abstract class AbstractAnnotationMetadataTests {
 		}
 
 		@Test
+		void getEnclosingClassNameWhenNestedMemberClassReturnsImmediateEnclosingClass() {
+			assertThat(get(TestNestedMemberClass.TestMemberClassInnerClassA.class).getEnclosingClassName())
+					.isEqualTo(TestNestedMemberClass.class.getName());
+			assertThat(get(TestNestedMemberClass.TestMemberClassInnerClassA.TestMemberClassInnerClassAA.class).getEnclosingClassName())
+					.isEqualTo(TestNestedMemberClass.TestMemberClassInnerClassA.class.getName());
+		}
+
+		@Test
 		void getSuperClassNameWhenHasSuperClassReturnsName() {
 			assertThat(get(TestSubclass.class).getSuperClassName()).isEqualTo(TestClass.class.getName());
 			assertThat(get(TestClass.class).getSuperClassName()).isEqualTo(Object.class.getName());
@@ -253,7 +250,9 @@ public abstract class AbstractAnnotationMetadataTests {
 			assertThat(get(WithDirectAnnotations.class).getAnnotations().stream())
 					.filteredOn(MergedAnnotation::isDirectlyPresent)
 					.extracting(a -> a.getType().getName())
-					.containsExactlyInAnyOrder(DirectAnnotation1.class.getName(), DirectAnnotation2.class.getName());
+					// We do not use containsExactlyInAnyOrder(), because annotations
+					// must be returned in source declaration order.
+					.containsExactly(DirectAnnotation1.class.getName(), DirectAnnotation2.class.getName());
 		}
 
 		@Test
@@ -282,20 +281,27 @@ public abstract class AbstractAnnotationMetadataTests {
 			MultiValueMap<String, Object> attributes =
 					get(WithMetaAnnotationAttributes.class).getAllAnnotationAttributes(AnnotationAttributes.class.getName());
 			assertThat(attributes).containsOnlyKeys("name", "size");
-			assertThat(attributes.get("name")).containsExactlyInAnyOrder("m1", "m2");
-			assertThat(attributes.get("size")).containsExactlyInAnyOrder(1, 2);
+			// We do not use containsExactlyInAnyOrder(), because annotations
+			// must be returned in source declaration order.
+			assertThat(attributes.get("name")).containsExactly("m1", "m2");
+			assertThat(attributes.get("size")).containsExactly(1, 2);
 		}
 
 		@Test
 		void getComplexAttributeTypesReturnsAll() {
 			MultiValueMap<String, Object> attributes =
 					get(WithComplexAttributeTypes.class).getAllAnnotationAttributes(ComplexAttributes.class.getName());
-			assertThat(attributes).containsOnlyKeys("names", "count", "type", "subAnnotation");
+			assertThat(attributes).containsOnlyKeys("names", "count", "types", "bytes", "floats", "shorts", "chars", "booleans", "subAnnotation");
 			assertThat(attributes.get("names")).hasSize(1);
 			assertThat(attributes.get("names").get(0)).isEqualTo(new String[]{"first", "second"});
-			assertThat(attributes.get("count")).containsExactlyInAnyOrder(TestEnum.ONE);
-			assertThat(attributes.get("type")).containsExactlyInAnyOrder(TestEnum.class);
+			assertThat(attributes.get("count").get(0)).isEqualTo(new TestEnum[]{TestEnum.ONE, TestEnum.TWO});
+			assertThat(attributes.get("types").get(0)).isEqualTo(new Class[]{TestEnum.class});
 			assertThat(attributes.get("subAnnotation")).hasSize(1);
+			assertThat(attributes.get("bytes").get(0)).isEqualTo(new byte[]{1, 2});
+			assertThat(attributes.get("floats").get(0)).isEqualTo(new float[]{1.0f, 2.0f});
+			assertThat(attributes.get("shorts").get(0)).isEqualTo(new short[]{1, 2});
+			assertThat(attributes.get("chars").get(0)).isEqualTo(new char[]{'a', 'b'});
+			assertThat(attributes.get("booleans").get(0)).isEqualTo(new boolean[]{true, false});
 		}
 
 		@Test
@@ -312,8 +318,8 @@ public abstract class AbstractAnnotationMetadataTests {
 		void getAnnotationAttributeIntType() {
 			MultiValueMap<String, Object> attributes =
 					get(WithIntType.class).getAllAnnotationAttributes(ComplexAttributes.class.getName());
-			assertThat(attributes).containsOnlyKeys("names", "count", "type", "subAnnotation");
-			assertThat(attributes.get("type")).contains(int.class);
+			assertThat(attributes).containsOnlyKeys("names", "count", "types", "bytes", "floats", "shorts", "chars", "booleans", "subAnnotation");
+			assertThat(attributes.get("types").get(0)).isEqualTo(new Class[]{int.class});
 		}
 
 		@Test
@@ -327,15 +333,19 @@ public abstract class AbstractAnnotationMetadataTests {
 		@Test
 		void getAnnotationTypesReturnsDirectAnnotations() {
 			AnnotationMetadata metadata = get(WithDirectAnnotations.class);
-			assertThat(metadata.getAnnotationTypes()).containsExactlyInAnyOrder(
-					DirectAnnotation1.class.getName(), DirectAnnotation2.class.getName());
+			// We do not use containsExactlyInAnyOrder(), because annotations
+			// must be returned in source declaration order.
+			assertThat(metadata.getAnnotationTypes())
+					.containsExactly(DirectAnnotation1.class.getName(), DirectAnnotation2.class.getName());
 		}
 
 		@Test
 		void getMetaAnnotationTypesReturnsMetaAnnotations() {
 			AnnotationMetadata metadata = get(WithMetaAnnotations.class);
+			// We do not use containsExactlyInAnyOrder(), because annotations
+			// must be returned in source declaration order.
 			assertThat(metadata.getMetaAnnotationTypes(MetaAnnotationRoot.class.getName()))
-					.containsExactlyInAnyOrder(MetaAnnotation1.class.getName(), MetaAnnotation2.class.getName());
+					.containsExactly(MetaAnnotation1.class.getName(), MetaAnnotation2.class.getName());
 		}
 
 		@Test
@@ -454,14 +464,16 @@ public abstract class AbstractAnnotationMetadataTests {
 		}
 
 
-		@ComplexAttributes(names = {"first", "second"}, count = TestEnum.ONE,
-				type = TestEnum.class, subAnnotation = @SubAnnotation(name="spring"))
+		@ComplexAttributes(names = {"first", "second"}, count = {TestEnum.ONE, TestEnum.TWO},
+				types = {TestEnum.class}, subAnnotation = @SubAnnotation(name="spring"), bytes = {1, 2},
+				floats = {1.0f, 2.0f}, shorts = {1, 2}, chars = {'a', 'b'}, booleans = {true, false})
 		@Metadata(mv = {42})
 		public static class WithComplexAttributeTypes {
 		}
 
-		@ComplexAttributes(names = "void", count = TestEnum.ONE, type = int.class,
-				subAnnotation = @SubAnnotation(name="spring"))
+		@ComplexAttributes(names = "void", count = TestEnum.ONE, types = int.class,
+				subAnnotation = @SubAnnotation(name="spring"), bytes = {1, 2},
+				floats = {1.0f, 2.0f}, shorts = {1, 2}, chars = {'a', 'b'}, booleans = {true, false})
 		public static class WithIntType {
 
 		}
@@ -471,9 +483,19 @@ public abstract class AbstractAnnotationMetadataTests {
 
 			String[] names();
 
-			TestEnum count();
+			TestEnum[] count();
 
-			Class<?> type();
+			Class<?>[] types();
+
+			byte[] bytes();
+
+			float[] floats();
+
+			short[] shorts();
+
+			char[] chars();
+
+			boolean[] booleans();
 
 			SubAnnotation subAnnotation();
 		}
@@ -484,7 +506,15 @@ public abstract class AbstractAnnotationMetadataTests {
 		}
 
 		public enum TestEnum {
-			ONE, TWO, THREE
+			ONE {
+
+			},
+			TWO {
+
+			},
+			THREE {
+
+			}
 		}
 
 		@RepeatableAnnotation(name = "first")

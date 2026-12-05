@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jmx.export.annotation;
@@ -50,7 +39,7 @@ class AnnotationMetadataAssemblerTests extends AbstractMetadataAssemblerTests {
 	}
 
 	@Test
-	void testAttributeFromInterface() throws Exception {
+	void attributeFromInterface() throws Exception {
 		ModelMBeanInfo inf = getMBeanInfoFromAssembler();
 		ModelMBeanAttributeInfo attr = inf.getAttribute("Colour");
 		assertThat(attr.isWritable()).as("The name attribute should be writable").isTrue();
@@ -58,21 +47,21 @@ class AnnotationMetadataAssemblerTests extends AbstractMetadataAssemblerTests {
 	}
 
 	@Test
-	void testOperationFromInterface() throws Exception {
+	void operationFromInterface() throws Exception {
 		ModelMBeanInfo inf = getMBeanInfoFromAssembler();
 		ModelMBeanOperationInfo op = inf.getOperation("fromInterface");
 		assertThat(op).isNotNull();
 	}
 
 	@Test
-	void testOperationOnGetter() throws Exception {
+	void operationOnGetter() throws Exception {
 		ModelMBeanInfo inf = getMBeanInfoFromAssembler();
 		ModelMBeanOperationInfo op = inf.getOperation("getExpensiveToCalculate");
 		assertThat(op).isNotNull();
 	}
 
 	@Test
-	void testRegistrationOnInterface() throws Exception {
+	void registrationOnInterface() throws Exception {
 		Object bean = getContext().getBean("testInterfaceBean");
 		ModelMBeanInfo inf = getAssembler().getMBeanInfo(bean, "bean:name=interfaceTestBean");
 		assertThat(inf).isNotNull();

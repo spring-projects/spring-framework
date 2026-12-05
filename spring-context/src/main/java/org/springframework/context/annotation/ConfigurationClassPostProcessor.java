@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.context.annotation;
@@ -42,16 +31,20 @@ import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.aop.framework.autoproxy.AutoProxyUtils;
+import org.springframework.aot.generate.AccessControl;
+import org.springframework.aot.generate.GeneratedClass;
 import org.springframework.aot.generate.GeneratedMethod;
 import org.springframework.aot.generate.GeneratedMethods;
 import org.springframework.aot.generate.GenerationContext;
 import org.springframework.aot.generate.MethodReference;
+import org.springframework.aot.generate.MethodReference.ArgumentCodeGenerator;
 import org.springframework.aot.hint.ExecutableMode;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.ReflectionHints;
 import org.springframework.aot.hint.ResourceHints;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.TypeReference;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.PropertyValues;
 import org.springframework.beans.factory.BeanClassLoaderAware;
 import org.springframework.beans.factory.BeanDefinitionStoreException;
@@ -199,7 +192,7 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 
 	private List<PropertySourceDescriptor> propertySourceDescriptors = Collections.emptyList();
 
-	private final Map<String, BeanRegistrar> beanRegistrars = new LinkedHashMap<>();
+	private final MultiValueMap<String, BeanRegistrar> beanRegistrars = new LinkedMultiValueMap<>();
 
 
 	@Override
@@ -218,7 +211,7 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 	/**
 	 * Set the {@link ProblemReporter} to use.
 	 * <p>Used to register any problems detected with {@link Configuration} or {@link Bean}
-	 * declarations. For instance, an @Bean method marked as {@code final} is illegal
+	 * declarations. For instance, a @Bean method marked as {@code final} is illegal
 	 * and would be reported as a problem. Defaults to {@link FailFastProblemReporter}.
 	 */
 	public void setProblemReporter(@Nullable ProblemReporter problemReporter) {
@@ -238,12 +231,15 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 
 	/**
 	 * Set the {@link BeanNameGenerator} to be used when triggering component scanning
-	 * from {@link Configuration} classes and when registering {@link Import}'ed
-	 * configuration classes. The default is a standard {@link AnnotationBeanNameGenerator}
-	 * for scanned components (compatible with the default in {@link ClassPathBeanDefinitionScanner})
+	 * from {@link Configuration @Configuration} classes and when registering
+	 * {@link Import @Import}'ed configuration classes.
+	 * <p>The default is a standard {@link AnnotationBeanNameGenerator} for scanned
+	 * components (compatible with the default in {@link ClassPathBeanDefinitionScanner})
 	 * and a variant thereof for imported configuration classes (using unique fully-qualified
 	 * class names instead of standard component overriding).
-	 * <p>Note that this strategy does <em>not</em> apply to {@link Bean} methods.
+	 * <p>If the supplied bean name generator is a {@link ConfigurationBeanNameGenerator}
+	 * (such as {@link FullyQualifiedConfigurationBeanNameGenerator}), it also affects the
+	 * default names for {@link Bean @Bean} methods in configuration classes.
 	 * <p>This setter is typically only appropriate when configuring the post-processor as a
 	 * standalone bean definition in XML, for example, not using the dedicated {@code AnnotationConfig*}
 	 * application contexts or the {@code <context:annotation-config>} element. Any bean name
@@ -251,6 +247,9 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 	 * @since 3.1.1
 	 * @see AnnotationConfigApplicationContext#setBeanNameGenerator(BeanNameGenerator)
 	 * @see AnnotationConfigUtils#CONFIGURATION_BEAN_NAME_GENERATOR
+	 * @see AnnotationBeanNameGenerator
+	 * @see FullyQualifiedAnnotationBeanNameGenerator
+	 * @see FullyQualifiedConfigurationBeanNameGenerator
 	 */
 	public void setBeanNameGenerator(BeanNameGenerator beanNameGenerator) {
 		Assert.notNull(beanNameGenerator, "BeanNameGenerator must not be null");
@@ -408,12 +407,20 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 		SingletonBeanRegistry singletonRegistry = null;
 		if (registry instanceof SingletonBeanRegistry sbr) {
 			singletonRegistry = sbr;
-			if (!this.localBeanNameGeneratorSet) {
-				BeanNameGenerator generator = (BeanNameGenerator) singletonRegistry.getSingleton(
-						AnnotationConfigUtils.CONFIGURATION_BEAN_NAME_GENERATOR);
-				if (generator != null) {
-					this.componentScanBeanNameGenerator = generator;
-					this.importBeanNameGenerator = generator;
+			BeanNameGenerator configurationGenerator = (BeanNameGenerator) singletonRegistry.getSingleton(
+					AnnotationConfigUtils.CONFIGURATION_BEAN_NAME_GENERATOR);
+			if (configurationGenerator != null) {
+				if (this.localBeanNameGeneratorSet) {
+					if (configurationGenerator instanceof ConfigurationBeanNameGenerator &
+							configurationGenerator != this.importBeanNameGenerator) {
+						throw new IllegalStateException("Context-level ConfigurationBeanNameGenerator [" +
+								configurationGenerator + "] must not be overridden with processor-level generator [" +
+								this.importBeanNameGenerator + "]");
+					}
+				}
+				else {
+					this.componentScanBeanNameGenerator = configurationGenerator;
+					this.importBeanNameGenerator = configurationGenerator;
 				}
 			}
 		}
@@ -445,7 +452,7 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 			}
 			this.reader.loadBeanDefinitions(configClasses);
 			for (ConfigurationClass configClass : configClasses) {
-				this.beanRegistrars.putAll(configClass.getBeanRegistrars());
+				this.beanRegistrars.addAll(configClass.getBeanRegistrars());
 			}
 			alreadyParsed.addAll(configClasses);
 			processConfig.tag("classCount", () -> String.valueOf(configClasses.size())).end();
@@ -849,13 +856,13 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 
 		private static final String ENVIRONMENT_VARIABLE = "environment";
 
-		private final Map<String, BeanRegistrar> beanRegistrars;
+		private final MultiValueMap<String, BeanRegistrar> beanRegistrars;
 
 		private final ConfigurableListableBeanFactory beanFactory;
 
 		private final AotServices<BeanRegistrationAotProcessor> aotProcessors;
 
-		public BeanRegistrarAotContribution(Map<String, BeanRegistrar> beanRegistrars, ConfigurableListableBeanFactory beanFactory) {
+		public BeanRegistrarAotContribution(MultiValueMap<String, BeanRegistrar> beanRegistrars, ConfigurableListableBeanFactory beanFactory) {
 			this.beanRegistrars = beanRegistrars;
 			this.beanFactory = beanFactory;
 			this.aotProcessors = AotServices.factoriesAndBeans(this.beanFactory).load(BeanRegistrationAotProcessor.class);
@@ -864,11 +871,14 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 		@Override
 		public void applyTo(GenerationContext generationContext, BeanFactoryInitializationCode beanFactoryInitializationCode) {
 			GeneratedMethod generatedMethod = beanFactoryInitializationCode.getMethods().add(
-					"applyBeanRegistrars", builder -> this.generateApplyBeanRegistrarsMethod(builder, generationContext));
+					"applyBeanRegistrars", builder -> this.generateApplyBeanRegistrarsMethod(builder,
+							generationContext, beanFactoryInitializationCode.getClassName()));
 			beanFactoryInitializationCode.addInitializer(generatedMethod.toMethodReference());
 		}
 
-		private void generateApplyBeanRegistrarsMethod(MethodSpec.Builder method, GenerationContext generationContext) {
+		private void generateApplyBeanRegistrarsMethod(MethodSpec.Builder method, GenerationContext generationContext,
+				ClassName className) {
+
 			ReflectionHints reflectionHints = generationContext.getRuntimeHints().reflection();
 			method.addJavadoc("Apply bean registrars.");
 			method.addModifiers(Modifier.PRIVATE);
@@ -907,7 +917,7 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 					}
 				}
 			}
-			method.addCode(generateRegisterCode());
+			method.addCode(generateRegisterCode(className, generationContext));
 		}
 
 		private void checkUnsupportedFeatures(AbstractBeanDefinition beanDefinition) {
@@ -920,13 +930,6 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 			if (!beanDefinition.getQualifiers().isEmpty()) {
 				throw new UnsupportedOperationException("AOT post processing of qualifiers is not supported yet with BeanRegistrar");
 			}
-			for (String attributeName : beanDefinition.attributeNames()) {
-				if (!attributeName.equals(AbstractBeanDefinition.ORDER_ATTRIBUTE) &&
-						!attributeName.equals("aotProcessingIgnoreRegistration")) {
-					throw new UnsupportedOperationException("AOT post processing of attribute " + attributeName +
-							" is not supported yet with BeanRegistrar");
-				}
-			}
 		}
 
 		private CodeBlock generateCustomizerMap() {
@@ -936,34 +939,78 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 			return code.build();
 		}
 
-		private CodeBlock generateRegisterCode() {
+		private CodeBlock generateRegisterCode(ClassName className, GenerationContext generationContext) {
 			Builder code = CodeBlock.builder();
 			Builder metadataReaderFactoryCode = null;
 			NameAllocator nameAllocator = new NameAllocator();
-			for (Map.Entry<String, BeanRegistrar> beanRegistrarEntry : this.beanRegistrars.entrySet()) {
-				BeanRegistrar beanRegistrar = beanRegistrarEntry.getValue();
-				String beanRegistrarName = nameAllocator.newName(StringUtils.uncapitalize(beanRegistrar.getClass().getSimpleName()));
-				code.addStatement("$T $L = new $T()", beanRegistrar.getClass(), beanRegistrarName, beanRegistrar.getClass());
-				if (beanRegistrar instanceof ImportAware) {
-					if (metadataReaderFactoryCode == null) {
-						metadataReaderFactoryCode = CodeBlock.builder();
-						metadataReaderFactoryCode.addStatement("$T metadataReaderFactory = new $T()",
-								MetadataReaderFactory.class, CachingMetadataReaderFactory.class);
+			for (Map.Entry<String, List<BeanRegistrar>> beanRegistrarEntry : this.beanRegistrars.entrySet()) {
+				for (BeanRegistrar beanRegistrar : beanRegistrarEntry.getValue()) {
+					String beanRegistrarName = nameAllocator.newName(StringUtils.uncapitalize(beanRegistrar.getClass().getSimpleName()));
+					Constructor<?> constructor = BeanUtils.getResolvableConstructor(beanRegistrar.getClass());
+					boolean visible = isVisible(constructor, className);
+					if (visible) {
+						code.addStatement("$T $L = new $T()", beanRegistrar.getClass(), beanRegistrarName, beanRegistrar.getClass());
 					}
-					code.beginControlFlow("try")
-							.addStatement("$L.setImportMetadata(metadataReaderFactory.getMetadataReader($S).getAnnotationMetadata())",
-									beanRegistrarName, beanRegistrarEntry.getKey())
-							.nextControlFlow("catch ($T ex)", IOException.class)
-							.addStatement("throw new $T(\"Failed to read metadata for '$L'\", ex)",
-									IllegalStateException.class, beanRegistrarEntry.getKey())
-							.endControlFlow();
+					else {
+						try {
+							Class<?> configClass = ClassUtils.forName(beanRegistrarEntry.getKey(), beanRegistrar.getClass().getClassLoader());
+							GeneratedClass generatedClass = generationContext.getGeneratedClasses()
+									.getOrAddForFeatureComponent("BeanRegistrars", configClass, type ->
+											type.addJavadoc("Bean registrars for {@link $T}.", configClass)
+													.addModifiers(Modifier.PUBLIC));
+							GeneratedMethod generatedMethod = generatedClass.getMethods().add(
+									"get" + beanRegistrar.getClass().getSimpleName(),
+									method -> method
+											.addModifiers(Modifier.PUBLIC, Modifier.STATIC)
+											.returns(BeanRegistrar.class)
+											.addStatement("return new $T()", beanRegistrar.getClass()));
+							code.addStatement("$T $L = $L", BeanRegistrar.class, beanRegistrarName,
+									generatedMethod.toMethodReference().toInvokeCodeBlock(ArgumentCodeGenerator.none()));
+						}
+						catch (ClassNotFoundException ex) {
+							throw new IllegalStateException(ex);
+						}
+					}
+					if (beanRegistrar instanceof ImportAware) {
+						if (metadataReaderFactoryCode == null) {
+							metadataReaderFactoryCode = CodeBlock.builder();
+							metadataReaderFactoryCode.addStatement("$T metadataReaderFactory = new $T()",
+									MetadataReaderFactory.class, CachingMetadataReaderFactory.class);
+						}
+						CodeBlock setImportMetadataCode;
+						if (visible) {
+							setImportMetadataCode = CodeBlock.builder()
+									.addStatement("$L.setImportMetadata(metadataReaderFactory.getMetadataReader($S).getAnnotationMetadata())",
+									beanRegistrarName, beanRegistrarEntry.getKey()).build();
+						}
+						else {
+							setImportMetadataCode = CodeBlock.builder()
+									.addStatement("(($T)$L).setImportMetadata(metadataReaderFactory.getMetadataReader($S).getAnnotationMetadata())",
+									ImportAware.class, beanRegistrarName, beanRegistrarEntry.getKey()).build();
+						}
+						code.beginControlFlow("try")
+								.add(setImportMetadataCode)
+								.nextControlFlow("catch ($T ex)", IOException.class)
+								.addStatement("throw new $T(\"Failed to read metadata for '$L'\", ex)",
+										IllegalStateException.class, beanRegistrarEntry.getKey())
+								.endControlFlow();
+						generationContext.getRuntimeHints().resources().registerType(TypeReference.of(beanRegistrarEntry.getKey()));
+					}
+					code.addStatement("$L.register(new $T(($T)$L, $L, $L, $L.getClass(), $L), $L)", beanRegistrarName,
+							BeanRegistryAdapter.class, BeanDefinitionRegistry.class, BeanFactoryInitializationCode.BEAN_FACTORY_VARIABLE,
+							BeanFactoryInitializationCode.BEAN_FACTORY_VARIABLE, ENVIRONMENT_VARIABLE, beanRegistrarName,
+							CUSTOMIZER_MAP_VARIABLE, ENVIRONMENT_VARIABLE);
 				}
-				code.addStatement("$L.register(new $T(($T)$L, $L, $L, $T.class, $L), $L)", beanRegistrarName,
-						BeanRegistryAdapter.class, BeanDefinitionRegistry.class, BeanFactoryInitializationCode.BEAN_FACTORY_VARIABLE,
-						BeanFactoryInitializationCode.BEAN_FACTORY_VARIABLE, ENVIRONMENT_VARIABLE, beanRegistrar.getClass(),
-						CUSTOMIZER_MAP_VARIABLE, ENVIRONMENT_VARIABLE);
 			}
 			return (metadataReaderFactoryCode == null ? code.build() : metadataReaderFactoryCode.add(code.build()).build());
+		}
+
+		private boolean isVisible(Constructor<?> ctor, ClassName className) {
+			AccessControl classAccessControl = AccessControl.forClass(ctor.getDeclaringClass());
+			AccessControl memberAccessControl = AccessControl.forMember(ctor);
+			AccessControl.Visibility visibility = AccessControl.lowest(classAccessControl, memberAccessControl).getVisibility();
+			return (visibility == AccessControl.Visibility.PUBLIC || (visibility != AccessControl.Visibility.PRIVATE &&
+					ctor.getDeclaringClass().getPackageName().equals(className.packageName())));
 		}
 
 		private CodeBlock generateInitDestroyMethods(String beanName, AbstractBeanDefinition beanDefinition,

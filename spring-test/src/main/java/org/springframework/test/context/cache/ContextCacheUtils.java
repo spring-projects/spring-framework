@@ -1,23 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.cache;
 
 import org.springframework.core.SpringProperties;
 import org.springframework.test.context.CacheAwareContextLoaderDelegate;
+import org.springframework.test.context.cache.ContextCache.PauseMode;
 import org.springframework.util.StringUtils;
 
 /**
@@ -58,6 +48,30 @@ public abstract class ContextCacheUtils {
 		String propertyName = CacheAwareContextLoaderDelegate.CONTEXT_FAILURE_THRESHOLD_PROPERTY_NAME;
 		int defaultValue = CacheAwareContextLoaderDelegate.DEFAULT_CONTEXT_FAILURE_THRESHOLD;
 		return retrieveProperty(propertyName, defaultValue);
+	}
+
+	/**
+	 * Retrieve the {@link PauseMode} for the {@link ContextCache}.
+	 * <p>Uses {@link SpringProperties} to retrieve a system property or Spring
+	 * property named {@value ContextCache#CONTEXT_CACHE_PAUSE_PROPERTY_NAME}.
+	 * <p>Defaults to {@link PauseMode#ON_CONTEXT_SWITCH} if no such property has
+	 * been set.
+	 * @return the configured or default {@code PauseMode}
+	 * @since 7.0.3
+	 * @see ContextCache#CONTEXT_CACHE_PAUSE_PROPERTY_NAME
+	 * @see PauseMode#from(String)
+	 */
+	public static PauseMode retrievePauseMode() {
+		String value = SpringProperties.getProperty(ContextCache.CONTEXT_CACHE_PAUSE_PROPERTY_NAME);
+		if (StringUtils.hasText(value)) {
+			PauseMode pauseMode = PauseMode.from(value);
+			if (pauseMode == null) {
+				throw new IllegalArgumentException("Unsupported value '%s' for property '%s'"
+						.formatted(value, ContextCache.CONTEXT_CACHE_PAUSE_PROPERTY_NAME));
+			}
+			return pauseMode;
+		}
+		return PauseMode.ON_CONTEXT_SWITCH;
 	}
 
 	private static int retrieveProperty(String key, int defaultValue) {

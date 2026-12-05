@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.function;
@@ -33,6 +22,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -76,6 +66,7 @@ import org.springframework.web.bind.ServletRequestDataBinder;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.support.ExtendedServletRequestDataBinder;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.util.ServletRequestPathUtils;
 import org.springframework.web.util.UriBuilder;
@@ -246,16 +237,22 @@ class DefaultServerRequest implements ServerRequest {
 	}
 
 	@Override
-	@SuppressWarnings("unchecked")
 	public <T> T bind(Class<T> bindType, Consumer<WebDataBinder> dataBinderCustomizer) throws BindException {
+		return doBind(bindType, dataBinderCustomizer, servletRequest());
+	}
+
+	@SuppressWarnings("unchecked")
+	static <T> T doBind(
+			Class<T> bindType, Consumer<WebDataBinder> dataBinderCustomizer, HttpServletRequest servletRequest)
+			throws BindException {
+
 		Assert.notNull(bindType, "BindType must not be null");
 		Assert.notNull(dataBinderCustomizer, "DataBinderCustomizer must not be null");
 
-		ServletRequestDataBinder dataBinder = new ServletRequestDataBinder(null);
+		ServletRequestDataBinder dataBinder = new ExtendedServletRequestDataBinder(null);
 		dataBinder.setTargetType(ResolvableType.forClass(bindType));
 		dataBinderCustomizer.accept(dataBinder);
 
-		HttpServletRequest servletRequest = servletRequest();
 		dataBinder.construct(servletRequest);
 		dataBinder.bind(servletRequest);
 
@@ -436,7 +433,7 @@ class DefaultServerRequest implements ServerRequest {
 						List<String> value = Arrays.asList(entry.getValue());
 						return new SimpleImmutableEntry<>(entry.getKey(), value);
 					})
-					.collect(Collectors.toSet());
+					.collect(Collectors.toCollection(LinkedHashSet::new));
 		}
 
 		@Override
@@ -660,7 +657,6 @@ class DefaultServerRequest implements ServerRequest {
 			return this.headers.headerNames();
 		}
 
-
 		// Unsupported
 
 		@Override
@@ -693,7 +689,7 @@ class DefaultServerRequest implements ServerRequest {
 			throw new UnsupportedOperationException();
 		}
 
-		// @Override - on Servlet 6.1
+		@Override
 		public void sendRedirect(String location, int sc, boolean clearBuffer) throws IOException {
 			throw new UnsupportedOperationException();
 		}
@@ -712,7 +708,6 @@ class DefaultServerRequest implements ServerRequest {
 		public void addIntHeader(String name, int value) {
 			throw new UnsupportedOperationException();
 		}
-
 
 		@Override
 		public String getCharacterEncoding() {
@@ -791,6 +786,11 @@ class DefaultServerRequest implements ServerRequest {
 
 		@Override
 		public Locale getLocale() {
+			throw new UnsupportedOperationException();
+		}
+
+		@SuppressWarnings("unused")  // @Override - on Servlet 6.2
+		public void sendEarlyHints() {
 			throw new UnsupportedOperationException();
 		}
 	}

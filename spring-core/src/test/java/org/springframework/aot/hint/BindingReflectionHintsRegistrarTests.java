@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aot.hint;
@@ -31,6 +20,7 @@ import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.aot.hint.predicate.ReflectionHintsPredicates;
 import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
 import org.springframework.core.ResolvableType;
 
@@ -301,6 +291,16 @@ class BindingReflectionHintsRegistrarTests {
 				.accepts(this.hints);
 	}
 
+	@Test
+	void registerTypeForObjectToObjectConverter() {
+		bindingRegistrar.registerReflectionHints(this.hints.reflection(), Source.class);
+		ReflectionHintsPredicates reflection = RuntimeHintsPredicates.reflection();
+		assertThat(reflection.onMethodInvocation(Source.class, "valueOf")).accepts(this.hints);
+		assertThat(reflection.onMethodInvocation(Source.class, "of")).accepts(this.hints);
+		assertThat(reflection.onMethodInvocation(Source.class, "from")).accepts(this.hints);
+		assertThat(reflection.onMethodInvocation(Source.class, "toData")).accepts(this.hints);
+	}
+
 
 	static class SampleEmptyClass {
 	}
@@ -459,5 +459,32 @@ class BindingReflectionHintsRegistrarTests {
 			return null;
 		}
 	}
+
+	static class Source {
+
+		private final String value;
+
+		private Source(String value) {
+			this.value = value;
+		}
+
+		public static Source valueOf(String value) {
+			return new Source(value);
+		}
+
+		public static Source of(String value) {
+			return new Source(value);
+		}
+
+		public static Source from(String value) {
+			return new Source(value);
+		}
+
+		public Data toData() {
+			return new Data(this.value);
+		}
+	}
+
+	record Data(String value) { }
 
 }

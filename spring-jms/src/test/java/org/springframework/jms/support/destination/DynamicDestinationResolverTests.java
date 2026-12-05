@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jms.support.destination;
@@ -34,49 +23,67 @@ import static org.mockito.Mockito.mock;
 
 /**
  * @author Rick Evans
+ * @author Juergen Hoeller
  */
 class DynamicDestinationResolverTests {
 
 	private static final String DESTINATION_NAME = "foo";
 
+	private final DynamicDestinationResolver resolver = new DynamicDestinationResolver();
+
 
 	@Test
 	void resolveWithPubSubTopicSession() throws Exception {
-		Topic expectedDestination = new StubTopic();
+		Topic expectedDestination1 = new StubTopic();
+		Topic expectedDestination2 = new StubTopic();
 		TopicSession session = mock();
-		given(session.createTopic(DESTINATION_NAME)).willReturn(expectedDestination);
-		testResolveDestination(session, expectedDestination, true);
+
+		given(session.createTopic(DESTINATION_NAME)).willReturn(expectedDestination1);
+		testResolveDestination(session, expectedDestination1, true);
+		given(session.createTopic(DESTINATION_NAME)).willReturn(expectedDestination2);
+		testResolveDestination(session, expectedDestination2, true);
 	}
 
 	@Test
 	void resolveWithPubSubVanillaSession() throws Exception {
-		Topic expectedDestination = new StubTopic();
+		Topic expectedDestination1 = new StubTopic();
+		Topic expectedDestination2 = new StubTopic();
 		Session session = mock();
-		given(session.createTopic(DESTINATION_NAME)).willReturn(expectedDestination);
-		testResolveDestination(session, expectedDestination, true);
+
+		given(session.createTopic(DESTINATION_NAME)).willReturn(expectedDestination1);
+		testResolveDestination(session, expectedDestination1, true);
+		given(session.createTopic(DESTINATION_NAME)).willReturn(expectedDestination2);
+		testResolveDestination(session, expectedDestination2, true);
 	}
 
 	@Test
 	void resolveWithPointToPointQueueSession() throws Exception {
-		Queue expectedDestination = new StubQueue();
+		Queue expectedDestination1 = new StubQueue();
+		Queue expectedDestination2 = new StubQueue();
 		QueueSession session = mock();
-		given(session.createQueue(DESTINATION_NAME)).willReturn(expectedDestination);
-		testResolveDestination(session, expectedDestination, false);
+
+		given(session.createQueue(DESTINATION_NAME)).willReturn(expectedDestination1);
+		testResolveDestination(session, expectedDestination1, false);
+		given(session.createQueue(DESTINATION_NAME)).willReturn(expectedDestination2);
+		testResolveDestination(session, expectedDestination2, false);
 	}
 
 	@Test
 	void resolveWithPointToPointVanillaSession() throws Exception {
-		Queue expectedDestination = new StubQueue();
+		Queue expectedDestination1 = new StubQueue();
+		Queue expectedDestination2 = new StubQueue();
 		Session session = mock();
-		given(session.createQueue(DESTINATION_NAME)).willReturn(expectedDestination);
-		testResolveDestination(session, expectedDestination, false);
+
+		given(session.createQueue(DESTINATION_NAME)).willReturn(expectedDestination1);
+		testResolveDestination(session, expectedDestination1, false);
+		given(session.createQueue(DESTINATION_NAME)).willReturn(expectedDestination2);
+		testResolveDestination(session, expectedDestination2, false);
 	}
 
-	private static void testResolveDestination(Session session, Destination expectedDestination, boolean isPubSub) throws JMSException {
-		DynamicDestinationResolver resolver = new DynamicDestinationResolver();
+	private void testResolveDestination(Session session, Destination expected, boolean isPubSub) throws JMSException {
 		Destination destination = resolver.resolveDestinationName(session, DESTINATION_NAME, isPubSub);
 		assertThat(destination).isNotNull();
-		assertThat(destination).isSameAs(expectedDestination);
+		assertThat(destination).isSameAs(expected);
 	}
 
 }

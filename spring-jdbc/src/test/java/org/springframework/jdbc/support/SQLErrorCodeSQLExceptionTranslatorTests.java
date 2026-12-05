@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.support;
@@ -39,10 +28,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 
 /**
+ * Tests for {@link SQLErrorCodeSQLExceptionTranslator}.
+ *
  * @author Rod Johnson
  * @author Juergen Hoeller
  * @author Sam Brannen
@@ -106,6 +96,20 @@ class SQLErrorCodeSQLExceptionTranslatorTests {
 				.hasCause(sqlException);
 	}
 
+	@Test  // gh-37235
+	void duplicateKeyCodesDeclaredInUnsortedOrder() {
+		SQLErrorCodes errorCodes = new SQLErrorCodes();
+		errorCodes.setDuplicateKeyCodes("90002", "1586", "1062");
+		SQLErrorCodeSQLExceptionTranslator unsortedCodesTranslator = new SQLErrorCodeSQLExceptionTranslator(errorCodes);
+
+		for (int errorCode : new int[] {90002, 1586, 1062}) {
+			SQLException sqlException = new SQLException("", "", errorCode);
+			assertThat(unsortedCodesTranslator.translate("task", "SQL", sqlException))
+					.isInstanceOf(DuplicateKeyException.class)
+					.hasCause(sqlException);
+		}
+	}
+
 	@Test
 	void batchExceptionTranslation() {
 		SQLException badSqlEx = new SQLException("", "", 1);
@@ -129,11 +133,11 @@ class SQLErrorCodeSQLExceptionTranslatorTests {
 	@Test
 	@SuppressWarnings("serial")
 	void customTranslateMethodTranslation() {
-		final String TASK = "TASK";
-		final String SQL = "SQL SELECT *";
-		final DataAccessException customDex = new DataAccessException("") {};
+		String TASK = "TASK";
+		String SQL = "SQL SELECT *";
+		DataAccessException customDex = new DataAccessException("") {};
 
-		final SQLException badSqlEx = new SQLException("", "", 1);
+		SQLException badSqlEx = new SQLException("", "", 1);
 		SQLException integrityViolationEx = new SQLException("", "", 6);
 
 		translator = new SQLErrorCodeSQLExceptionTranslator() {
@@ -151,18 +155,17 @@ class SQLErrorCodeSQLExceptionTranslatorTests {
 		assertThat(translator.translate(TASK, SQL, badSqlEx)).isEqualTo(customDex);
 
 		// Shouldn't custom translate this
-		DataAccessException dataAccessException = translator.translate(TASK, SQL, integrityViolationEx);
-		assertThat(dataAccessException)
+		assertThat(translator.translate(TASK, SQL, integrityViolationEx))
 				.isInstanceOf(DataIntegrityViolationException.class)
 				.hasCause(integrityViolationEx);
 	}
 
 	@Test
 	void customExceptionTranslation() {
-		final String TASK = "TASK";
-		final String SQL = "SQL SELECT *";
-		final SQLErrorCodes customErrorCodes = new SQLErrorCodes();
-		final CustomSQLErrorCodesTranslation customTranslation = new CustomSQLErrorCodesTranslation();
+		String TASK = "TASK";
+		String SQL = "SQL SELECT *";
+		SQLErrorCodes customErrorCodes = new SQLErrorCodes();
+		CustomSQLErrorCodesTranslation customTranslation = new CustomSQLErrorCodesTranslation();
 
 		customErrorCodes.setBadSqlGrammarCodes("1", "2");
 		customErrorCodes.setDataIntegrityViolationCodes("3", "4");
@@ -174,15 +177,13 @@ class SQLErrorCodeSQLExceptionTranslatorTests {
 
 		// Should custom translate this
 		SQLException badSqlEx = new SQLException("", "", 1);
-		DataAccessException dataAccessException = translator.translate(TASK, SQL, badSqlEx);
-		assertThat(dataAccessException)
+		assertThat(translator.translate(TASK, SQL, badSqlEx))
 				.isInstanceOf(CustomErrorCodeException.class)
 				.hasCause(badSqlEx);
 
 		// Shouldn't custom translate this
 		SQLException invResEx = new SQLException("", "", 3);
-		dataAccessException = translator.translate(TASK, SQL, invResEx);
-		assertThat(dataAccessException)
+		assertThat(translator.translate(TASK, SQL, invResEx))
 				.isInstanceOf(DataIntegrityViolationException.class)
 				.hasCause(invResEx);
 
@@ -191,7 +192,7 @@ class SQLErrorCodeSQLExceptionTranslatorTests {
 	}
 
 	@Test
-	void dataSourceInitialization() throws Exception {
+	void dataSourceInitializationWhenConnectionCannotBeObtained() throws Exception {
 		SQLException connectionException = new SQLException();
 		SQLException duplicateKeyException = new SQLException("test", "", 1);
 
@@ -200,6 +201,11 @@ class SQLErrorCodeSQLExceptionTranslatorTests {
 
 		translator = new SQLErrorCodeSQLExceptionTranslator(dataSource);
 		assertThat(translator.translate("test", null, duplicateKeyException)).isNull();
+	}
+
+	@Test
+	void dataSourceInitialization() throws Exception {
+		SQLException duplicateKeyException = new SQLException("test", "", 1);
 
 		DatabaseMetaData databaseMetaData = mock();
 		given(databaseMetaData.getDatabaseProductName()).willReturn("Oracle");
@@ -207,8 +213,10 @@ class SQLErrorCodeSQLExceptionTranslatorTests {
 		Connection connection = mock();
 		given(connection.getMetaData()).willReturn(databaseMetaData);
 
-		reset(dataSource);
+		DataSource dataSource = mock();
 		given(dataSource.getConnection()).willReturn(connection);
+
+		translator = new SQLErrorCodeSQLExceptionTranslator(dataSource);
 		assertThat(translator.translate("test", null, duplicateKeyException))
 				.isInstanceOf(DuplicateKeyException.class);
 

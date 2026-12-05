@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.util;
@@ -73,7 +62,7 @@ public interface UriBuilder {
 	/**
 	 * Set the URI port. Use this method only when the port needs to be
 	 * parameterized with a URI variable. Otherwise use {@link #port(int)}.
-	 * Passing {@code null} will clear the port of this builder.
+	 * Passing {@code null} or an empty String will clear the port of this builder.
 	 * @param port the URI port
 	 */
 	UriBuilder port(@Nullable String port);
@@ -144,9 +133,10 @@ public interface UriBuilder {
 	UriBuilder pathSegment(String... pathSegments) throws IllegalArgumentException;
 
 	/**
-	 * Parse the given query string into query parameters where parameters are
-	 * separated with {@code '&'} and their values, if any, with {@code '='}.
-	 * The query may contain URI template variables.
+	 * Parse the given query string into query parameters, and append them to
+	 * the query string. Query parameters are separated with {@code '&'} while
+	 * their values, if any, are separated with {@code '='}. The query string
+	 * may contain URI template variables.
 	 * <p><strong>Note: </strong> please, review the Javadoc of
 	 * {@link #queryParam(String, Object...)} for further notes on the treatment
 	 * and encoding of individual query parameters.

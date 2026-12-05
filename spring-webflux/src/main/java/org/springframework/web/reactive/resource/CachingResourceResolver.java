@@ -1,26 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.resource;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -109,7 +96,7 @@ public class CachingResourceResolver extends AbstractResourceResolver {
 	protected Mono<Resource> resolveResourceInternal(@Nullable ServerWebExchange exchange,
 			String requestPath, List<? extends Resource> locations, ResourceResolverChain chain) {
 
-		String key = computeKey(exchange, requestPath);
+		String key = computeKey(exchange, requestPath, locations);
 		Resource cachedResource = this.cache.get(key, Resource.class);
 
 		if (cachedResource != null) {
@@ -122,26 +109,40 @@ public class CachingResourceResolver extends AbstractResourceResolver {
 				.doOnNext(resource -> this.cache.put(key, resource));
 	}
 
+	/**
+	 * Compute the caching key for the given exchange and resource request path.
+	 * @deprecated since 6.2.19 in favor of {@link #computeKey(ServerWebExchange, String, List)}.
+	 */
+	@Deprecated(since = "6.2.19", forRemoval = true)
 	protected String computeKey(@Nullable ServerWebExchange exchange, String requestPath) {
+		return computeKey(exchange, requestPath, Collections.emptyList());
+	}
+
+	/**
+	 * Compute the caching key for the given exchange and resource request path in the configured locations.
+	 */
+	protected String computeKey(@Nullable ServerWebExchange exchange, String requestPath, List<? extends Resource> locations) {
+		StringBuilder builder = new StringBuilder(RESOLVED_RESOURCE_CACHE_KEY_PREFIX);
+		if (!locations.isEmpty()) {
+			builder.append(Integer.toHexString(locations.hashCode())).append(":");
+		}
+		builder.append(requestPath);
 		if (exchange != null) {
 			String codingKey = getContentCodingKey(exchange);
 			if (StringUtils.hasText(codingKey)) {
-				return RESOLVED_RESOURCE_CACHE_KEY_PREFIX + requestPath + "+encoding=" + codingKey;
+				builder.append("+encoding=").append(codingKey);
 			}
 		}
-		return RESOLVED_RESOURCE_CACHE_KEY_PREFIX + requestPath;
+		return builder.toString();
 	}
 
 	private @Nullable String getContentCodingKey(ServerWebExchange exchange) {
-		String header = exchange.getRequest().getHeaders().getFirst("Accept-Encoding");
-		if (!StringUtils.hasText(header)) {
+		List<String> acceptedCodings = EncodedResourceResolver.parseAcceptEncoding(exchange);
+		if (acceptedCodings.isEmpty()) {
 			return null;
 		}
-		return Arrays.stream(StringUtils.tokenizeToStringArray(header, ","))
-				.map(token -> {
-					int index = token.indexOf(';');
-					return (index >= 0 ? token.substring(0, index) : token).trim().toLowerCase(Locale.ROOT);
-				})
+		return acceptedCodings
+				.stream()
 				.filter(this.contentCodings::contains)
 				.sorted()
 				.collect(Collectors.joining(","));

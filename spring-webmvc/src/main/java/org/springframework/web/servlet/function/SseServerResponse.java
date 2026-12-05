@@ -1,23 +1,11 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.function;
 
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Collections;
@@ -43,6 +31,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.util.SseUtils;
 
 /**
  * Implementation of {@link ServerResponse} for sending
@@ -106,7 +95,6 @@ final class SseServerResponse extends AbstractServerResponse {
 
 		private static final byte[] NL_NL = new byte[]{'\n', '\n'};
 
-
 		private final ServerHttpResponse outputMessage;
 
 		private final DeferredResult<?> deferredResult;
@@ -118,7 +106,6 @@ final class SseServerResponse extends AbstractServerResponse {
 		private final StringBuilder builder = new StringBuilder();
 
 		private boolean sendFailed;
-
 
 		public DefaultSseBuilder(HttpServletResponse response, Context context, DeferredResult<?> deferredResult,
 				HttpHeaders httpHeaders) {
@@ -137,9 +124,8 @@ final class SseServerResponse extends AbstractServerResponse {
 		public void send() throws IOException {
 			this.builder.append('\n');
 			try {
-				OutputStream body = this.outputMessage.getBody();
-				body.write(builderBytes());
-				body.flush();
+				this.outputMessage.getBody().write(builderBytes());
+				this.outputMessage.flush();
 			}
 			catch (IOException ex) {
 				this.sendFailed = true;
@@ -153,40 +139,44 @@ final class SseServerResponse extends AbstractServerResponse {
 		@Override
 		public SseBuilder id(String id) {
 			Assert.hasLength(id, "Id must not be empty");
-			return field("id", id);
+			SseUtils.assertNoLineSeparator(id);
+			this.builder.append("id:").append(id).append('\n');
+			return this;
 		}
 
 		@Override
 		public SseBuilder event(String eventName) {
 			Assert.hasLength(eventName, "Name must not be empty");
-			return field("event", eventName);
+			SseUtils.assertNoLineSeparator(eventName);
+			this.builder.append("event:").append(eventName).append('\n');
+			return this;
 		}
 
 		@Override
 		public SseBuilder retry(Duration duration) {
 			Assert.notNull(duration, "Duration must not be null");
-			String millis = Long.toString(duration.toMillis());
-			return field("retry", millis);
+			this.builder.append("retry:").append(duration.toMillis()).append('\n');
+			return this;
 		}
 
 		@Override
 		public SseBuilder comment(String comment) {
-			String[] lines = comment.split("\n");
-			for (String line : lines) {
-				field("", line);
-			}
-			return this;
+			return field("", comment);
 		}
 
 		private SseBuilder field(String name, String value) {
-			this.builder.append(name).append(':').append(value).append('\n');
+			this.builder.append(name).append(':');
+			if (!name.isEmpty()) {
+				this.builder.append(' ');
+			}
+			SseUtils.appendFieldValue(name, value, this.builder);
+			this.builder.append('\n');
 			return this;
 		}
 
 		@Override
 		public void data(Object object) throws IOException {
 			Assert.notNull(object, "Object must not be null");
-
 			if (object instanceof String text) {
 				writeString(text);
 			}
@@ -196,19 +186,15 @@ final class SseServerResponse extends AbstractServerResponse {
 		}
 
 		private void writeString(String string) throws IOException {
-			String[] lines = string.split("\n");
-			for (String line : lines) {
-				field("data", line);
-			}
+			field("data", string);
 			this.send();
 		}
 
 		@SuppressWarnings("unchecked")
 		private void writeObject(Object data) throws IOException {
-			this.builder.append("data:");
+			this.builder.append("data: ");
 			try {
 				this.outputMessage.getBody().write(builderBytes());
-
 				Class<?> dataClass = data.getClass();
 				for (HttpMessageConverter<?> converter : this.messageConverters) {
 					if (converter.canWrite(dataClass, MediaType.APPLICATION_JSON)) {
@@ -293,8 +279,7 @@ final class SseServerResponse extends AbstractServerResponse {
 			public HttpHeaders getHeaders() {
 				return this.mutableHeaders;
 			}
-
 		}
-
 	}
+
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.validation;
@@ -43,7 +32,7 @@ class ValidationUtilsTests {
 
 
 	@Test
-	void testInvokeValidatorWithNullValidator() {
+	void invokeValidatorWithNullValidator() {
 		TestBean tb = new TestBean();
 		Errors errors = new SimpleErrors(tb);
 		assertThatIllegalArgumentException().isThrownBy(() ->
@@ -51,14 +40,14 @@ class ValidationUtilsTests {
 	}
 
 	@Test
-	void testInvokeValidatorWithNullErrors() {
+	void invokeValidatorWithNullErrors() {
 		TestBean tb = new TestBean();
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				ValidationUtils.invokeValidator(emptyValidator, tb, null));
 	}
 
 	@Test
-	void testInvokeValidatorSunnyDay() {
+	void invokeValidatorSunnyDay() {
 		TestBean tb = new TestBean();
 		Errors errors = new SimpleErrors(tb);
 		ValidationUtils.invokeValidator(emptyValidator, tb, errors);
@@ -67,7 +56,7 @@ class ValidationUtilsTests {
 	}
 
 	@Test
-	void testValidationUtilsSunnyDay() {
+	void validationUtilsSunnyDay() {
 		TestBean tb = new TestBean("");
 
 		tb.setName(" ");
@@ -83,7 +72,7 @@ class ValidationUtilsTests {
 	}
 
 	@Test
-	void testValidationUtilsNull() {
+	void validationUtilsNull() {
 		TestBean tb = new TestBean();
 		Errors errors = emptyValidator.validateObject(tb);
 		assertThat(errors.hasFieldErrors("name")).isTrue();
@@ -95,7 +84,7 @@ class ValidationUtilsTests {
 	}
 
 	@Test
-	void testValidationUtilsEmpty() {
+	void validationUtilsEmpty() {
 		TestBean tb = new TestBean("");
 		Errors errors = emptyValidator.validateObject(tb);
 		assertThat(errors.hasFieldErrors("name")).isTrue();
@@ -107,7 +96,7 @@ class ValidationUtilsTests {
 	}
 
 	@Test
-	void testValidationUtilsEmptyVariants() {
+	void validationUtilsEmptyVariants() {
 		TestBean tb = new TestBean();
 
 		Errors errors = new SimpleErrors(tb);
@@ -125,7 +114,7 @@ class ValidationUtilsTests {
 	}
 
 	@Test
-	void testValidationUtilsEmptyOrWhitespace() {
+	void validationUtilsEmptyOrWhitespace() {
 		TestBean tb = new TestBean();
 
 		// Test null
@@ -152,7 +141,7 @@ class ValidationUtilsTests {
 	}
 
 	@Test
-	void testValidationUtilsEmptyOrWhitespaceVariants() {
+	void validationUtilsEmptyOrWhitespaceVariants() {
 		TestBean tb = new TestBean();
 		tb.setName(" ");
 

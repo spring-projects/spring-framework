@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.config.annotation;
@@ -62,6 +51,7 @@ import org.springframework.web.bind.support.ConfigurableWebBindingInitializer;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.method.support.CompositeUriComponentsContributor;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.HandlerMethodReturnValueHandler;
@@ -79,6 +69,7 @@ import org.springframework.web.servlet.handler.ConversionServiceExposingIntercep
 import org.springframework.web.servlet.handler.HandlerExceptionResolverComposite;
 import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
 import org.springframework.web.servlet.mvc.annotation.ResponseStatusExceptionResolver;
+import org.springframework.web.servlet.mvc.method.annotation.ContextClassRequestBodyAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver;
 import org.springframework.web.servlet.mvc.method.annotation.JsonViewRequestBodyAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.JsonViewResponseBodyAdvice;
@@ -181,7 +172,7 @@ class WebMvcConfigurationSupportTests {
 				.filter(AbstractJacksonHttpMessageConverter.class::isInstance)
 				.map(AbstractJacksonHttpMessageConverter.class::cast)
 				.forEach(converter -> {
-					ObjectMapper mapper = converter.getObjectMapper();
+					ObjectMapper mapper = converter.getMapper();
 					assertThat(mapper.deserializationConfig().isEnabled(MapperFeature.DEFAULT_VIEW_INCLUSION)).isFalse();
 					assertThat(mapper.deserializationConfig().isEnabled(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)).isFalse();
 					assertThat(mapper.serializationConfig().isEnabled(MapperFeature.DEFAULT_VIEW_INCLUSION)).isFalse();
@@ -197,22 +188,21 @@ class WebMvcConfigurationSupportTests {
 
 		ConversionService conversionService = initializer.getConversionService();
 		assertThat(conversionService).isNotNull();
-		boolean condition1 = conversionService instanceof FormattingConversionService;
-		assertThat(condition1).isTrue();
+		assertThat(conversionService).isInstanceOf(FormattingConversionService.class);
 
 		Validator validator = initializer.getValidator();
 		assertThat(validator).isNotNull();
-		boolean condition = validator instanceof LocalValidatorFactoryBean;
-		assertThat(condition).isTrue();
+		assertThat(validator).isInstanceOf(LocalValidatorFactoryBean.class);
 
 		DirectFieldAccessor fieldAccessor = new DirectFieldAccessor(adapter);
 		@SuppressWarnings("unchecked")
 		List<Object> bodyAdvice = (List<Object>) fieldAccessor.getPropertyValue("requestResponseBodyAdvice");
-		assertThat(bodyAdvice).hasSize(4);
+		assertThat(bodyAdvice).hasSize(5);
 		assertThat(bodyAdvice.get(0).getClass()).isEqualTo(JsonViewRequestBodyAdvice.class);
-		assertThat(bodyAdvice.get(1).getClass()).isEqualTo(KotlinRequestBodyAdvice.class);
-		assertThat(bodyAdvice.get(2).getClass()).isEqualTo(JsonViewResponseBodyAdvice.class);
-		assertThat(bodyAdvice.get(3).getClass()).isEqualTo(KotlinResponseBodyAdvice.class);
+		assertThat(bodyAdvice.get(1).getClass()).isEqualTo(ContextClassRequestBodyAdvice.class);
+		assertThat(bodyAdvice.get(2).getClass()).isEqualTo(KotlinRequestBodyAdvice.class);
+		assertThat(bodyAdvice.get(3).getClass()).isEqualTo(JsonViewResponseBodyAdvice.class);
+		assertThat(bodyAdvice.get(4).getClass()).isEqualTo(KotlinResponseBodyAdvice.class);
 	}
 
 	@Test
@@ -223,7 +213,6 @@ class WebMvcConfigurationSupportTests {
 
 		assertThat(mediaTypeMappings)
 				.containsEntry("atom", MediaType.APPLICATION_ATOM_XML)
-				.containsEntry("rss", MediaType.APPLICATION_RSS_XML)
 				.containsEntry("rss", MediaType.APPLICATION_RSS_XML)
 				.containsEntry("xml", MediaType.APPLICATION_XML)
 				.containsEntry("json", MediaType.APPLICATION_JSON)
@@ -244,7 +233,7 @@ class WebMvcConfigurationSupportTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void handlerExceptionResolver() {
+	void handlerExceptionResolver() {
 		ApplicationContext context = initContext(WebConfig.class);
 		HandlerExceptionResolverComposite compositeResolver =
 				context.getBean("handlerExceptionResolver", HandlerExceptionResolverComposite.class);
@@ -276,6 +265,35 @@ class WebMvcConfigurationSupportTests {
 		finally {
 			LocaleContextHolder.resetLocaleContext();
 		}
+	}
+
+	@Test
+	void problemDetailsDisabledByDefault() {
+		ApplicationContext context = initContext(WebConfig.class);
+		ExceptionHandlerExceptionResolver resolver = exceptionHandlerExceptionResolver(context);
+
+		assertThat(resolver.isRenderUnhandledExceptionsAsProblemDetails()).isFalse();
+		assertThat(resolver.getErrorResponseViewResolver()).isNull();
+
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		assertThat(resolver.resolveException(request, response, null, new IllegalStateException())).isNull();
+	}
+
+	@Test
+	void problemDetailsConfiguration() throws Exception {
+		ApplicationContext context = initContext(ProblemDetailsConfig.class);
+		ExceptionHandlerExceptionResolver resolver = exceptionHandlerExceptionResolver(context);
+
+		assertThat(resolver.isRenderUnhandledExceptionsAsProblemDetails()).isTrue();
+		assertThat(resolver.getErrorResponseViewResolver()).isNotNull();
+
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		assertThat(resolver.resolveException(request, response, new HandlerMethod(
+				context.getBean(TestController.class), "handle"), new IllegalStateException())).isNotNull();
+		assertThat(response.getStatus()).isEqualTo(500);
+		assertThat(response.getContentType()).isEqualTo("application/problem+json");
 	}
 
 	@Test
@@ -377,6 +395,12 @@ class WebMvcConfigurationSupportTests {
 		assertThat(requestToViewNameTranslator).isInstanceOf(DefaultRequestToViewNameTranslator.class);
 	}
 
+	private ExceptionHandlerExceptionResolver exceptionHandlerExceptionResolver(ApplicationContext context) {
+		HandlerExceptionResolverComposite composite =
+				context.getBean("handlerExceptionResolver", HandlerExceptionResolverComposite.class);
+		return (ExceptionHandlerExceptionResolver) composite.getExceptionResolvers().get(0);
+	}
+
 	private ApplicationContext initContext(Class<?>... configClasses) {
 		AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext();
 		context.setServletContext(new MockServletContext());
@@ -424,6 +448,23 @@ class WebMvcConfigurationSupportTests {
 			registry.order(123);
 		}
 	}
+
+	@EnableWebMvc
+	@Configuration
+	static class ProblemDetailsConfig implements WebMvcConfigurer {
+
+		@Bean("/testController")
+		public TestController testController() {
+			return new TestController();
+		}
+
+		@Override
+		public void configureProblemDetails(ProblemDetailsConfigurer configurer) {
+			configurer.renderUnhandledExceptions(true)
+					.viewResolver((request, problemDetail, errorResponse) -> null);
+		}
+	}
+
 
 	@EnableWebMvc
 	@Configuration

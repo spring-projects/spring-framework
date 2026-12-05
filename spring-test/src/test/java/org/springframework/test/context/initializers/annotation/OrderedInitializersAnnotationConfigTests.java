@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.initializers.annotation;
@@ -50,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // Note: the ordering of the initializers is intentionally: two, one.
 @SpringJUnitConfig(classes = { GlobalConfig.class, ConfigTwo.class, ConfigOne.class }, initializers = {
 	OrderedTwoInitializer.class, OrderedOneInitializer.class })
-public class OrderedInitializersAnnotationConfigTests {
+class OrderedInitializersAnnotationConfigTests {
 
 	private static final String PROFILE_GLOBAL = "global";
 	private static final String PROFILE_ONE = "one";
@@ -61,7 +50,7 @@ public class OrderedInitializersAnnotationConfigTests {
 
 
 	@Test
-	public void activeBeans() {
+	void activeBeans() {
 		assertThat(foo).isEqualTo(PROFILE_GLOBAL);
 		assertThat(bar).isEqualTo(PROFILE_GLOBAL);
 		assertThat(baz).isEqualTo(PROFILE_TWO);
@@ -74,12 +63,12 @@ public class OrderedInitializersAnnotationConfigTests {
 	static class GlobalConfig {
 
 		@Bean
-		public String foo() {
+		String foo() {
 			return PROFILE_GLOBAL;
 		}
 
 		@Bean
-		public String bar() {
+		String bar() {
 			return PROFILE_GLOBAL;
 		}
 

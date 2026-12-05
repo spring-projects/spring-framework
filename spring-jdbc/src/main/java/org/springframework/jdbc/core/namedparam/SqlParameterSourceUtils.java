@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.core.namedparam;
@@ -38,7 +27,8 @@ public abstract class SqlParameterSourceUtils {
 
 	/**
 	 * Create an array of {@link SqlParameterSource} objects populated with data
-	 * from the values passed in (either a {@link Map} or a bean object).
+	 * from the values passed in (a {@link Map}, a bean object, or an existing
+	 * {@link SqlParameterSource} which is used as-is).
 	 * This will define what is included in a batch operation.
 	 * @param candidates object array of objects containing the values to be used
 	 * @return an array of {@link SqlParameterSource}
@@ -52,7 +42,8 @@ public abstract class SqlParameterSourceUtils {
 
 	/**
 	 * Create an array of {@link SqlParameterSource} objects populated with data
-	 * from the values passed in (either a {@link Map} or a bean object).
+	 * from the values passed in (a {@link Map}, a bean object, or an existing
+	 * {@link SqlParameterSource} which is used as-is).
 	 * This will define what is included in a batch operation.
 	 * @param candidates collection of objects containing the values to be used
 	 * @return an array of {@link SqlParameterSource}
@@ -66,7 +57,8 @@ public abstract class SqlParameterSourceUtils {
 		SqlParameterSource[] batch = new SqlParameterSource[candidates.size()];
 		int i = 0;
 		for (Object candidate : candidates) {
-			batch[i] = (candidate instanceof Map map ? new MapSqlParameterSource(map) :
+			batch[i] = (candidate instanceof SqlParameterSource sqlParameterSource ? sqlParameterSource :
+					candidate instanceof Map map ? new MapSqlParameterSource(map) :
 					new BeanPropertySqlParameterSource(candidate));
 			i++;
 		}
@@ -92,17 +84,17 @@ public abstract class SqlParameterSourceUtils {
 	/**
 	 * Create a wrapped value if parameter has type information, plain object if not.
 	 * @param source the source of parameter values and type information
-	 * @param parameterName the name of the parameter
+	 * @param paramName the name of the parameter
 	 * @return the value object
 	 * @see SqlParameterValue
 	 */
-	public static @Nullable Object getTypedValue(SqlParameterSource source, String parameterName) {
-		int sqlType = source.getSqlType(parameterName);
+	public static @Nullable Object getTypedValue(SqlParameterSource source, String paramName) {
+		int sqlType = source.getSqlType(paramName);
 		if (sqlType != SqlParameterSource.TYPE_UNKNOWN) {
-			return new SqlParameterValue(sqlType, source.getTypeName(parameterName), source.getValue(parameterName));
+			return new SqlParameterValue(sqlType, source.getTypeName(paramName), source.getValue(paramName));
 		}
 		else {
-			return source.getValue(parameterName);
+			return source.getValue(paramName);
 		}
 	}
 

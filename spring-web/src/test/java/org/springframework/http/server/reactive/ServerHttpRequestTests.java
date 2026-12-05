@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.server.reactive;
@@ -72,7 +61,7 @@ class ServerHttpRequestTests {
 	}
 
 	@Test  // SPR-15140
-	public void queryParamsWithEncodedValue() throws Exception {
+	void queryParamsWithEncodedValue() throws Exception {
 		MultiValueMap<String, String> params = createRequest("/path?a=%20%2B+%C3%A0").getQueryParams();
 		assertThat(params).hasSize(1);
 		assertThat(params.get("a")).isEqualTo(Collections.singletonList(" + \u00e0"));
@@ -121,7 +110,7 @@ class ServerHttpRequestTests {
 	}
 
 	@Test  // SPR-16434
-	public void mutatePathWithEncodedQueryParams() throws Exception {
+	void mutatePathWithEncodedQueryParams() throws Exception {
 		ServerHttpRequest request = createRequest("/path?name=%E6%89%8E%E6%A0%B9");
 		request = request.mutate().path("/mutatedPath").build();
 
@@ -194,6 +183,16 @@ class ServerHttpRequestTests {
 		assertThat(mutated.getURI().getRawPath()).isEqualTo("/other/path");
 	}
 
+	@Test // gh-37099
+	void mutateContextPathToNull() throws Exception {
+		ServerHttpRequest request = createRequest("/context/path", "/context");
+
+		ServerHttpRequest mutated = request.mutate().contextPath(null).path("/path").build();
+		assertThat(mutated.getPath().contextPath().value()).isEmpty();
+		assertThat(mutated.getPath().pathWithinApplication().value()).isEqualTo("/path");
+		assertThat(mutated.getURI().getRawPath()).isEqualTo("/path");
+	}
+
 	@Test
 	void mutateContextPathWithoutUpdatingPathShouldFail() throws Exception {
 		ServerHttpRequest request = createRequest("/context/path", "/context");
@@ -204,7 +203,7 @@ class ServerHttpRequestTests {
 	}
 
 	@Test // gh-26304
-	public void mutateDoesNotPreventAccessToNativeRequest() throws Exception {
+	void mutateDoesNotPreventAccessToNativeRequest() throws Exception {
 		ServerHttpRequest request = createRequest("/path");
 		request = request.mutate().header("key", "value").build();
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter.xml;
@@ -20,6 +9,7 @@ import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
 
 import javax.xml.stream.XMLInputFactory;
@@ -80,7 +70,7 @@ class Jaxb2CollectionHttpMessageConverterTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void readXmlRootElementList() throws Exception {
+	void readXmlRootElementList() throws Exception {
 		String content = "<list><rootElement><type s=\"1\"/></rootElement><rootElement><type s=\"2\"/></rootElement></list>";
 		MockHttpInputMessage inputMessage = new MockHttpInputMessage(content.getBytes(StandardCharsets.UTF_8));
 		List<RootElement> result = (List<RootElement>) converter.read(rootElementListType, null, inputMessage);
@@ -92,7 +82,7 @@ class Jaxb2CollectionHttpMessageConverterTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void readXmlRootElementSet() throws Exception {
+	void readXmlRootElementSet() throws Exception {
 		String content = "<set><rootElement><type s=\"1\"/></rootElement><rootElement><type s=\"2\"/></rootElement></set>";
 		MockHttpInputMessage inputMessage = new MockHttpInputMessage(content.getBytes(StandardCharsets.UTF_8));
 		Set<RootElement> result = (Set<RootElement>) converter.read(rootElementSetType, null, inputMessage);
@@ -104,7 +94,19 @@ class Jaxb2CollectionHttpMessageConverterTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void readXmlTypeList() throws Exception {
+	void readXmlRootElementQueue() throws Exception {
+		String content = "<list><rootElement><type s=\"1\"/></rootElement><rootElement><type s=\"2\"/></rootElement></list>";
+		MockHttpInputMessage inputMessage = new MockHttpInputMessage(content.getBytes(StandardCharsets.UTF_8));
+		Type queueType = new ParameterizedTypeReference<Queue<RootElement>>() {}.getType();
+		Object result = converter.read(queueType, null, inputMessage);
+
+		assertThat(result).isInstanceOf(Queue.class);
+		assertThat((Queue<RootElement>) result).hasSize(2);
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void readXmlTypeList() throws Exception {
 		String content = "<list><foo s=\"1\"/><bar s=\"2\"/></list>";
 		MockHttpInputMessage inputMessage = new MockHttpInputMessage(content.getBytes(StandardCharsets.UTF_8));
 		List<TestType> result = (List<TestType>) converter.read(typeListType, null, inputMessage);
@@ -116,7 +118,7 @@ class Jaxb2CollectionHttpMessageConverterTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void readXmlTypeSet() throws Exception {
+	void readXmlTypeSet() throws Exception {
 		String content = "<set><foo s=\"1\"/><bar s=\"2\"/></set>";
 		MockHttpInputMessage inputMessage = new MockHttpInputMessage(content.getBytes(StandardCharsets.UTF_8));
 		Set<TestType> result = (Set<TestType>) converter.read(typeSetType, null, inputMessage);
@@ -128,7 +130,7 @@ class Jaxb2CollectionHttpMessageConverterTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void readXmlRootElementExternalEntityDisabled() throws Exception {
+	void readXmlRootElementExternalEntityDisabled() throws Exception {
 		Resource external = new ClassPathResource("external.txt", getClass());
 		String content = "<!DOCTYPE root [" +
 				"  <!ELEMENT external ANY >\n" +
@@ -157,7 +159,7 @@ class Jaxb2CollectionHttpMessageConverterTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void readXmlRootElementExternalEntityEnabled() throws Exception {
+	void readXmlRootElementExternalEntityEnabled() throws Exception {
 		Resource external = new ClassPathResource("external.txt", getClass());
 		String content = "<!DOCTYPE root [" +
 				"  <!ELEMENT external ANY >\n" +
@@ -180,7 +182,7 @@ class Jaxb2CollectionHttpMessageConverterTests {
 	}
 
 	@Test
-	void testXmlBomb() {
+	void xmlBomb() {
 		// https://en.wikipedia.org/wiki/Billion_laughs
 		// https://msdn.microsoft.com/en-us/magazine/ee335713.aspx
 		String content = """
@@ -207,7 +209,7 @@ class Jaxb2CollectionHttpMessageConverterTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void readXmlRootElementListHeaderCharset() throws Exception {
+	void readXmlRootElementListHeaderCharset() throws Exception {
 		String content = "<list><rootElement><type s=\"Hellø Wørld\"/></rootElement></list>";
 		MockHttpInputMessage inputMessage = new MockHttpInputMessage(content.getBytes(StandardCharsets.ISO_8859_1));
 		inputMessage.getHeaders().setContentType(MediaType.parseMediaType("application/xml;charset=iso-8859-1"));

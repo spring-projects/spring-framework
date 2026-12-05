@@ -14,8 +14,8 @@ multiRelease {
 	releaseVersions 21, 24
 }
 
-def javapoetVersion = "1.13.0"
-def objenesisVersion = "3.4"
+def javapoetVersion = "0.10.0"
+def objenesisVersion = "3.5"
 
 configurations {
 	java21Api.extendsFrom(api)
@@ -26,17 +26,19 @@ configurations {
 	graalvm
 }
 
+def javaPoetConfig = configurations.javapoet
 tasks.register('javapoetRepackJar', ShadowJar) {
 	archiveBaseName = 'spring-javapoet-repack'
 	archiveVersion = javapoetVersion
-	configurations = [project.configurations.javapoet]
-	relocate('com.squareup.javapoet', 'org.springframework.javapoet')
+	configurations = [javaPoetConfig]
+	relocate('com.palantir.javapoet', 'org.springframework.javapoet')
 }
 
+def javaPoetDir = project.file("build/shadow-source/javapoet")
 tasks.register('javapoetSource', ShadowSource) {
-	configurations = [project.configurations.javapoet]
-	relocate('com.squareup.javapoet', 'org.springframework.javapoet')
-	outputDirectory = file("build/shadow-source/javapoet")
+	configurations = [javaPoetConfig]
+	relocate('com.palantir.javapoet', 'org.springframework.javapoet')
+	outputDirectory = javaPoetDir
 }
 
 tasks.register('javapoetSourceJar', Jar) {
@@ -46,17 +48,19 @@ tasks.register('javapoetSourceJar', Jar) {
 	from javapoetSource
 }
 
+def objenesisConfig = configurations.objenesis
 tasks.register('objenesisRepackJar', ShadowJar) {
 	archiveBaseName = 'spring-objenesis-repack'
 	archiveVersion = objenesisVersion
-	configurations = [project.configurations.objenesis]
+	configurations = [objenesisConfig]
 	relocate('org.objenesis', 'org.springframework.objenesis')
 }
 
+def objenesisDir = project.file("build/shadow-source/objenesis")
 tasks.register('objenesisSource', ShadowSource) {
-	configurations = [project.configurations.objenesis]
+	configurations = [objenesisConfig]
 	relocate('org.objenesis', 'org.springframework.objenesis')
-	outputDirectory = file("build/shadow-source/objenesis")
+	outputDirectory = objenesisDir
 }
 
 tasks.register('objenesisSourceJar', Jar) {
@@ -67,7 +71,7 @@ tasks.register('objenesisSourceJar', Jar) {
 }
 
 dependencies {
-	javapoet("com.squareup:javapoet:${javapoetVersion}@jar")
+	javapoet("com.palantir.javapoet:javapoet:${javapoetVersion}@jar")
 	objenesis("org.objenesis:objenesis:${objenesisVersion}@jar")
 	api(files(javapoetRepackJar))
 	api(files(objenesisRepackJar))
@@ -88,6 +92,7 @@ dependencies {
 	optional("org.jetbrains.kotlin:kotlin-stdlib")
 	optional("org.jetbrains.kotlinx:kotlinx-coroutines-core")
 	optional("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
+    testCompileOnly("com.google.code.findbugs:jsr305")
 	testFixturesImplementation("io.projectreactor:reactor-test")
 	testFixturesImplementation("org.assertj:assertj-core")
 	testFixturesImplementation("org.junit.jupiter:junit-jupiter")
@@ -95,14 +100,15 @@ dependencies {
 	testFixturesImplementation("org.xmlunit:xmlunit-assertj")
 	testImplementation("com.fasterxml.jackson.core:jackson-databind")
 	testImplementation("com.fasterxml.woodstox:woodstox-core")
-	testImplementation("com.google.code.findbugs:jsr305")
-	testImplementation("com.squareup.okhttp3:mockwebserver")
+	testImplementation("com.squareup.okhttp3:mockwebserver3")
 	testImplementation("io.projectreactor:reactor-test")
 	testImplementation("io.projectreactor.tools:blockhound")
 	testImplementation("jakarta.annotation:jakarta.annotation-api")
 	testImplementation("jakarta.xml.bind:jakarta.xml.bind-api")
 	testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
 	testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
+	testImplementation("io.micrometer:context-propagation")
+	testImplementation("io.micrometer:micrometer-observation-test")
 	testImplementation("org.mockito:mockito-core")
 	testImplementation("com.networknt:json-schema-validator");
 	testImplementation("org.skyscreamer:jsonassert")

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.tags;
@@ -31,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @author Juergen Hoeller
  * @author Alef Arendsen
  */
+@SuppressWarnings("serial")
 class HtmlEscapeTagTests extends AbstractTagTests {
 
 	@Test
@@ -41,27 +31,23 @@ class HtmlEscapeTagTests extends AbstractTagTests {
 		tag.doStartTag();
 		HtmlEscapingAwareTag testTag = new HtmlEscapingAwareTag() {
 			@Override
-			public int doStartTagInternal() {
+			protected int doStartTagInternal() {
 				return EVAL_BODY_INCLUDE;
 			}
 		};
 		testTag.setPageContext(pc);
 		testTag.doStartTag();
 
-		boolean condition7 = !tag.getRequestContext().isDefaultHtmlEscape();
-		assertThat(condition7).as("Correct default").isTrue();
-		boolean condition6 = !testTag.isHtmlEscape();
-		assertThat(condition6).as("Correctly applied").isTrue();
+		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correct default").isFalse();
+		assertThat(testTag.isHtmlEscape()).as("Correctly applied").isFalse();
 		tag.setDefaultHtmlEscape(true);
 		assertThat(tag.doStartTag()).as("Correct doStartTag return value").isEqualTo(Tag.EVAL_BODY_INCLUDE);
 		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correctly enabled").isTrue();
 		assertThat(testTag.isHtmlEscape()).as("Correctly applied").isTrue();
 		tag.setDefaultHtmlEscape(false);
 		assertThat(tag.doStartTag()).as("Correct doStartTag return value").isEqualTo(Tag.EVAL_BODY_INCLUDE);
-		boolean condition5 = !tag.getRequestContext().isDefaultHtmlEscape();
-		assertThat(condition5).as("Correctly disabled").isTrue();
-		boolean condition4 = !testTag.isHtmlEscape();
-		assertThat(condition4).as("Correctly applied").isTrue();
+		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correctly disabled").isFalse();
+		assertThat(testTag.isHtmlEscape()).as("Correctly applied").isFalse();
 
 		tag.setDefaultHtmlEscape(true);
 		assertThat(tag.doStartTag()).as("Correct doStartTag return value").isEqualTo(Tag.EVAL_BODY_INCLUDE);
@@ -70,19 +56,15 @@ class HtmlEscapeTagTests extends AbstractTagTests {
 		assertThat(testTag.isHtmlEscape()).as("Correctly applied").isTrue();
 		testTag.setHtmlEscape(false);
 		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correctly enabled").isTrue();
-		boolean condition3 = !testTag.isHtmlEscape();
-		assertThat(condition3).as("Correctly applied").isTrue();
+		assertThat(testTag.isHtmlEscape()).as("Correctly applied").isFalse();
 		tag.setDefaultHtmlEscape(false);
 		assertThat(tag.doStartTag()).as("Correct doStartTag return value").isEqualTo(Tag.EVAL_BODY_INCLUDE);
 		testTag.setHtmlEscape(true);
-		boolean condition2 = !tag.getRequestContext().isDefaultHtmlEscape();
-		assertThat(condition2).as("Correctly disabled").isTrue();
+		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correctly disabled").isFalse();
 		assertThat(testTag.isHtmlEscape()).as("Correctly applied").isTrue();
 		testTag.setHtmlEscape(false);
-		boolean condition1 = !tag.getRequestContext().isDefaultHtmlEscape();
-		assertThat(condition1).as("Correctly disabled").isTrue();
-		boolean condition = !testTag.isHtmlEscape();
-		assertThat(condition).as("Correctly applied").isTrue();
+		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correctly disabled").isFalse();
+		assertThat(testTag.isHtmlEscape()).as("Correctly applied").isFalse();
 	}
 
 	@Test
@@ -95,15 +77,13 @@ class HtmlEscapeTagTests extends AbstractTagTests {
 		tag.setPageContext(pc);
 		tag.doStartTag();
 
-		boolean condition1 = !tag.getRequestContext().isDefaultHtmlEscape();
-		assertThat(condition1).as("Correct default").isTrue();
+		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correct default").isFalse();
 		tag.setDefaultHtmlEscape(true);
 		assertThat(tag.doStartTag()).as("Correct doStartTag return value").isEqualTo(Tag.EVAL_BODY_INCLUDE);
 		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correctly enabled").isTrue();
 		tag.setDefaultHtmlEscape(false);
 		assertThat(tag.doStartTag()).as("Correct doStartTag return value").isEqualTo(Tag.EVAL_BODY_INCLUDE);
-		boolean condition = !tag.getRequestContext().isDefaultHtmlEscape();
-		assertThat(condition).as("Correctly disabled").isTrue();
+		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correctly disabled").isFalse();
 	}
 
 	@Test
@@ -115,15 +95,13 @@ class HtmlEscapeTagTests extends AbstractTagTests {
 		tag.doStartTag();
 
 		sc.addInitParameter(WebUtils.HTML_ESCAPE_CONTEXT_PARAM, "false");
-		boolean condition1 = !tag.getRequestContext().isDefaultHtmlEscape();
-		assertThat(condition1).as("Correct default").isTrue();
+		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correct default").isFalse();
 		tag.setDefaultHtmlEscape(true);
 		assertThat(tag.doStartTag()).as("Correct doStartTag return value").isEqualTo(Tag.EVAL_BODY_INCLUDE);
 		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correctly enabled").isTrue();
 		tag.setDefaultHtmlEscape(false);
 		assertThat(tag.doStartTag()).as("Correct doStartTag return value").isEqualTo(Tag.EVAL_BODY_INCLUDE);
-		boolean condition = !tag.getRequestContext().isDefaultHtmlEscape();
-		assertThat(condition).as("Correctly disabled").isTrue();
+		assertThat(tag.getRequestContext().isDefaultHtmlEscape()).as("Correctly disabled").isFalse();
 	}
 
 	@Test

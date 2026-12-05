@@ -8,21 +8,24 @@ in JUnit and TestNG.
 [[testcontext-junit-jupiter-extension]]
 == SpringExtension for JUnit Jupiter
 
-The Spring TestContext Framework offers full integration with the JUnit Jupiter testing
-framework, originally introduced in JUnit 5. By annotating test classes with
-`@ExtendWith(SpringExtension.class)`, you can implement standard JUnit Jupiter-based unit
-and integration tests and simultaneously reap the benefits of the TestContext framework,
-such as support for loading application contexts, dependency injection of test instances,
-transactional test method execution, and so on.
+The `SpringExtension` integrates the Spring TestContext Framework into the JUnit Jupiter
+testing framework.
+
+NOTE: As of Spring Framework 7.0, the `SpringExtension` requires JUnit Jupiter 6.0 or higher.
+
+By annotating test classes with `@ExtendWith(SpringExtension.class)`, you can implement
+standard JUnit Jupiter-based unit and integration tests and simultaneously reap the
+benefits of the TestContext framework, such as support for loading application contexts,
+dependency injection of test instances, transactional test method execution, and so on.
 
 Furthermore, thanks to the rich extension API in JUnit Jupiter, Spring provides the
 following features above and beyond the feature set that Spring supports for JUnit 4 and
 TestNG:
 
 * Dependency injection for test constructors, test methods, and test lifecycle callback
-  methods. See xref:testing/testcontext-framework/support-classes.adoc#testcontext-junit-jupiter-di[Dependency
-  Injection with the `SpringExtension`] for further details.
-* Powerful support for link:https://junit.org/junit5/docs/current/user-guide/#extensions-conditions[conditional
+  methods. See <<testcontext-junit-jupiter-di,Dependency Injection with the
+  `SpringExtension`>> for further details.
+* Powerful support for link:https://docs.junit.org/current/extensions/conditional-test-execution.html[conditional
   test execution] based on SpEL expressions, environment variables, system properties,
   and so on. See the documentation for `@EnabledIf` and `@DisabledIf` in
   xref:testing/annotations/integration-junit-jupiter.adoc[Spring JUnit Jupiter Testing Annotations]
@@ -160,7 +163,7 @@ for further details.
 === Dependency Injection with the `SpringExtension`
 
 The `SpringExtension` implements the
-link:https://junit.org/junit5/docs/current/user-guide/#extensions-parameter-resolution[`ParameterResolver`]
+link:https://docs.junit.org/current/extensions/parameter-resolution.html[`ParameterResolver`]
 extension API from JUnit Jupiter, which lets Spring provide dependency injection for test
 constructors, test methods, and test lifecycle callback methods.
 
@@ -169,7 +172,6 @@ Specifically, the `SpringExtension` can inject dependencies from the test's
 `@BeforeTransaction` and `@AfterTransaction` or JUnit's `@BeforeAll`, `@AfterAll`,
 `@BeforeEach`, `@AfterEach`, `@Test`, `@RepeatedTest`, `@ParameterizedTest`, and others.
 
-
 [[testcontext-junit-jupiter-di-constructor]]
 ==== Constructor Injection
 
@@ -177,6 +179,10 @@ If a specific parameter in a constructor for a JUnit Jupiter test class is of ty
 `ApplicationContext` (or a sub-type thereof) or is annotated or meta-annotated with
 `@Autowired`, `@Qualifier`, or `@Value`, Spring injects the value for that specific
 parameter with the corresponding bean or value from the test's `ApplicationContext`.
+Similarly, if a specific parameter is annotated with `@MockitoBean` or `@MockitoSpyBean`,
+Spring will inject a Mockito mock or spy, respectively &mdash; see
+xref:testing/annotations/integration-spring/annotation-mockitobean.adoc[`@MockitoBean` and `@MockitoSpyBean`]
+for details.
 
 Spring can also be configured to autowire all arguments for a test class constructor if
 the constructor is considered to be _autowirable_. A constructor is considered to be
@@ -390,6 +396,16 @@ any of its subclasses and nested classes. Thus, you may annotate a top-level tes
 with `@NestedTestConfiguration`, and that will apply to all of its nested test classes
 recursively.
 
+[NOTE]
+====
+As of Spring Framework 7.0, the `SpringExtension` uses a test-method scoped
+`ExtensionContext` within `@Nested` test class hierarchies by default. However, the
+`SpringExtension` can be configured to use a test-class scoped `ExtensionContext` — for
+example via `@SpringExtensionConfig` or the `spring.test.extension.context.scope` Spring
+property (see
+xref:testing/annotations/integration-junit-jupiter.adoc#integration-testing-annotations-springextensionconfig[`@SpringExtensionConfig`]).
+====
+
 [TIP]
 ====
 If you are developing a component that integrates with the Spring TestContext Framework
@@ -476,6 +492,85 @@ Kotlin::
 ----
 ======
 
+If a `@Nested` test class should not inherit the configuration of its enclosing class,
+annotate it with `@NestedTestConfiguration(EnclosingConfiguration.OVERRIDE)`. In
+`OVERRIDE` mode, none of the Spring test annotations on the enclosing class are inherited,
+including `@SpringJUnitConfig` and `@ContextConfiguration`, so the nested class has to
+declare all of the configuration it needs. In the following example, `EnglishGreetings`
+inherits the `@SpringJUnitConfig(TestConfig.class)` and `@ActiveProfiles("lang_en")`
+configuration from `GreetingServiceTests`, while `FrenchGreetings` overrides both by
+declaring its own configuration class and active profile.
+
+[tabs]
+======
+Java::
++
+[source,java,indent=0,subs="verbatim,quotes"]
+----
+	@SpringJUnitConfig(TestConfig.class)
+	@ActiveProfiles("lang_en")
+	class GreetingServiceTests {
+
+		@Nested
+		class EnglishGreetings {
+
+			@Test
+			void hello(@Autowired GreetingService service) {
+				assertThat(service.greetWorld()).isEqualTo("Hello World");
+			}
+		}
+
+		@Nested
+		@NestedTestConfiguration(EnclosingConfiguration.OVERRIDE)
+		@SpringJUnitConfig(FrenchConfig.class)
+		@ActiveProfiles("lang_fr")
+		class FrenchGreetings {
+
+			@Test
+			void hello(@Autowired GreetingService service) {
+				assertThat(service.greetWorld()).isEqualTo("Bonjour le monde");
+			}
+		}
+	}
+----
+
+Kotlin::
++
+[source,kotlin,indent=0,subs="verbatim,quotes"]
+----
+	@SpringJUnitConfig(TestConfig::class)
+	@ActiveProfiles("lang_en")
+	class GreetingServiceTests {
+
+		@Nested
+		inner class EnglishGreetings {
+
+			@Test
+			fun hello(@Autowired service:GreetingService) {
+				assertThat(service.greetWorld()).isEqualTo("Hello World")
+			}
+		}
+
+		@Nested
+		@NestedTestConfiguration(EnclosingConfiguration.OVERRIDE)
+		@SpringJUnitConfig(FrenchConfig::class)
+		@ActiveProfiles("lang_fr")
+		inner class FrenchGreetings {
+
+			@Test
+			fun hello(@Autowired service:GreetingService) {
+				assertThat(service.greetWorld()).isEqualTo("Bonjour le monde")
+			}
+		}
+	}
+----
+======
+
+TIP: If you only need to replace some configuration, `OVERRIDE` mode is often more than
+you want. For example, to keep the inherited configuration classes but use different
+test properties, declare `@TestPropertySource(properties = ..., inheritProperties = false)`
+on the `@Nested` class instead.
+
 
 [[testcontext-junit4-support]]
 == JUnit 4 Support
@@ -487,7 +582,7 @@ Kotlin::
 ====
 JUnit 4 is officially in maintenance mode, and JUnit 4 support in Spring is deprecated
 since Spring Framework 7.0 in favor of the
-xref:testing/testcontext-framework/support-classes.adoc#testcontext-junit-jupiter-extension[`SpringExtension`]
+<<testcontext-junit-jupiter-extension,`SpringExtension`>>
 and JUnit Jupiter.
 ====
 
@@ -500,7 +595,7 @@ loading application contexts, dependency injection of test instances, transactio
 method execution, and so on. If you want to use the Spring TestContext Framework with an
 alternative runner (such as JUnit 4's `Parameterized` runner) or third-party runners
 (such as the `MockitoJUnitRunner`), you can, optionally, use
-xref:testing/testcontext-framework/support-classes.adoc#testcontext-junit4-rules[Spring's support for JUnit rules]
+<<testcontext-junit4-rules,Spring's support for JUnit rules>>
 instead.
 
 The following code listing shows the minimal requirements for configuring a test class to
@@ -550,7 +645,7 @@ be configured through `@ContextConfiguration`.
 ====
 JUnit 4 is officially in maintenance mode, and JUnit 4 support in Spring is deprecated
 since Spring Framework 7.0 in favor of the
-xref:testing/testcontext-framework/support-classes.adoc#testcontext-junit-jupiter-extension[`SpringExtension`]
+<<testcontext-junit-jupiter-extension,`SpringExtension`>>
 and JUnit Jupiter.
 ====
 
@@ -627,7 +722,7 @@ Kotlin::
 ====
 JUnit 4 is officially in maintenance mode, and JUnit 4 support in Spring is deprecated
 since Spring Framework 7.0 in favor of the
-xref:testing/testcontext-framework/support-classes.adoc#testcontext-junit-jupiter-extension[`SpringExtension`]
+<<testcontext-junit-jupiter-extension,`SpringExtension`>>
 and JUnit Jupiter.
 ====
 
@@ -663,7 +758,7 @@ Furthermore, `AbstractTransactionalJUnit4SpringContextTests` provides an
 TIP: These classes are a convenience for extension. If you do not want your test classes
 to be tied to a Spring-specific class hierarchy, you can configure your own custom test
 classes by using `@RunWith(SpringRunner.class)` or
-xref:testing/testcontext-framework/support-classes.adoc#testcontext-junit4-rules[Spring's JUnit rules].
+<<testcontext-junit4-rules,Spring's JUnit rules>>.
 
 
 [[testcontext-support-classes-testng]]
@@ -703,4 +798,3 @@ to be tied to a Spring-specific class hierarchy, you can configure your own cust
 classes by using `@ContextConfiguration`, `@TestExecutionListeners`, and so on and by
 manually instrumenting your test class with a `TestContextManager`. See the source code
 of `AbstractTestNGSpringContextTests` for an example of how to instrument your test class.
-

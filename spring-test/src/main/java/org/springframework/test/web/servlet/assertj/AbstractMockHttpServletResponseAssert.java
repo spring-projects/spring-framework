@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.assertj;
@@ -26,10 +15,10 @@ import org.assertj.core.api.StringAssert;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.test.http.HttpMessageContentConverter;
 import org.springframework.test.json.AbstractJsonContentAssert;
 import org.springframework.test.json.JsonContent;
 import org.springframework.test.json.JsonContentAssert;
+import org.springframework.test.json.JsonConverterDelegate;
 import org.springframework.test.web.UriAssert;
 
 /**
@@ -44,13 +33,14 @@ import org.springframework.test.web.UriAssert;
 public abstract class AbstractMockHttpServletResponseAssert<SELF extends AbstractMockHttpServletResponseAssert<SELF, ACTUAL>, ACTUAL>
 		extends AbstractHttpServletResponseAssert<MockHttpServletResponse, SELF, ACTUAL> {
 
-	private final @Nullable HttpMessageContentConverter contentConverter;
+	private final @Nullable JsonConverterDelegate converterDelegate;
+
 
 	protected AbstractMockHttpServletResponseAssert(
-			@Nullable HttpMessageContentConverter contentConverter, ACTUAL actual, Class<?> selfType) {
+			@Nullable JsonConverterDelegate converterDelegate, ACTUAL actual, Class<?> selfType) {
 
 		super(actual, selfType);
-		this.contentConverter = contentConverter;
+		this.converterDelegate = converterDelegate;
 	}
 
 
@@ -93,7 +83,7 @@ public abstract class AbstractMockHttpServletResponseAssert<SELF extends Abstrac
 	 * </code></pre>
 	 */
 	public AbstractJsonContentAssert<?> bodyJson() {
-		return new JsonContentAssert(new JsonContent(readBody(), this.contentConverter));
+		return new JsonContentAssert(new JsonContent(readBody(), this.converterDelegate));
 	}
 
 	private String readBody() {

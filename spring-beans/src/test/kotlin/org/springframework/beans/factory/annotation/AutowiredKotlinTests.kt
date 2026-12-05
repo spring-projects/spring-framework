@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory.annotation
@@ -22,7 +11,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.BeanCreationException
 import org.springframework.beans.factory.support.DefaultListableBeanFactory
 import org.springframework.beans.factory.support.RootBeanDefinition
-import org.springframework.beans.testfixture.beans.Colour
+import org.springframework.beans.testfixture.beans.Color
 import org.springframework.beans.testfixture.beans.TestBean
 
 /**
@@ -129,13 +118,13 @@ class AutowiredKotlinTests {
 		bf.registerBeanDefinition("bean", bd)
 		val tb = TestBean()
 		bf.registerSingleton("testBean", tb)
-		val colour = Colour.BLUE
-		bf.registerSingleton("colour", colour)
+		val color = Color.BLUE
+		bf.registerSingleton("color", color)
 
 		val kb = bf.getBean("bean", KotlinBeanWithAutowiredSecondaryConstructor::class.java)
 		assertThat(kb.injectedFromConstructor).isSameAs(tb)
 		assertThat(kb.optional).isEqualTo("bar")
-		assertThat(kb.injectedFromSecondaryConstructor).isSameAs(colour)
+		assertThat(kb.injectedFromSecondaryConstructor).isSameAs(color)
 	}
 
 	@Test  // SPR-16012
@@ -193,8 +182,8 @@ class AutowiredKotlinTests {
 		bf.registerBeanDefinition("bean", bd)
 		val tb = TestBean()
 		bf.registerSingleton("testBean", tb)
-		val colour = Colour.BLUE
-		bf.registerSingleton("colour", colour)
+		val color = Color.BLUE
+		bf.registerSingleton("color", color)
 
 		assertThatExceptionOfType(BeanCreationException::class.java).isThrownBy {
 			bf.getBean("bean", KotlinBeanWithSecondaryConstructor::class.java)
@@ -246,12 +235,12 @@ class AutowiredKotlinTests {
 			val optional: String = "foo",
 			val injectedFromConstructor: TestBean
 	) {
-		@Autowired constructor(injectedFromSecondaryConstructor: Colour, injectedFromConstructor: TestBean,
+		@Autowired constructor(injectedFromSecondaryConstructor: Color, injectedFromConstructor: TestBean,
 							   optional: String = "bar") : this(optional, injectedFromConstructor) {
 			this.injectedFromSecondaryConstructor = injectedFromSecondaryConstructor
 		}
 
-		var injectedFromSecondaryConstructor: Colour? = null
+		var injectedFromSecondaryConstructor: Color? = null
 	}
 
 	@Suppress("unused")
@@ -268,12 +257,12 @@ class AutowiredKotlinTests {
 			val optional: String = "foo",
 			val injectedFromConstructor: TestBean
 	) {
-		constructor(injectedFromSecondaryConstructor: Colour, injectedFromConstructor: TestBean,
+		constructor(injectedFromSecondaryConstructor: Color, injectedFromConstructor: TestBean,
 					optional: String = "bar") : this(optional, injectedFromConstructor) {
 			this.injectedFromSecondaryConstructor = injectedFromSecondaryConstructor
 		}
 
-		var injectedFromSecondaryConstructor: Colour? = null
+		var injectedFromSecondaryConstructor: Color? = null
 	}
 
 }

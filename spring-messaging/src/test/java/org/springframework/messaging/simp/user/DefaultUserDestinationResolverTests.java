@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.messaging.simp.user;
@@ -68,7 +57,7 @@ class DefaultUserDestinationResolverTests {
 	}
 
 	@Test // SPR-14044
-	public void handleSubscribeForDestinationWithoutLeadingSlash() {
+	void handleSubscribeForDestinationWithoutLeadingSlash() {
 		this.resolver.setRemoveLeadingSlash(true);
 
 		TestPrincipal user = new TestPrincipal("joe");
@@ -81,7 +70,7 @@ class DefaultUserDestinationResolverTests {
 	}
 
 	@Test // SPR-11325
-	public void handleSubscribeOneUserMultipleSessions() {
+	void handleSubscribeOneUserMultipleSessions() {
 
 		TestSimpUser simpUser = new TestSimpUser("joe");
 		simpUser.addSessions(new TestSimpSession("123"), new TestSimpSession("456"));
@@ -107,12 +96,26 @@ class DefaultUserDestinationResolverTests {
 	}
 
 	@Test // gh-23836
-	public void handleSubscribeInvalidUserName() {
+	void handleSubscribeInvalidUserName() {
 		TestPrincipal user = new TestPrincipal("joe%2F");
 		String sourceDestination = "/user/queue/foo";
 
 		Message<?> message = createMessage(SimpMessageType.SUBSCRIBE, user, "123", sourceDestination);
 		assertThatIllegalArgumentException().isThrownBy(() -> this.resolver.resolveDestination(message));
+	}
+
+	@Test
+	void handleSubscribeWithPatternCharsInSessionId() {
+		TestPrincipal user = new TestPrincipal("joe");
+		String sourceDestination = "/user/queue/foo";
+
+		Message<?> message = createMessage(SimpMessageType.SUBSCRIBE, user, "*?{}", sourceDestination);
+		UserDestinationResult actual = this.resolver.resolveDestination(message);
+
+		assertThat(actual.getSourceDestination()).isEqualTo(sourceDestination);
+		assertThat(actual.getTargetDestinations()).containsExactly("/queue/foo-user%2A%3F%7B%7D");
+		assertThat(actual.getSubscribeDestination()).isEqualTo(sourceDestination);
+		assertThat(actual.getUser()).isEqualTo(user.getName());
 	}
 
 	@Test
@@ -138,7 +141,7 @@ class DefaultUserDestinationResolverTests {
 	}
 
 	@Test // SPR-14044
-	public void handleMessageForDestinationWithDotSeparator() {
+	void handleMessageForDestinationWithDotSeparator() {
 		this.resolver.setRemoveLeadingSlash(true);
 
 		TestPrincipal user = new TestPrincipal("joe");
@@ -151,7 +154,7 @@ class DefaultUserDestinationResolverTests {
 	}
 
 	@Test // SPR-12444
-	public void handleMessageToOtherUser() {
+	void handleMessageToOtherUser() {
 
 		TestSimpUser otherSimpUser = new TestSimpUser("anna");
 		otherSimpUser.addSessions(new TestSimpSession("456"));

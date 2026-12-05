@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.observation;
@@ -34,6 +23,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /**
  * Tests for {@link MicrometerObservationRegistryTestExecutionListener}.
@@ -41,6 +32,8 @@ import static org.mockito.Mockito.mock;
  * @author Marcin Grzejszczak
  * @author Sam Brannen
  * @since 6.0.10
+ * @see MicrometerObservationRegistryTestExecutionListenerWithContextLoadFailureTests
+ * @see MicrometerObservationRegistryTestExecutionListenerWithContextLoadFailureTestNGTests
  */
 class MicrometerObservationRegistryTestExecutionListenerTests {
 
@@ -62,9 +55,29 @@ class MicrometerObservationRegistryTestExecutionListenerTests {
 				.given(testContext).setAttribute(anyString(), any());
 		given(testContext.removeAttribute(anyString()))
 				.willAnswer(invocation -> attributes.get(invocation.getArgument(0, String.class)));
+		given(testContext.hasApplicationContext()).willReturn(true);
 		given(testContext.getApplicationContext()).willReturn(applicationContext);
 		Class testClass = getClass();
 		given(testContext.getTestClass()).willReturn(testClass);
+	}
+
+	@Test  // gh-36817
+	void beforeTestMethodIsNoOpWhenContextIsNotAvailable() throws Exception {
+		given(testContext.hasApplicationContext()).willReturn(false);
+
+		listener.beforeTestMethod(testContext);
+
+		verify(testContext).hasApplicationContext();
+		verify(testContext, never()).getApplicationContext();
+	}
+
+	@Test  // gh-36817
+	void afterTestMethodIsNoOpWhenContextIsNotAvailable() throws Exception {
+		given(testContext.hasApplicationContext()).willReturn(false);
+
+		listener.afterTestMethod(testContext);
+
+		verify(testContext, never()).getApplicationContext();
 	}
 
 	@Test

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.context.support;
@@ -241,7 +230,7 @@ class PropertySourcesPlaceholderConfigurerTests {
 
 	@Test
 	@SuppressWarnings("serial")
-	public void explicitPropertySourcesExcludesLocalProperties() {
+	void explicitPropertySourcesExcludesLocalProperties() {
 		DefaultListableBeanFactory bf = new DefaultListableBeanFactory();
 		bf.registerBeanDefinition("testBean",
 				genericBeanDefinition(TestBean.class)
@@ -294,7 +283,7 @@ class PropertySourcesPlaceholderConfigurerTests {
 
 	@Test
 	// https://github.com/spring-projects/spring-framework/issues/27947
-	public void ignoreUnresolvablePlaceholdersInAtValueAnnotation__falseIsDefault() {
+	void ignoreUnresolvablePlaceholdersInAtValueAnnotation__falseIsDefault() {
 		MockPropertySource mockPropertySource = new MockPropertySource("test");
 		mockPropertySource.setProperty("my.key", "${enigma}");
 		@SuppressWarnings("resource")
@@ -311,7 +300,7 @@ class PropertySourcesPlaceholderConfigurerTests {
 
 	@Test
 	// https://github.com/spring-projects/spring-framework/issues/27947
-	public void ignoreUnresolvablePlaceholdersInAtValueAnnotation_true() {
+	void ignoreUnresolvablePlaceholdersInAtValueAnnotation_true() {
 		MockPropertySource mockPropertySource = new MockPropertySource("test");
 		mockPropertySource.setProperty("my.key", "${enigma}");
 		@SuppressWarnings("resource")
@@ -326,7 +315,7 @@ class PropertySourcesPlaceholderConfigurerTests {
 
 	@Test
 	@SuppressWarnings("serial")
-	public void nestedUnresolvablePlaceholder() {
+	void nestedUnresolvablePlaceholder() {
 		DefaultListableBeanFactory bf = new DefaultListableBeanFactory();
 		bf.registerBeanDefinition("testBean",
 				genericBeanDefinition(TestBean.class)
@@ -343,7 +332,7 @@ class PropertySourcesPlaceholderConfigurerTests {
 
 	@Test
 	@SuppressWarnings("serial")
-	public void ignoredNestedUnresolvablePlaceholder() {
+	void ignoredNestedUnresolvablePlaceholder() {
 		DefaultListableBeanFactory bf = new DefaultListableBeanFactory();
 		bf.registerBeanDefinition("testBean",
 				genericBeanDefinition(TestBean.class)

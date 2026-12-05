@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.support;
@@ -41,6 +30,9 @@ import static org.springframework.test.context.TestConstructor.AutowireMode.ANNO
  */
 class TestConstructorUtilsTests {
 
+	private static final PropertyProvider propertyProvider = name -> null;
+
+
 	@AfterEach
 	void clearGlobalFlag() {
 		setGlobalFlag(null);
@@ -57,12 +49,12 @@ class TestConstructorUtilsTests {
 	}
 
 	@Test
-	void testConstructorAnnotation() throws Exception {
+	void constructorAnnotation() throws Exception {
 		assertAutowirable(TestConstructorAnnotationTestCase.class);
 	}
 
 	@Test
-	void testConstructorAsMetaAnnotation() throws Exception {
+	void constructorAsMetaAnnotation() throws Exception {
 		assertAutowirable(TestConstructorAsMetaAnnotationTestCase.class);
 	}
 
@@ -100,12 +92,12 @@ class TestConstructorUtilsTests {
 
 	private void assertAutowirable(Class<?> testClass) throws NoSuchMethodException {
 		Constructor<?> constructor = testClass.getDeclaredConstructor();
-		assertThat(TestConstructorUtils.isAutowirableConstructor(constructor, testClass)).isTrue();
+		assertThat(TestConstructorUtils.isAutowirableConstructor(constructor, propertyProvider)).isTrue();
 	}
 
 	private void assertNotAutowirable(Class<?> testClass) throws NoSuchMethodException {
 		Constructor<?> constructor = testClass.getDeclaredConstructor();
-		assertThat(TestConstructorUtils.isAutowirableConstructor(constructor, testClass)).isFalse();
+		assertThat(TestConstructorUtils.isAutowirableConstructor(constructor, propertyProvider)).isFalse();
 	}
 
 	private void setGlobalFlag() {

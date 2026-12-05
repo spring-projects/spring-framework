@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.config.annotation;
@@ -37,6 +26,7 @@ import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.core.KotlinDetector;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.format.Formatter;
 import org.springframework.format.FormatterRegistry;
@@ -61,6 +51,7 @@ import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.support.ConfigurableWebBindingInitializer;
 import org.springframework.web.context.ServletContextAware;
 import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.PreFlightRequestHandler;
 import org.springframework.web.method.support.CompositeUriComponentsContributor;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.HandlerMethodReturnValueHandler;
@@ -76,13 +67,14 @@ import org.springframework.web.servlet.function.support.RouterFunctionMapping;
 import org.springframework.web.servlet.handler.AbstractHandlerMapping;
 import org.springframework.web.servlet.handler.BeanNameUrlHandlerMapping;
 import org.springframework.web.servlet.handler.ConversionServiceExposingInterceptor;
+import org.springframework.web.servlet.handler.DefaultPreFlightRequestHandler;
 import org.springframework.web.servlet.handler.HandlerExceptionResolverComposite;
-import org.springframework.web.servlet.handler.HandlerMappingIntrospector;
 import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
 import org.springframework.web.servlet.mvc.Controller;
 import org.springframework.web.servlet.mvc.HttpRequestHandlerAdapter;
 import org.springframework.web.servlet.mvc.SimpleControllerHandlerAdapter;
 import org.springframework.web.servlet.mvc.annotation.ResponseStatusExceptionResolver;
+import org.springframework.web.servlet.mvc.method.annotation.ContextClassRequestBodyAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver;
 import org.springframework.web.servlet.mvc.method.annotation.JsonViewRequestBodyAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.JsonViewResponseBodyAdvice;
@@ -181,19 +173,22 @@ import org.springframework.web.util.pattern.PathPatternParser;
  */
 public class WebMvcConfigurationSupport implements ApplicationContextAware, ServletContextAware {
 
-	private static final boolean jacksonPresent;
+	private static final boolean JACKSON_PRESENT;
 
-	private static final boolean jackson2Present;
+	private static final boolean JACKSON_2_PRESENT;
 
-	private static final boolean kotlinSerializationPresent;
+	private static final boolean KOTLIN_REFLECT_PRESENT;
+
+	private static final boolean KOTLIN_SERIALIZATION_PRESENT;
 
 
 	static {
 		ClassLoader classLoader = WebMvcConfigurationSupport.class.getClassLoader();
-		jacksonPresent = ClassUtils.isPresent("tools.jackson.databind.ObjectMapper", classLoader);
-		jackson2Present = ClassUtils.isPresent("com.fasterxml.jackson.databind.ObjectMapper", classLoader) &&
+		JACKSON_PRESENT = ClassUtils.isPresent("tools.jackson.databind.ObjectMapper", classLoader);
+		JACKSON_2_PRESENT = ClassUtils.isPresent("com.fasterxml.jackson.databind.ObjectMapper", classLoader) &&
 				ClassUtils.isPresent("com.fasterxml.jackson.core.JsonGenerator", classLoader);
-		kotlinSerializationPresent = ClassUtils.isPresent("kotlinx.serialization.Serializable", classLoader);
+		KOTLIN_REFLECT_PRESENT = KotlinDetector.isKotlinReflectPresent();
+		KOTLIN_SERIALIZATION_PRESENT = ClassUtils.isPresent("kotlinx.serialization.Serializable", classLoader);
 	}
 
 
@@ -220,6 +215,8 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 	private @Nullable Map<String, CorsConfiguration> corsConfigurations;
 
 	private @Nullable AsyncSupportConfigurer asyncSupportConfigurer;
+
+	private @Nullable ProblemDetailsConfigurer problemDetailsConfigurer;
 
 
 	/**
@@ -653,14 +650,15 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 		adapter.setCustomReturnValueHandlers(getReturnValueHandlers());
 		adapter.setErrorResponseInterceptors(getErrorResponseInterceptors());
 
-		if (jacksonPresent || jackson2Present || kotlinSerializationPresent) {
+		if (JACKSON_PRESENT || JACKSON_2_PRESENT || KOTLIN_SERIALIZATION_PRESENT) {
 			List<RequestBodyAdvice> requestBodyAdvices = new ArrayList<>(2);
 			List<ResponseBodyAdvice<?>> responseBodyAdvices = new ArrayList<>(2);
-			if (jacksonPresent || jackson2Present) {
+			if (JACKSON_PRESENT || JACKSON_2_PRESENT) {
 				requestBodyAdvices.add(new JsonViewRequestBodyAdvice());
+				requestBodyAdvices.add(new ContextClassRequestBodyAdvice());
 				responseBodyAdvices.add(new JsonViewResponseBodyAdvice());
 			}
-			if (kotlinSerializationPresent) {
+			if (KOTLIN_REFLECT_PRESENT && KOTLIN_SERIALIZATION_PRESENT) {
 				requestBodyAdvices.add(new KotlinRequestBodyAdvice());
 				responseBodyAdvices.add(new KotlinResponseBodyAdvice());
 			}
@@ -865,9 +863,9 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 	 * @since 7.0
 	 */
 	protected HttpMessageConverters createMessageConverters() {
-		HttpMessageConverters.Builder builder = HttpMessageConverters.withDefaults();
-		configureMessageConverters(builder);
-		return builder.build();
+		HttpMessageConverters.ServerBuilder serverBuilder = HttpMessageConverters.forServer().registerDefaults();
+		configureMessageConverters(serverBuilder);
+		return serverBuilder.build();
 	}
 
 	/**
@@ -876,18 +874,18 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 	 * @param builder the {@code HttpMessageConverters} builder to configure
 	 * @since 7.0
 	 */
-	protected void configureMessageConverters(HttpMessageConverters.Builder builder) {
+	protected void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
 	}
 
 	/**
-	 * Override this method to add custom {@link HttpMessageConverter messsage converters}
+	 * Override this method to add custom {@link HttpMessageConverter message converters}
 	 * to use with the {@link RequestMappingHandlerAdapter} and the
 	 * {@link ExceptionHandlerExceptionResolver}.
 	 * <p>Adding converters to the list turns off the default converters that would
 	 * otherwise be registered by default. Also see {@link #addDefaultHttpMessageConverters}
 	 * for adding default message converters.
 	 * @param converters a list to add message converters to (initially an empty list)
-	 * @deprecated since 7.0 in favor of {@link #configureMessageConverters(HttpMessageConverters.Builder)}
+	 * @deprecated since 7.0 in favor of {@link #configureMessageConverters(HttpMessageConverters.ServerBuilder)}
 	 */
 	@Deprecated(since = "7.0", forRemoval = true)
 	protected void configureMessageConverters(List<HttpMessageConverter<?>> converters) {
@@ -899,7 +897,7 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 	 * to be registered and then insert a custom converter through this method.
 	 * @param converters the list of configured converters to extend
 	 * @since 4.1.3
-	 * @deprecated since 7.0 in favor of {@link #configureMessageConverters(HttpMessageConverters.Builder)}
+	 * @deprecated since 7.0 in favor of {@link #configureMessageConverters(HttpMessageConverters.ServerBuilder)}
 	 */
 	@Deprecated(since = "7.0", forRemoval = true)
 	protected void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
@@ -914,7 +912,7 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 	@Deprecated(since = "7.0", forRemoval = true)
 	protected final void addDefaultHttpMessageConverters(List<HttpMessageConverter<?>> messageConverters) {
 		HttpMessageConverters converters = createMessageConverters();
-		converters.forServer().forEach(messageConverters::add);
+		converters.forEach(messageConverters::add);
 	}
 
 	/**
@@ -1034,12 +1032,16 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 		exceptionHandlerResolver.setCustomArgumentResolvers(getArgumentResolvers());
 		exceptionHandlerResolver.setCustomReturnValueHandlers(getReturnValueHandlers());
 		exceptionHandlerResolver.setErrorResponseInterceptors(getErrorResponseInterceptors());
-		if (jacksonPresent || jackson2Present || kotlinSerializationPresent) {
+		ProblemDetailsConfigurer problemDetailsConfigurer = getProblemDetailsConfigurer();
+		exceptionHandlerResolver.setRenderUnhandledExceptionsAsProblemDetails(
+				problemDetailsConfigurer.isRenderUnhandledExceptions());
+		exceptionHandlerResolver.setErrorResponseViewResolver(problemDetailsConfigurer.getViewResolver());
+		if (JACKSON_PRESENT || JACKSON_2_PRESENT || KOTLIN_SERIALIZATION_PRESENT) {
 			List<ResponseBodyAdvice<?>> responseBodyAdvices = new ArrayList<>(2);
-			if (jacksonPresent || jackson2Present) {
+			if (JACKSON_PRESENT || JACKSON_2_PRESENT) {
 				responseBodyAdvices.add(new JsonViewResponseBodyAdvice());
 			}
-			if (kotlinSerializationPresent) {
+			if (KOTLIN_SERIALIZATION_PRESENT) {
 				responseBodyAdvices.add(new KotlinResponseBodyAdvice());
 			}
 			exceptionHandlerResolver.setResponseBodyAdvice(responseBodyAdvices);
@@ -1078,6 +1080,28 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 			configureErrorResponseInterceptors(this.errorResponseInterceptors);
 		}
 		return this.errorResponseInterceptors;
+	}
+
+	/**
+	 * Returns the {@link ProblemDetailsConfigurer}, as prepared by
+	 * {@link #customizeProblemDetails(ProblemDetailsConfigurer)}.
+	 * @since 7.1
+	 */
+	protected final ProblemDetailsConfigurer getProblemDetailsConfigurer() {
+		if (this.problemDetailsConfigurer == null) {
+			this.problemDetailsConfigurer = new ProblemDetailsConfigurer();
+			customizeProblemDetails(this.problemDetailsConfigurer);
+		}
+		return this.problemDetailsConfigurer;
+	}
+
+	/**
+	 * Override this method to configure how RFC 9457 problem details are
+	 * produced and rendered by the default {@code ExceptionHandlerExceptionResolver}.
+	 * @since 7.1
+	 * @see ProblemDetailsConfigurer
+	 */
+	protected void customizeProblemDetails(ProblemDetailsConfigurer configurer) {
 	}
 
 	/**
@@ -1157,11 +1181,10 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 	protected void addCorsMappings(CorsRegistry registry) {
 	}
 
-	@SuppressWarnings("removal")
 	@Bean
 	@Lazy
-	public HandlerMappingIntrospector mvcHandlerMappingIntrospector() {
-		return new HandlerMappingIntrospector();
+	public PreFlightRequestHandler mvcPreFlightRequestHandler() {
+		return new DefaultPreFlightRequestHandler();
 	}
 
 	@Bean

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc;
@@ -50,6 +39,7 @@ public class ParameterizableViewController extends AbstractController {
 		super(false);
 		setSupportedMethods(HttpMethod.GET.name(), HttpMethod.HEAD.name());
 	}
+
 
 	/**
 	 * Set a view name for the ModelAndView to return, to be resolved by the
@@ -117,12 +107,11 @@ public class ParameterizableViewController extends AbstractController {
 		return this.statusCode;
 	}
 
-
 	/**
 	 * The property can be used to indicate the request is considered fully
 	 * handled within the controller and that no view should be used for rendering.
 	 * Useful in combination with {@link #setStatusCode}.
-	 * <p>By default this is set to {@code false}.
+	 * <p>By default, this is set to {@code false}.
 	 * @since 4.1
 	 */
 	public void setStatusOnly(boolean statusOnly) {
@@ -187,10 +176,11 @@ public class ParameterizableViewController extends AbstractController {
 			sb.append("status=").append(this.statusCode);
 		}
 		if (this.view != null) {
-			sb.append(sb.length() != 0 ? ", " : "");
+			sb.append(!sb.isEmpty() ? ", " : "");
 			String viewName = getViewName();
 			sb.append("view=").append(viewName != null ? "\"" + viewName + "\"" : this.view);
 		}
 		return sb.toString();
 	}
+
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.validation.beanvalidation;
@@ -80,13 +69,13 @@ class SpringValidatorAdapterTests {
 
 
 	@Test
-	void testUnwrap() {
+	void unwrap() {
 		Validator nativeValidator = validatorAdapter.unwrap(Validator.class);
 		assertThat(nativeValidator).isSameAs(this.nativeValidator);
 	}
 
 	@Test  // SPR-13406
-	public void testNoStringArgumentValue() throws Exception {
+	void noStringArgumentValue() throws Exception {
 		TestBean testBean = new TestBean();
 		testBean.setPassword("pass");
 		testBean.setConfirmPassword("pass");
@@ -105,7 +94,7 @@ class SpringValidatorAdapterTests {
 	}
 
 	@Test  // SPR-13406
-	public void testApplyMessageSourceResolvableToStringArgumentValueWithResolvedLogicalFieldName() throws Exception {
+	void applyMessageSourceResolvableToStringArgumentValueWithResolvedLogicalFieldName() throws Exception {
 		TestBean testBean = new TestBean();
 		testBean.setPassword("password");
 		testBean.setConfirmPassword("PASSWORD");
@@ -124,7 +113,7 @@ class SpringValidatorAdapterTests {
 	}
 
 	@Test  // SPR-13406
-	public void testApplyMessageSourceResolvableToStringArgumentValueWithUnresolvedLogicalFieldName() {
+	void applyMessageSourceResolvableToStringArgumentValueWithUnresolvedLogicalFieldName() {
 		TestBean testBean = new TestBean();
 		testBean.setEmail("test@example.com");
 		testBean.setConfirmEmail("TEST@EXAMPLE.IO");
@@ -148,7 +137,7 @@ class SpringValidatorAdapterTests {
 	}
 
 	@Test  // SPR-15123
-	public void testApplyMessageSourceResolvableToStringArgumentValueWithAlwaysUseMessageFormat() {
+	void applyMessageSourceResolvableToStringArgumentValueWithAlwaysUseMessageFormat() {
 		messageSource.setAlwaysUseMessageFormat(true);
 
 		TestBean testBean = new TestBean();
@@ -174,7 +163,7 @@ class SpringValidatorAdapterTests {
 	}
 
 	@Test
-	void testPatternMessage() {
+	void patternMessage() {
 		TestBean testBean = new TestBean();
 		testBean.setEmail("X");
 		testBean.setConfirmEmail("X");
@@ -192,7 +181,7 @@ class SpringValidatorAdapterTests {
 	}
 
 	@Test  // SPR-16177
-	public void testWithList() {
+	void withList() {
 		Parent parent = new Parent();
 		parent.setName("Parent whit list");
 		parent.getChildList().addAll(createChildren(parent));
@@ -204,7 +193,7 @@ class SpringValidatorAdapterTests {
 	}
 
 	@Test  // SPR-16177
-	public void testWithSet() {
+	void withSet() {
 		Parent parent = new Parent();
 		parent.setName("Parent with set");
 		parent.getChildSet().addAll(createChildren(parent));
@@ -230,7 +219,7 @@ class SpringValidatorAdapterTests {
 	}
 
 	@Test  // SPR-15839
-	public void testListElementConstraint() {
+	void listElementConstraint() {
 		BeanWithListElementConstraint bean = new BeanWithListElementConstraint();
 		bean.setProperty(Arrays.asList("no", "element", "can", "be", null));
 
@@ -242,7 +231,7 @@ class SpringValidatorAdapterTests {
 	}
 
 	@Test  // SPR-15839
-	public void testMapValueConstraint() {
+	void mapValueConstraint() {
 		Map<String, String> property = new HashMap<>();
 		property.put("no value can be", null);
 
@@ -257,7 +246,7 @@ class SpringValidatorAdapterTests {
 	}
 
 	@Test  // SPR-15839
-	public void testMapEntryConstraint() {
+	void mapEntryConstraint() {
 		Map<String, String> property = new HashMap<>();
 		property.put(null, null);
 
@@ -504,10 +493,6 @@ class SpringValidatorAdapterTests {
 		private static final String ID = "id";
 
 		@Override
-		public void initialize(AnythingValid constraintAnnotation) {
-		}
-
-		@Override
 		public boolean isValid(Object value, ConstraintValidatorContext context) {
 			List<Field> fieldsErrors = new ArrayList<>();
 			Arrays.asList(value.getClass().getDeclaredFields()).forEach(field -> {
@@ -529,7 +514,7 @@ class SpringValidatorAdapterTests {
 	}
 
 
-	public class BeanWithListElementConstraint {
+	public static class BeanWithListElementConstraint {
 
 		@Valid
 		private List<@NotNull String> property;
@@ -544,7 +529,7 @@ class SpringValidatorAdapterTests {
 	}
 
 
-	public class BeanWithMapEntryConstraint {
+	public static class BeanWithMapEntryConstraint {
 
 		@Valid
 		private Map<@NotNull String, @NotNull String> property;

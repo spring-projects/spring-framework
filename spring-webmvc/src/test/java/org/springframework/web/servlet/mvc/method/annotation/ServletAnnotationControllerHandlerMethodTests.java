@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -385,8 +374,8 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 		assertThat(session).isNotNull();
 		assertThat(session.getAttribute("object1")).isNotNull();
 		assertThat(session.getAttribute("object2")).isNotNull();
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object1");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object2");
+		assertThat((Map) session.getAttribute("model")).containsKey("object1");
+		assertThat((Map) session.getAttribute("model")).containsKey("object2");
 
 		request = new MockHttpServletRequest("POST", "/myPage");
 		request.setSession(session);
@@ -395,8 +384,8 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 		assertThat(request.getAttribute("viewName")).isEqualTo("page2");
 		assertThat(session.getAttribute("object1")).isNotNull();
 		assertThat(session.getAttribute("object2")).isNotNull();
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object1");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object2");
+		assertThat((Map) session.getAttribute("model")).containsKey("object1");
+		assertThat((Map) session.getAttribute("model")).containsKey("object2");
 	}
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
@@ -418,8 +407,8 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 		assertThat(session).isNotNull();
 		assertThat(session.getAttribute("object1")).isNotNull();
 		assertThat(session.getAttribute("object2")).isNotNull();
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object1");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object2");
+		assertThat((Map) session.getAttribute("model")).containsKey("object1");
+		assertThat((Map) session.getAttribute("model")).containsKey("object2");
 
 		request = new MockHttpServletRequest("POST", "/myPage");
 		request.setSession(session);
@@ -428,8 +417,8 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 		assertThat(request.getAttribute("viewName")).isEqualTo("page2");
 		assertThat(session.getAttribute("object1")).isNotNull();
 		assertThat(session.getAttribute("object2")).isNotNull();
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object1");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object2");
+		assertThat((Map) session.getAttribute("model")).containsKey("object1");
+		assertThat((Map) session.getAttribute("model")).containsKey("object2");
 	}
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
@@ -448,9 +437,9 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 		assertThat(session).isNotNull();
 		assertThat(session.getAttribute("object1")).isNotNull();
 		assertThat(session.getAttribute("object2")).isNotNull();
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object1");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object2");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("testBeanList");
+		assertThat((Map) session.getAttribute("model")).containsKey("object1");
+		assertThat((Map) session.getAttribute("model")).containsKey("object2");
+		assertThat((Map) session.getAttribute("model")).containsKey("testBeanList");
 
 		request = new MockHttpServletRequest("POST", "/myPage");
 		request.setSession(session);
@@ -459,9 +448,9 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 		assertThat(request.getAttribute("viewName")).isEqualTo("page2");
 		assertThat(session.getAttribute("object1")).isNotNull();
 		assertThat(session.getAttribute("object2")).isNotNull();
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object1");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object2");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("testBeanList");
+		assertThat((Map) session.getAttribute("model")).containsKey("object1");
+		assertThat((Map) session.getAttribute("model")).containsKey("object2");
+		assertThat((Map) session.getAttribute("model")).containsKey("testBeanList");
 	}
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
@@ -480,9 +469,9 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 		assertThat(session).isNotNull();
 		assertThat(session.getAttribute("object1")).isNotNull();
 		assertThat(session.getAttribute("object2")).isNotNull();
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object1");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object2");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("testBeanList");
+		assertThat((Map) session.getAttribute("model")).containsKey("object1");
+		assertThat((Map) session.getAttribute("model")).containsKey("object2");
+		assertThat((Map) session.getAttribute("model")).containsKey("testBeanList");
 
 		request = new MockHttpServletRequest("POST", "/myPage");
 		request.setSession(session);
@@ -491,9 +480,9 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 		assertThat(request.getAttribute("viewName")).isEqualTo("page2");
 		assertThat(session.getAttribute("object1")).isNotNull();
 		assertThat(session.getAttribute("object2")).isNotNull();
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object1");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("object2");
-		assertThat(((Map) session.getAttribute("model"))).containsKey("testBeanList");
+		assertThat((Map) session.getAttribute("model")).containsKey("object1");
+		assertThat((Map) session.getAttribute("model")).containsKey("object2");
+		assertThat((Map) session.getAttribute("model")).containsKey("testBeanList");
 	}
 
 	@PathPatternsParameterizedTest
@@ -1563,7 +1552,7 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 	}
 
 	@PathPatternsParameterizedTest
-	void testMatchWithoutMethodLevelPath(boolean usePathPatterns) throws Exception {
+	void matchWithoutMethodLevelPath(boolean usePathPatterns) throws Exception {
 		initDispatcherServlet(NoPathGetAndM2PostController.class, usePathPatterns);
 
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/t1/m2");
@@ -1573,7 +1562,7 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 	}
 
 	@PathPatternsParameterizedTest  // SPR-8536
-	void testHeadersCondition(boolean usePathPatterns) throws Exception {
+	void headersCondition(boolean usePathPatterns) throws Exception {
 		initDispatcherServlet(HeadersConditionController.class, usePathPatterns);
 
 		// No "Accept" header
@@ -2644,8 +2633,7 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 		public String myOtherHandle(TB tb, BindingResult errors, ExtendedModelMap model, MySpecialArg arg) {
 			TestBean tbReal = (TestBean) tb;
 			tbReal.setName("myName");
-			boolean condition = model.get("ITestBean") instanceof DerivedTestBean;
-			assertThat(condition).isTrue();
+			assertThat(model.get("ITestBean")).isInstanceOf(DerivedTestBean.class);
 			assertThat(arg).isNotNull();
 			return super.myHandle(tbReal, errors, model);
 		}
@@ -3044,7 +3032,7 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 
 		@RequestMapping("/myPath.do")
 		public void myHandle(GenericBean<?> gb, HttpServletResponse response) throws Exception {
-			response.getWriter().write(gb.getTestBeanSet().toString() + "-" +
+			response.getWriter().write(gb.getTestBeanSet() + "-" +
 					gb.getTestBeanSet().iterator().next().getClass().getName());
 		}
 	}
@@ -3889,7 +3877,7 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 
 		@RequestMapping("/path")
 		public ModelAndView methodWithHttpStatus(MyEntity object) {
-			return new ModelAndView("view", HttpStatus.UNPROCESSABLE_ENTITY);
+			return new ModelAndView("view", HttpStatus.UNPROCESSABLE_CONTENT);
 		}
 
 		@RequestMapping("/redirect")
@@ -3904,7 +3892,7 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 
 		@ExceptionHandler(TestException.class)
 		public ModelAndView handleException() {
-			return new ModelAndView("view", HttpStatus.UNPROCESSABLE_ENTITY);
+			return new ModelAndView("view", HttpStatus.UNPROCESSABLE_CONTENT);
 		}
 
 		@SuppressWarnings("serial")

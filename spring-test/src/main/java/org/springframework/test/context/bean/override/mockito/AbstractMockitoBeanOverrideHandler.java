@@ -1,22 +1,12 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.bean.override.mockito;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Parameter;
 
 import org.jspecify.annotations.Nullable;
 
@@ -44,6 +34,14 @@ abstract class AbstractMockitoBeanOverrideHandler extends BeanOverrideHandler {
 			MockReset reset) {
 
 		super(field, beanType, beanName, contextName, strategy);
+		this.reset = (reset != null ? reset : MockReset.AFTER);
+	}
+
+	protected AbstractMockitoBeanOverrideHandler(Parameter parameter, ResolvableType beanType,
+			@Nullable String beanName, String contextName, BeanOverrideStrategy strategy,
+			MockReset reset) {
+
+		super(parameter, beanType, beanName, contextName, strategy);
 		this.reset = (reset != null ? reset : MockReset.AFTER);
 	}
 
@@ -92,6 +90,7 @@ abstract class AbstractMockitoBeanOverrideHandler extends BeanOverrideHandler {
 	public String toString() {
 		return new ToStringCreator(this)
 				.append("field", getField())
+				.append("parameter", getParameter())
 				.append("beanType", getBeanType())
 				.append("beanName", getBeanName())
 				.append("contextName", getContextName())

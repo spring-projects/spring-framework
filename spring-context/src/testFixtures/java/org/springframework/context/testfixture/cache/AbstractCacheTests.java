@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.context.testfixture.cache;
@@ -24,7 +13,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
+import org.springframework.beans.BeanUtils;
 import org.springframework.cache.Cache;
+import org.springframework.cache.support.NullValue;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,17 +32,17 @@ public abstract class AbstractCacheTests<T extends Cache> {
 
 
 	@Test
-	protected void testCacheName() {
+	void cacheName() {
 		assertThat(getCache().getName()).isEqualTo(CACHE_NAME);
 	}
 
 	@Test
-	protected void testNativeCache() {
+	void nativeCache() {
 		assertThat(getCache().getNativeCache()).isSameAs(getNativeCache());
 	}
 
 	@Test
-	protected void testCachePut() {
+	void cachePut() {
 		T cache = getCache();
 
 		String key = createRandomKey();
@@ -72,10 +63,16 @@ public abstract class AbstractCacheTests<T extends Cache> {
 		assertThat(cache.get(key).get()).isNull();
 		assertThat(cache.get(key, String.class)).isNull();
 		assertThat(cache.get(key, Object.class)).isNull();
+
+		cache.put(key, BeanUtils.instantiateClass(NullValue.class));
+		assertThat(cache.get(key)).isNotNull();
+		assertThat(cache.get(key).get()).isNull();
+		assertThat(cache.get(key, String.class)).isNull();
+		assertThat(cache.get(key, Object.class)).isNull();
 	}
 
 	@Test
-	protected void testCachePutIfAbsent() {
+	void cachePutIfAbsent() {
 		T cache = getCache();
 
 		String key = createRandomKey();
@@ -90,7 +87,7 @@ public abstract class AbstractCacheTests<T extends Cache> {
 	}
 
 	@Test
-	protected void testCacheRemove() {
+	void cacheRemove() {
 		T cache = getCache();
 
 		String key = createRandomKey();
@@ -101,7 +98,7 @@ public abstract class AbstractCacheTests<T extends Cache> {
 	}
 
 	@Test
-	protected void testCacheClear() {
+	void cacheClear() {
 		T cache = getCache();
 
 		assertThat(cache.get("enescu")).isNull();
@@ -114,12 +111,12 @@ public abstract class AbstractCacheTests<T extends Cache> {
 	}
 
 	@Test
-	protected void testCacheGetCallable() {
+	void cacheGetCallable() {
 		doTestCacheGetCallable("test");
 	}
 
 	@Test
-	protected void testCacheGetCallableWithNull() {
+	void cacheGetCallableWithNull() {
 		doTestCacheGetCallable(null);
 	}
 
@@ -135,12 +132,12 @@ public abstract class AbstractCacheTests<T extends Cache> {
 	}
 
 	@Test
-	protected void testCacheGetCallableNotInvokedWithHit() {
+	void cacheGetCallableNotInvokedWithHit() {
 		doTestCacheGetCallableNotInvokedWithHit("existing");
 	}
 
 	@Test
-	protected void testCacheGetCallableNotInvokedWithHitNull() {
+	void cacheGetCallableNotInvokedWithHitNull() {
 		doTestCacheGetCallableNotInvokedWithHit(null);
 	}
 
@@ -157,7 +154,7 @@ public abstract class AbstractCacheTests<T extends Cache> {
 	}
 
 	@Test
-	protected void testCacheGetCallableFail() {
+	void cacheGetCallableFail() {
 		T cache = getCache();
 
 		String key = createRandomKey();
@@ -179,7 +176,7 @@ public abstract class AbstractCacheTests<T extends Cache> {
 	 * invocations.
 	 */
 	@Test
-	protected void testCacheGetSynchronized() throws InterruptedException {
+	void cacheGetSynchronized() throws InterruptedException {
 		T cache = getCache();
 		final AtomicInteger counter = new AtomicInteger();
 		final List<Object> results = new CopyOnWriteArrayList<>();

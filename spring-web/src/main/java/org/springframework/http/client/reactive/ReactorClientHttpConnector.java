@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.client.reactive;
@@ -26,6 +15,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
+import reactor.netty.Connection;
 import reactor.netty.NettyOutbound;
 import reactor.netty.http.client.HttpClient;
 import reactor.netty.http.client.HttpClientRequest;
@@ -61,7 +51,8 @@ public class ReactorClientHttpConnector implements ClientHttpConnector, SmartLif
 
 	private static final Log logger = LogFactory.getLog(ReactorClientHttpConnector.class);
 
-	private static final Function<HttpClient, HttpClient> defaultInitializer = client -> client.compress(true);
+	private static final Function<HttpClient, HttpClient> defaultInitializer =
+			client -> client.compress(true).proxyWithSystemProperties();
 
 
 	private final @Nullable ReactorResourceFactory resourceFactory;
@@ -77,7 +68,7 @@ public class ReactorClientHttpConnector implements ClientHttpConnector, SmartLif
 
 	/**
 	 * Default constructor. Initializes {@link HttpClient} via:
-	 * <pre class="code">HttpClient.create().compress(true)</pre>
+	 * <pre class="code">HttpClient.create().compress(true).proxyWithSystemProperties()</pre>
 	 */
 	public ReactorClientHttpConnector() {
 		this.httpClient = defaultInitializer.apply(HttpClient.create());
@@ -165,8 +156,10 @@ public class ReactorClientHttpConnector implements ClientHttpConnector, SmartLif
 		return requestSender
 				.send((request, outbound) -> requestCallback.apply(adaptRequest(method, uri, request, outbound)))
 				.responseConnection((response, connection) -> {
-					responseRef.set(new ReactorClientHttpResponse(response, connection));
-					return Mono.just((ClientHttpResponse) responseRef.get());
+					ReactorClientHttpResponse clientResponse = new ReactorClientHttpResponse(response, connection);
+					responseRef.set(clientResponse);
+					registerAttributeCallback(connection);
+					return Mono.just((ClientHttpResponse) clientResponse);
 				})
 				.next()
 				.doOnCancel(() -> {
@@ -193,6 +186,16 @@ public class ReactorClientHttpConnector implements ClientHttpConnector, SmartLif
 			NettyOutbound nettyOutbound) {
 
 		return new ReactorClientHttpRequest(method, uri, request, nettyOutbound);
+	}
+
+	private static void registerAttributeCallback(Connection connection) {
+		connection.onTerminate().subscribe(aVoid -> {},
+				ex -> clearAttribute(connection), () -> clearAttribute(connection));
+	}
+
+	private static void clearAttribute(Connection connection) {
+		// Deprecation note on remove method: consider using set(Object) (with value of null)
+		connection.channel().attr(ATTRIBUTES_KEY).set(null);
 	}
 
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.annotation;
@@ -73,6 +62,7 @@ import static org.assertj.core.api.Assertions.entry;
  * @author Chris Beams
  * @author Oleg Zhurakousky
  * @author Rossen Stoyanchev
+ * @author Chengang Guan
  * @see MergedAnnotationsRepeatableAnnotationTests
  * @see MergedAnnotationClassLoaderTests
  */
@@ -271,6 +261,188 @@ class MergedAnnotationsTests {
 			// Spring Framework 7.0. Otherwise, we would expect "/test".
 			testGetWithTypeHierarchyWebMapping(WebController.class.getMethod("postMappedWithPathAttribute"), "");
 		}
+	}
+
+	@Nested  // gh-37404
+	class AliasForValueAndAttributeLengthTests {
+
+		@Test
+		void bothNonBlankValueAndAttribute() {
+			assertOnlyOnePermitted(WithBothNonBlank.class);
+		}
+
+		@Test
+		void bothBlankValueAndAttribute() {
+			assertOnlyOnePermitted(WithBothBlank.class);
+		}
+
+		@Test
+		void blankValueAndNonBlankAttribute() {
+			assertOnlyOnePermitted(WithBlankValue.class);
+		}
+
+		@Test
+		void nonBlankValueAndBlankAttribute() {
+			assertOnlyOnePermitted(WithBlankAttribute.class);
+		}
+
+		@Test
+		void onlyBlankValue() {
+			assertThatExceptionOfType(AnnotationConfigurationException.class)
+					.isThrownBy(() -> MergedAnnotations.from(WithOnlyBlankValue.class).get(AliasedAnnotation.class))
+					.withMessageContaining("is declared as an @AliasFor nonexistent attribute ' '");
+		}
+
+		@Test
+		void onlyBlankAttribute() {
+			assertThatExceptionOfType(AnnotationConfigurationException.class)
+					.isThrownBy(() -> MergedAnnotations.from(WithOnlyBlankAttribute.class).get(AliasedAnnotation.class))
+					.withMessageContaining("is declared as an @AliasFor nonexistent attribute ' '");
+		}
+
+		@Test
+		void onlyValue() {
+			MergedAnnotation<AliasedAnnotation> merged =
+					MergedAnnotations.from(WithOnlyValue.class).get(AliasedAnnotation.class);
+			assertThat(merged.getString("foo")).isEqualTo("fromValue");
+		}
+
+		@Test
+		void onlyAttribute() {
+			MergedAnnotation<AliasedAnnotation> merged =
+					MergedAnnotations.from(WithOnlyAttribute.class).get(AliasedAnnotation.class);
+			assertThat(merged.getString("foo")).isEqualTo("fromAttribute");
+		}
+
+		@Test
+		void neitherValueNorAttribute() {
+			MergedAnnotation<AliasedAnnotation> merged =
+					MergedAnnotations.from(WithNeitherSet.class).get(AliasedAnnotation.class);
+			assertThat(merged.getString("foo")).isEqualTo("fromSelf");
+		}
+
+		private static void assertOnlyOnePermitted(Class<?> element) {
+			assertThatExceptionOfType(AnnotationConfigurationException.class)
+					.isThrownBy(() -> MergedAnnotations.from(element).get(AliasedAnnotation.class))
+					.withMessageContaining("but only one is permitted");
+		}
+
+
+		@Retention(RetentionPolicy.RUNTIME)
+		@Target(ElementType.ANNOTATION_TYPE)
+		@interface AliasedAnnotation {
+
+			String foo() default "";
+		}
+
+		@AliasedAnnotation
+		@Retention(RetentionPolicy.RUNTIME)
+		@interface BothNonBlank {
+
+			@AliasFor(annotation = AliasedAnnotation.class, value = "foo", attribute = "foo")
+			String bar() default "bothNonBlank";
+		}
+
+		@AliasedAnnotation
+		@Retention(RetentionPolicy.RUNTIME)
+		@interface BothBlank {
+
+			@AliasFor(annotation = AliasedAnnotation.class, value = " ", attribute = " ")
+			String bar() default "bothBlank";
+		}
+
+		@AliasedAnnotation
+		@Retention(RetentionPolicy.RUNTIME)
+		@interface BlankValue {
+
+			@AliasFor(annotation = AliasedAnnotation.class, value = " ", attribute = "foo")
+			String bar() default "blankValue";
+		}
+
+		@AliasedAnnotation
+		@Retention(RetentionPolicy.RUNTIME)
+		@interface BlankAttribute {
+
+			@AliasFor(annotation = AliasedAnnotation.class, value = "foo", attribute = " ")
+			String bar() default "blankAttribute";
+		}
+
+		@AliasedAnnotation
+		@Retention(RetentionPolicy.RUNTIME)
+		@interface OnlyBlankValue {
+
+			@AliasFor(annotation = AliasedAnnotation.class, value = " ")
+			String bar() default "onlyBlankValue";
+		}
+
+		@AliasedAnnotation
+		@Retention(RetentionPolicy.RUNTIME)
+		@interface OnlyBlankAttribute {
+
+			@AliasFor(annotation = AliasedAnnotation.class, attribute = " ")
+			String bar() default "onlyBlankAttribute";
+		}
+
+		@AliasedAnnotation
+		@Retention(RetentionPolicy.RUNTIME)
+		@interface OnlyValue {
+
+			@AliasFor(annotation = AliasedAnnotation.class, value = "foo")
+			String bar() default "fromValue";
+		}
+
+		@AliasedAnnotation
+		@Retention(RetentionPolicy.RUNTIME)
+		@interface OnlyAttribute {
+
+			@AliasFor(annotation = AliasedAnnotation.class, attribute = "foo")
+			String bar() default "fromAttribute";
+		}
+
+		@AliasedAnnotation
+		@Retention(RetentionPolicy.RUNTIME)
+		@interface NeitherSet {
+
+			@AliasFor(annotation = AliasedAnnotation.class)
+			String foo() default "fromSelf";
+		}
+
+		@BothNonBlank
+		static class WithBothNonBlank {
+		}
+
+		@BothBlank
+		static class WithBothBlank {
+		}
+
+		@BlankValue
+		static class WithBlankValue {
+		}
+
+		@BlankAttribute
+		static class WithBlankAttribute {
+		}
+
+		@OnlyBlankValue
+		static class WithOnlyBlankValue {
+		}
+
+		@OnlyBlankAttribute
+		static class WithOnlyBlankAttribute {
+		}
+
+		@OnlyValue
+		static class WithOnlyValue {
+		}
+
+		@OnlyAttribute
+		static class WithOnlyAttribute {
+		}
+
+		@NeitherSet
+		static class WithNeitherSet {
+		}
+
 	}
 
 
@@ -597,6 +769,19 @@ class MergedAnnotationsTests {
 	}
 
 	@Test
+	void getWithSingleValuePrimitiveAttributesOverridingPrimitiveArraysViaAliasFor() {
+		MergedAnnotation<PrimitiveArrays> annotation = MergedAnnotations.from(ComposedPrimitiveSingleValuesClass.class)
+				.get(PrimitiveArrays.class);
+		assertThat(annotation.isPresent()).isTrue();
+		assertThat(annotation.getIntArray("ints")).containsExactly(42);
+		assertThat(annotation.getLongArray("longs")).containsExactly(42L);
+		assertThat(annotation.getBooleanArray("booleans")).containsExactly(true);
+		assertThat(annotation.getCharArray("chars")).containsExactly('c');
+		assertThat(annotation.getDoubleArray("doubles")).containsExactly(4.2d);
+		assertThat(annotation.synthesize().ints()).containsExactly(42);
+	}
+
+	@Test
 	void getWithInheritedAnnotationsFromShadowedAliasComposedAnnotation() {
 		MergedAnnotation<?> annotation = MergedAnnotations.from(
 				ShadowedAliasComposedContextConfigurationClass.class, SearchStrategy.INHERITED_ANNOTATIONS)
@@ -893,10 +1078,11 @@ class MergedAnnotationsTests {
 		assertThat(MergedAnnotations.from(method).get(Order.class).getDistance()).isEqualTo(-1);
 		assertThat(MergedAnnotations.from(method, SearchStrategy.TYPE_HIERARCHY).get(
 				Order.class).getDistance()).isEqualTo(0);
-		// As of JDK 8, invoking getAnnotation() on a bridge method actually finds an
-		// annotation on its 'bridged' method [1]; however, the Eclipse compiler does
-		// not support this [2]. Thus, we effectively ignore the following
-		// assertion if the test is currently executing within the Eclipse IDE.
+		// For code compiled with OpenJDK, invoking getAnnotation() on a bridge
+		// method actually finds an annotation on its 'bridged' method [1]; however,
+		// the Eclipse compiler does not support this [2]. Thus, we effectively
+		// ignore the following assertion if the test is currently executing within
+		// the Eclipse IDE.
 		//
 		// [1] https://bugs.openjdk.java.net/browse/JDK-6695379
 		// [2] https://bugs.eclipse.org/bugs/show_bug.cgi?id=495396
@@ -944,6 +1130,15 @@ class MergedAnnotationsTests {
 		Method method = ExtendsBaseClassWithGenericAnnotatedMethod.class.getMethod("foo", String.class);
 		assertThat(MergedAnnotations.from(method, SearchStrategy.TYPE_HIERARCHY).get(
 				Order.class).getDistance()).isEqualTo(0);
+	}
+
+	@Test
+	void getFromMethodWithUnresolvedGenericsInGenericTypeHierarchy() {
+		// The following method is GenericAbstractSuperclass.processOneAndTwo(java.lang.Long, C),
+		// where 'C' is an unresolved generic, for which ResolvableType.resolve() returns null.
+		Method method = ClassUtils.getMethod(GenericInterfaceImpl.class, "processOneAndTwo", Long.class, Object.class);
+		assertThat(MergedAnnotations.from(method, SearchStrategy.TYPE_HIERARCHY)
+				.get(Transactional.class).isDirectlyPresent()).isTrue();
 	}
 
 	@Test
@@ -1556,6 +1751,22 @@ class MergedAnnotationsTests {
 	}
 
 	/**
+	 * A meta-annotation that declares an attribute should not be synthesized
+	 * merely because it is meta-present rather than directly present, as long
+	 * as none of its attributes are mirrored or overridden anywhere in the
+	 * annotation hierarchy.
+	 */
+	@Test
+	void synthesizeShouldNotSynthesizeMetaAnnotationsWithNonOverriddenAttributes() {
+		MergedAnnotations mergedAnnotations = MergedAnnotations.from(ComponentWithPlainAttributeMetaAnnotation.class);
+
+		PlainAttributeMetaAnnotation plainAttributeMetaAnnotation =
+				mergedAnnotations.get(PlainAttributeMetaAnnotation.class).synthesize();
+		assertThat(plainAttributeMetaAnnotation.value()).isEqualTo("enigma");
+		assertNotSynthesized(plainAttributeMetaAnnotation);
+	}
+
+	/**
 	 * If an attempt is made to synthesize an annotation from an annotation instance
 	 * that has already been synthesized, the original synthesized annotation should
 	 * ideally be returned as-is without creating a new proxy instance with the same
@@ -1595,7 +1806,7 @@ class MergedAnnotationsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> MergedAnnotation.from(annotation))
 				.withMessageStartingWith("@AliasFor declaration on attribute 'foo' in annotation")
-				.withMessageContaining(AliasForWithMissingAttributeDeclaration.class.getName())
+				.withMessageContaining(AliasForWithMissingAttributeDeclaration.class.getCanonicalName())
 				.withMessageContaining("points to itself");
 	}
 
@@ -1608,7 +1819,7 @@ class MergedAnnotationsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> MergedAnnotation.from(annotation))
 				.withMessageStartingWith("In @AliasFor declared on attribute 'foo' in annotation")
-				.withMessageContaining(AliasForWithDuplicateAttributeDeclaration.class.getName())
+				.withMessageContaining(AliasForWithDuplicateAttributeDeclaration.class.getCanonicalName())
 				.withMessageContaining("attribute 'attribute' and its alias 'value' are present with values of 'baz' and 'bar'");
 	}
 
@@ -1620,7 +1831,7 @@ class MergedAnnotationsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> MergedAnnotation.from(annotation))
 				.withMessageStartingWith("@AliasFor declaration on attribute 'foo' in annotation")
-				.withMessageContaining(AliasForNonexistentAttribute.class.getName())
+				.withMessageContaining(AliasForNonexistentAttribute.class.getCanonicalName())
 				.withMessageContaining("declares an alias for 'bar' which is not present");
 	}
 
@@ -1633,7 +1844,7 @@ class MergedAnnotationsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> MergedAnnotation.from(annotation))
 				.withMessage("@AliasFor declaration on attribute 'bar' in annotation [" +
-						AliasForWithMirroredAliasForWrongAttribute.class.getName() +
+						AliasForWithMirroredAliasForWrongAttribute.class.getCanonicalName() +
 						"] declares an alias for 'quux' which is not present.");
 	}
 
@@ -1645,7 +1856,7 @@ class MergedAnnotationsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> MergedAnnotation.from(annotation))
 				.withMessageStartingWith("Misconfigured aliases")
-				.withMessageContaining(AliasForAttributeOfDifferentType.class.getName())
+				.withMessageContaining(AliasForAttributeOfDifferentType.class.getCanonicalName())
 				.withMessageContaining("attribute 'foo'")
 				.withMessageContaining("attribute 'bar'")
 				.withMessageContaining("same return type");
@@ -1659,7 +1870,7 @@ class MergedAnnotationsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> MergedAnnotation.from(annotation))
 				.withMessageStartingWith("Misconfigured aliases")
-				.withMessageContaining(AliasForWithMissingDefaultValues.class.getName())
+				.withMessageContaining(AliasForWithMissingDefaultValues.class.getCanonicalName())
 				.withMessageContaining("attribute 'foo' in annotation")
 				.withMessageContaining("attribute 'bar' in annotation")
 				.withMessageContaining("default values");
@@ -1674,7 +1885,7 @@ class MergedAnnotationsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> MergedAnnotation.from(annotation))
 				.withMessageStartingWith("Misconfigured aliases")
-				.withMessageContaining(AliasForAttributeWithDifferentDefaultValue.class.getName())
+				.withMessageContaining(AliasForAttributeWithDifferentDefaultValue.class.getCanonicalName())
 				.withMessageContaining("attribute 'foo' in annotation")
 				.withMessageContaining("attribute 'bar' in annotation")
 				.withMessageContaining("same default value");
@@ -1689,9 +1900,9 @@ class MergedAnnotationsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> MergedAnnotation.from(annotation))
 				.withMessageStartingWith("@AliasFor declaration on attribute 'xmlConfigFile' in annotation")
-				.withMessageContaining(AliasedComposedTestConfigurationNotMetaPresent.class.getName())
+				.withMessageContaining(AliasedComposedTestConfigurationNotMetaPresent.class.getCanonicalName())
 				.withMessageContaining("declares an alias for attribute 'location' in annotation")
-				.withMessageContaining(TestConfiguration.class.getName())
+				.withMessageContaining(TestConfiguration.class.getCanonicalName())
 				.withMessageContaining("not meta-present");
 	}
 
@@ -1782,8 +1993,8 @@ class MergedAnnotationsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> MergedAnnotation.from(clazz, config))
 				.withMessageStartingWith("Misconfigured aliases:")
-				.withMessageContaining("attribute 'location1' in annotation [" + annotationType.getName() + "]")
-				.withMessageContaining("attribute 'location2' in annotation [" + annotationType.getName() + "]")
+				.withMessageContaining("attribute 'location1' in annotation [%s]", annotationType.getCanonicalName())
+				.withMessageContaining("attribute 'location2' in annotation [%s]", annotationType.getCanonicalName())
 				.withMessageContaining("default values");
 	}
 
@@ -1797,8 +2008,8 @@ class MergedAnnotationsTests {
 		assertThatExceptionOfType(AnnotationConfigurationException.class)
 				.isThrownBy(() -> MergedAnnotation.from(clazz, config))
 				.withMessageStartingWith("Misconfigured aliases:")
-				.withMessageContaining("attribute 'location1' in annotation [" + annotationType.getName() + "]")
-				.withMessageContaining("attribute 'location2' in annotation [" + annotationType.getName() + "]")
+				.withMessageContaining("attribute 'location1' in annotation [%s]", annotationType.getCanonicalName())
+				.withMessageContaining("attribute 'location2' in annotation [%s]", annotationType.getCanonicalName())
 				.withMessageContaining("same default value");
 	}
 
@@ -1968,9 +2179,20 @@ class MergedAnnotationsTests {
 		MergedAnnotation<Component> annotation = MergedAnnotation.of(Component.class, map);
 		assertThatIllegalStateException()
 				.isThrownBy(() -> annotation.synthesize().value())
-				.withMessage("Attribute 'value' in annotation " +
-						"org.springframework.core.testfixture.stereotype.Component should be " +
-						"compatible with java.lang.String but a java.lang.Long value was returned");
+				.withMessage("Attribute 'value' in annotation %s should be compatible with " +
+						"java.lang.String but a java.lang.Long value was returned",
+						Component.class.getCanonicalName());
+	}
+
+	@Test
+	void synthesizeFromMapWithAttributeOfIncorrectArrayType() {
+		Map<String, Object> map = Collections.singletonMap("value", new int[] {42});
+		MergedAnnotation<TestPropertySource> annotation = MergedAnnotation.of(TestPropertySource.class, map);
+		assertThatIllegalStateException()
+				.isThrownBy(() -> annotation.synthesize().value())
+				.withMessage("Attribute 'value' in annotation %s should be compatible with " +
+						"java.lang.String[] but a int[] value was returned",
+						TestPropertySource.class.getCanonicalName());
 	}
 
 	@Test
@@ -2001,9 +2223,9 @@ class MergedAnnotationsTests {
 
 		// The unsynthesized annotation for handleMappedWithSamePathAndValueAttributes()
 		// should produce almost the same toString() results as synthesized annotations for
-		// handleMappedWithPathAttribute() on Java 9 or higher; however, due to multiple changes
-		// in the JDK's toString() implementation for annotations in JDK 9, 14, and 19,
-		// we do not test the JDK implementation.
+		// handleMappedWithPathAttribute(); however, due to multiple changes in the JDK's
+		// toString() implementation for annotations in JDK 19 and higher, we do not test
+		// the JDK implementation.
 		// assertToStringForWebMappingWithPathAndValue(webMappingWithPathAndValue);
 
 		assertToStringForWebMappingWithPathAndValue(synthesizedWebMapping1);
@@ -2011,7 +2233,7 @@ class MergedAnnotationsTests {
 	}
 
 	private void assertToStringForWebMappingWithPathAndValue(RequestMapping webMapping) {
-		assertThat(webMapping.toString())
+		assertThat(webMapping).asString()
 				.startsWith("@org.springframework.core.annotation.MergedAnnotationsTests.RequestMapping(")
 				.contains(
 					// Strings
@@ -2024,7 +2246,7 @@ class MergedAnnotationsTests {
 					"clazz=org.springframework.core.annotation.MergedAnnotationsTests.RequestMethod.class",
 					"classes={int[][].class, org.springframework.core.annotation.MergedAnnotationsTests.RequestMethod[].class}",
 					// Bytes
-					"byteValue=(byte) 0xFF", "bytes={(byte) 0xFF}",
+					"byteValue=(byte)0xff", "bytes={(byte)0xff}",
 					// Shorts
 					"shortValue=9876", "shorts={9876}",
 					// Longs
@@ -2032,9 +2254,48 @@ class MergedAnnotationsTests {
 					// Floats
 					"floatValue=3.14f", "floats={3.14f}",
 					// Doubles
-					"doubleValue=99.999d", "doubles={99.999d}"
+					"doubleValue=99.999", "doubles={99.999}"
 				)
 				.endsWith(")");
+	}
+
+	@Test  // gh-36417
+	void toStringForSynthesizedAnnotationsWithSingleValueAttributes() {
+		MyRepeatable myRepeatable =
+				MergedAnnotation.of(MyRepeatable.class, Map.of("value", "meta")).synthesize();
+		assertSynthesized(myRepeatable);
+		assertThat(myRepeatable).asString()
+				.isEqualTo("@%s(\"meta\")", MyRepeatable.class.getCanonicalName());
+
+		ValueAttribute valueAttribute = MergedAnnotation.of(ValueAttribute.class,
+				Map.of("value", new String[] {"FromValueAttributeMeta"})).synthesize();
+		assertSynthesized(valueAttribute);
+		assertThat(valueAttribute).asString()
+				.isEqualTo("@%s({\"FromValueAttributeMeta\"})", ValueAttribute.class.getCanonicalName());
+	}
+
+	@Test  // gh-37244
+	void toStringForSynthesizedAnnotationsWithNonFiniteFloatingPointValues() {
+		Map<String, Object> attributes = Map.of(
+				"name", "test",
+				"floatValue", Float.NaN,
+				"doubleValue", Double.NaN);
+		RequestMapping mapping = MergedAnnotation.of(RequestMapping.class, attributes).synthesize();
+		assertThat(mapping).asString().contains("floatValue=0.0f/0.0f", "doubleValue=0.0/0.0");
+
+		attributes = Map.of(
+				"name", "test",
+				"floatValue", Float.POSITIVE_INFINITY,
+				"doubleValue", Double.POSITIVE_INFINITY);
+		mapping = MergedAnnotation.of(RequestMapping.class, attributes).synthesize();
+		assertThat(mapping).asString().contains("floatValue=1.0f/0.0f", "doubleValue=1.0/0.0");
+
+		attributes = Map.of(
+				"name", "test",
+				"floatValue", Float.NEGATIVE_INFINITY,
+				"doubleValue", Double.NEGATIVE_INFINITY);
+		mapping = MergedAnnotation.of(RequestMapping.class, attributes).synthesize();
+		assertThat(mapping).asString().contains("floatValue=-1.0f/0.0f", "doubleValue=-1.0/0.0");
 	}
 
 	@Test
@@ -2225,6 +2486,44 @@ class MergedAnnotationsTests {
 	@TransactionalComponent
 	@Retention(RetentionPolicy.RUNTIME)
 	@interface ComposedTransactionalComponent {
+	}
+
+	@Retention(RetentionPolicy.RUNTIME)
+	@interface PrimitiveArrays {
+
+		int[] ints() default {};
+
+		long[] longs() default {};
+
+		boolean[] booleans() default {};
+
+		char[] chars() default {};
+
+		double[] doubles() default {};
+	}
+
+	@PrimitiveArrays
+	@Retention(RetentionPolicy.RUNTIME)
+	@interface ComposedPrimitiveSingleValues {
+
+		@AliasFor(annotation = PrimitiveArrays.class, attribute = "ints")
+		int anInt() default 0;
+
+		@AliasFor(annotation = PrimitiveArrays.class, attribute = "longs")
+		long aLong() default 0L;
+
+		@AliasFor(annotation = PrimitiveArrays.class, attribute = "booleans")
+		boolean aBoolean() default false;
+
+		@AliasFor(annotation = PrimitiveArrays.class, attribute = "chars")
+		char aChar() default 'x';
+
+		@AliasFor(annotation = PrimitiveArrays.class, attribute = "doubles")
+		double aDouble() default 0.0d;
+	}
+
+	@ComposedPrimitiveSingleValues(anInt = 42, aLong = 42L, aBoolean = true, aChar = 'c', aDouble = 4.2d)
+	static class ComposedPrimitiveSingleValuesClass {
 	}
 
 	static class NonAnnotatedClass {
@@ -2771,7 +3070,7 @@ class MergedAnnotationsTests {
 		void doIt();
 	}
 
-	class TransactionalServiceImpl implements TransactionalService {
+	static class TransactionalServiceImpl implements TransactionalService {
 
 		@Override
 		public void doIt() {
@@ -3014,6 +3313,26 @@ class MergedAnnotationsTests {
 		}
 	}
 
+	interface GenericInterface<A, B> {
+
+		@Transactional
+		void processOneAndTwo(A value1, B value2);
+	}
+
+	abstract static class GenericAbstractSuperclass<C> implements GenericInterface<Long, C> {
+
+		@Override
+		public void processOneAndTwo(Long value1, C value2) {
+		}
+	}
+
+	static class GenericInterfaceImpl extends GenericAbstractSuperclass<String> {
+		// The compiler does not require us to declare a concrete
+		// processOneAndTwo(Long, String) method, and we intentionally
+		// do not declare one here.
+	}
+
+
 	@Retention(RetentionPolicy.RUNTIME)
 	@Inherited
 	@interface MyRepeatableContainer {
@@ -3214,6 +3533,24 @@ class MergedAnnotationsTests {
 	static class SecurityConfig {
 	}
 
+	/**
+	 * Meta-annotation that declares an attribute which is never mirrored or
+	 * overridden anywhere in the annotation hierarchy.
+	 */
+	@Retention(RUNTIME)
+	@interface PlainAttributeMetaAnnotation {
+		String value() default "enigma";
+	}
+
+	@PlainAttributeMetaAnnotation
+	@Retention(RUNTIME)
+	@interface ComposedPlainAttributeAnnotation {
+	}
+
+	@ComposedPlainAttributeAnnotation
+	static class ComponentWithPlainAttributeMetaAnnotation {
+	}
+
 	@Retention(RetentionPolicy.RUNTIME)
 	@Target({ ElementType.FIELD, ElementType.ANNOTATION_TYPE })
 	@interface RootAnnotation {
@@ -3236,8 +3573,7 @@ class MergedAnnotationsTests {
 	@interface DoublyComposedRootAnnotation {
 	}
 
-	class DomainType {
-
+	static class DomainType {
 		@RootAnnotation
 		Object directlyAnnotated;
 

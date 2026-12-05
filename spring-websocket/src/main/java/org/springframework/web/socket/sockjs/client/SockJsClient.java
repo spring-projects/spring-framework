@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.socket.sockjs.client;
@@ -63,10 +52,10 @@ import org.springframework.web.util.UriComponentsBuilder;
  */
 public class SockJsClient implements WebSocketClient, Lifecycle {
 
-	private static final boolean jacksonPresent = ClassUtils.isPresent(
+	private static final boolean JACKSON_PRESENT = ClassUtils.isPresent(
 			"tools.jackson.databind.ObjectMapper", SockJsClient.class.getClassLoader());
 
-	private static final boolean jackson2Present = ClassUtils.isPresent(
+	private static final boolean JACKSON_2_PRESENT = ClassUtils.isPresent(
 			"com.fasterxml.jackson.databind.ObjectMapper", SockJsClient.class.getClassLoader());
 
 	private static final Log logger = LogFactory.getLog(SockJsClient.class);
@@ -94,7 +83,7 @@ public class SockJsClient implements WebSocketClient, Lifecycle {
 	 * <p>If the list includes an {@link XhrTransport} (or more specifically an
 	 * implementation of {@link InfoReceiver}) the instance is used to initialize
 	 * the {@link #setInfoReceiver(InfoReceiver) infoReceiver} property, or
-	 * otherwise is defaulted to {@link RestTemplateXhrTransport}.
+	 * otherwise is defaulted to {@link RestClientXhrTransport}.
 	 * @param transports the (non-empty) list of transports to use
 	 */
 	@SuppressWarnings("removal")
@@ -102,10 +91,10 @@ public class SockJsClient implements WebSocketClient, Lifecycle {
 		Assert.notEmpty(transports, "No transports provided");
 		this.transports = new ArrayList<>(transports);
 		this.infoReceiver = initInfoReceiver(transports);
-		if (jacksonPresent) {
+		if (JACKSON_PRESENT) {
 			this.messageCodec = new JacksonJsonSockJsMessageCodec();
 		}
-		else if (jackson2Present) {
+		else if (JACKSON_2_PRESENT) {
 			this.messageCodec = new Jackson2SockJsMessageCodec();
 		}
 	}
@@ -116,7 +105,7 @@ public class SockJsClient implements WebSocketClient, Lifecycle {
 				return infoReceiver;
 			}
 		}
-		return new RestTemplateXhrTransport();
+		return new RestClientXhrTransport();
 	}
 
 
@@ -148,7 +137,7 @@ public class SockJsClient implements WebSocketClient, Lifecycle {
 	 * <p>If the list of transports provided to the constructor contained an
 	 * {@link XhrTransport} or an implementation of {@link InfoReceiver} that
 	 * instance would have been used to initialize this property, or otherwise
-	 * it defaults to {@link RestTemplateXhrTransport}.
+	 * it defaults to {@link RestClientXhrTransport}.
 	 * @param infoReceiver the transport to use for the SockJS "Info" request
 	 */
 	public void setInfoReceiver(InfoReceiver infoReceiver) {

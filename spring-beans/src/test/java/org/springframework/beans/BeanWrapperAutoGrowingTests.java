@@ -1,27 +1,19 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+
+import org.springframework.util.AutoPopulatingList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -87,6 +79,54 @@ class BeanWrapperAutoGrowingTests {
 		assertThat(wrapper.getPropertyValue("array[1]")).isNotNull();
 		assertThat(wrapper.getPropertyValue("array[2]")).isNotNull();
 		assertThat(wrapper.getPropertyValue("array[3]")).isNotNull();
+	}
+
+	@Test
+	void getPropertyValueAutoGrowArrayFailsAgainstLimit() {
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("array[4]"))
+				.withMessageContainingAll(
+						"Invalid property 'array[4]'",
+						"Invalid array index in property path 'array[4]'")
+				.havingCause()
+				.isExactlyInstanceOf(ArrayIndexOutOfBoundsException.class)
+				.withMessage("Index 4 out of bounds for auto-grow collection limit of 2");
+	}
+
+	@Test  // gh-37655
+	void getPropertyValueArrayFailsWithoutAutoGrow() {
+		bean.setArray(new Bean[] {new Bean()});
+		wrapper.setAutoGrowNestedPaths(false);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("array[4]"))
+				.withMessageContaining("Invalid array index in property path 'array[4]'")
+				.havingCause()
+				.isExactlyInstanceOf(ArrayIndexOutOfBoundsException.class)
+				.withMessage("Index 4 out of bounds for length 1");
+	}
+
+	@Test  // gh-37655
+	void setPropertyValueAutoGrowArrayFailsAgainstLimit() {
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.setPropertyValue("array[4]", new Bean()))
+				.withMessageContaining("Invalid array index in property path 'array[4]'")
+				.havingCause()
+				.isExactlyInstanceOf(ArrayIndexOutOfBoundsException.class)
+				.withMessage("Index 4 out of bounds for auto-grow collection limit of 2");
+	}
+
+	@Test  // gh-37655
+	void setPropertyValueArrayWithNegativeIndex() {
+		bean.setArray(new Bean[] {new Bean()});
+		wrapper.setExtractOldValueForEditor(true);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.setPropertyValue("array[-1]", new Bean()))
+				.withMessageContaining("Invalid array index in property path 'array[-1]'")
+				.havingCause()
+				.isExactlyInstanceOf(ArrayIndexOutOfBoundsException.class)
+				.withMessage("Index -1 out of bounds for length 1");
 	}
 
 	@Test
@@ -183,7 +223,118 @@ class BeanWrapperAutoGrowingTests {
 		wrapper.setAutoGrowCollectionLimit(2);
 		assertThatExceptionOfType(InvalidPropertyException.class)
 				.isThrownBy(() -> wrapper.getPropertyValue("list[4]"))
-				.withRootCauseInstanceOf(IndexOutOfBoundsException.class);
+				.withMessageContainingAll(
+						"Invalid property 'list[4]'",
+						"Invalid list index in property path 'list[4]'")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 4 out of bounds for auto-grow collection limit of 2");
+	}
+
+	@Test  // gh-37655
+	void getPropertyValueListWithNegativeIndex() {
+		bean.setList(new ArrayList<>(List.of(new Bean())));
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("list[-1]"))
+				.withMessageContaining("Invalid list index in property path 'list[-1]'")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index -1 out of bounds for length 1");
+	}
+
+	@Test  // gh-37655
+	void setPropertyValueAutoGrowListFailsAgainstLimit() {
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.setPropertyValue("list[4]", new Bean()))
+				.withMessageContaining("Invalid list index in property path 'list[4]'")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 4 out of bounds for auto-grow collection limit of 2");
+	}
+
+	@Test  // gh-37655
+	void setPropertyValueListWithNegativeIndex() {
+		bean.setList(new ArrayList<>(List.of(new Bean())));
+		wrapper.setExtractOldValueForEditor(true);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.setPropertyValue("list[-1]", new Bean()))
+				.withMessageContaining("Invalid list index in property path 'list[-1]'")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index -1 out of bounds for length 1");
+	}
+
+	@Test
+	void getPropertyValueSelfPopulatingListWorksWithinLimit() {
+		bean.setList(new SelfPopulatingList());
+		assertThat(wrapper.getPropertyValue("list[2]")).isInstanceOf(Bean.class);
+		assertThat(bean.getList())
+				.hasSize(3)
+				.allSatisfy(entry -> assertThat(entry).isInstanceOf(Bean.class));
+	}
+
+	@Test
+	void getPropertyValueSelfPopulatingListFailsAgainstLimit() {
+		bean.setList(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("list[4]"));
+	}
+
+	@Test
+	void setPropertyValueSelfPopulatingListFailsAgainstLimitForNestedPath() {
+		bean.setList(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.setPropertyValue("list[4].prop", "test"));
+	}
+
+	@Test  // gh-37634
+	void getPropertyValueSelfPopulatingRawListWorksWithinLimit() {
+		bean.setRawList(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(3);
+		assertThat(wrapper.getPropertyValue("rawList[2]")).isInstanceOf(Bean.class);
+		List<?> list = bean.getRawList();
+		assertThat(list).hasSize(3).allSatisfy(entry -> assertThat(entry).isInstanceOf(Bean.class));
+	}
+
+	@Test  // gh-37634
+	void getPropertyValueSelfPopulatingRawListFailsWithoutAutoGrow() {
+		bean.setRawList(new SelfPopulatingList());
+		wrapper.setAutoGrowNestedPaths(false);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("rawList[2]"))
+				.withMessageContaining("Invalid list index in property path 'rawList[2]'")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 2 out of bounds for length 0");
+		List<?> list = bean.getRawList();
+		assertThat(list).isEmpty();
+	}
+
+	@Test  // gh-37634
+	void getPropertyValueSelfPopulatingRawListFailsAgainstLimit() {
+		bean.setRawList(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("rawList[4]"))
+				.withMessageContaining("Invalid list index in property path 'rawList[4]'")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 4 out of bounds for auto-grow collection limit of 2");
+		List<?> list = bean.getRawList();
+		assertThat(list).isEmpty();
+	}
+
+	@Test  // gh-37634
+	@SuppressWarnings({"deprecation", "removal"})
+	void setPropertyValueAutoPopulatingRawListForNestedPath() {
+		bean.setRawList(new AutoPopulatingList<>(Bean.class));
+		wrapper.setPropertyValue("rawList[1].prop", "test");
+		List<?> list = bean.getRawList();
+		assertThat(list).hasSize(2).element(1)
+				.isInstanceOfSatisfying(Bean.class, element -> assertThat(element.getProp()).isEqualTo("test"));
 	}
 
 	@Test
@@ -201,9 +352,13 @@ class BeanWrapperAutoGrowingTests {
 	}
 
 	@Test
-	void getPropertyValueAutoGrowListNotParameterized() {
-		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
-				wrapper.getPropertyValue("listNotParameterized[0]"));
+	void getPropertyValueAutoGrowRawList() {
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("rawList[0]"))
+				.withMessageContaining("Invalid list index in property path 'rawList[0]'")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 0 out of bounds for length 0");
 	}
 
 	@Test
@@ -254,7 +409,7 @@ class BeanWrapperAutoGrowingTests {
 
 		private List<List<List<Bean>>> nestedNestedList;
 
-		private List listNotParameterized;
+		private List rawList;
 
 		private Map<String, Bean> map;
 
@@ -342,12 +497,12 @@ class BeanWrapperAutoGrowingTests {
 			this.nestedNoConstructor = nestedNoConstructor;
 		}
 
-		public List getListNotParameterized() {
-			return listNotParameterized;
+		public List getRawList() {
+			return rawList;
 		}
 
-		public void setListNotParameterized(List listNotParameterized) {
-			this.listNotParameterized = listNotParameterized;
+		public void setRawList(List rawList) {
+			this.rawList = rawList;
 		}
 
 		public Map<String, Bean> getMap() {
@@ -379,6 +534,27 @@ class BeanWrapperAutoGrowingTests {
 	public static class NestedNoDefaultConstructor {
 
 		private NestedNoDefaultConstructor() {
+		}
+	}
+
+
+	/**
+	 * A {@link List} implementation that creates elements on demand in {@link #get(int)}
+	 * instead of throwing {@link IndexOutOfBoundsException} for out-of-range indexes.
+	 *
+	 * <p>Used to verify that {@link BeanWrapperImpl} delegates to {@link List#get(int)}
+	 * for out-of-bounds indexes only if auto-growing is enabled and the index is
+	 * within the configured auto-grow limit.
+	 */
+	@SuppressWarnings("serial")
+	private static class SelfPopulatingList extends ArrayList<Bean> {
+
+		@Override
+		public Bean get(int index) {
+			while (size() <= index) {
+				add(new Bean());
+			}
+			return super.get(index);
 		}
 	}
 

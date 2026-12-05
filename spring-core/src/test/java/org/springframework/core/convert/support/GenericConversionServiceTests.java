@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.convert.support;
@@ -256,7 +245,7 @@ class GenericConversionServiceTests {
 	void interfaceToString() {
 		conversionService.addConverter(new MyBaseInterfaceToStringConverter());
 		conversionService.addConverter(new ObjectToStringConverter());
-		Object converted = conversionService.convert(new MyInterfaceImplementer(), String.class);
+		Object converted = conversionService.convert(new MyInterfaceImplementor(), String.class);
 		assertThat(converted).isEqualTo("RESULT");
 	}
 
@@ -264,7 +253,7 @@ class GenericConversionServiceTests {
 	void interfaceArrayToStringArray() {
 		conversionService.addConverter(new MyBaseInterfaceToStringConverter());
 		conversionService.addConverter(new ArrayToArrayConverter(conversionService));
-		String[] converted = conversionService.convert(new MyInterface[] {new MyInterfaceImplementer()}, String[].class);
+		String[] converted = conversionService.convert(new MyInterface[] {new MyInterfaceImplementor()}, String[].class);
 		assertThat(converted[0]).isEqualTo("RESULT");
 	}
 
@@ -272,7 +261,7 @@ class GenericConversionServiceTests {
 	void objectArrayToStringArray() {
 		conversionService.addConverter(new MyBaseInterfaceToStringConverter());
 		conversionService.addConverter(new ArrayToArrayConverter(conversionService));
-		String[] converted = conversionService.convert(new MyInterfaceImplementer[] {new MyInterfaceImplementer()}, String[].class);
+		String[] converted = conversionService.convert(new MyInterfaceImplementor[] {new MyInterfaceImplementor()}, String[].class);
 		assertThat(converted[0]).isEqualTo("RESULT");
 	}
 
@@ -335,7 +324,7 @@ class GenericConversionServiceTests {
 		TypeDescriptor sourceType = TypeDescriptor.forObject(list);
 		TypeDescriptor targetType = TypeDescriptor.valueOf(String[].class);
 		assertThat(conversionService.canConvert(sourceType, targetType)).isTrue();
-		assertThat(((String[]) conversionService.convert(list, sourceType, targetType))).isEmpty();
+		assertThat((String[]) conversionService.convert(list, sourceType, targetType)).isEmpty();
 	}
 
 	@Test
@@ -503,6 +492,20 @@ class GenericConversionServiceTests {
 		assertThat(conversionService.convert("base1", MyEnum.class)).isEqualTo(MyEnum.A);
 	}
 
+	@Test  // gh-34532
+	void canConvertToEnumDoesNotThrowForNonEnumTargetType() {
+		conversionService.addConverterFactory(new StringToEnumConverterFactory());
+		conversionService.addConverterFactory(new IntegerToEnumConverterFactory());
+
+		assertThat(conversionService.canConvert(String.class, Enum.class)).isFalse();
+		assertThat(conversionService.canConvert(Integer.class, Enum.class)).isFalse();
+
+		assertThat(conversionService.canConvert(String.class, MyEnum.class)).isTrue();
+		assertThat(conversionService.canConvert(Integer.class, MyEnum.class)).isTrue();
+		assertThat(conversionService.convert("A", MyEnum.class)).isEqualTo(MyEnum.A);
+		assertThat(conversionService.convert(0, MyEnum.class)).isEqualTo(MyEnum.A);
+	}
+
 	@Test
 	void convertNullAnnotatedStringToString() throws Exception {
 		String source = null;
@@ -573,12 +576,12 @@ class GenericConversionServiceTests {
 		List<?> aList = (List<?>) conversionService.convert(List.of("foo"),
 				TypeDescriptor.collection(List.class, TypeDescriptor.valueOf(String.class)),
 				TypeDescriptor.collection(List.class, TypeDescriptor.valueOf(ARaw.class)));
-		assertThat(aList).allMatch(e -> e instanceof ARaw);
+		assertThat(aList).allMatch(ARaw.class::isInstance);
 
 		List<?> bList = (List<?>) conversionService.convert(List.of("foo"),
 				TypeDescriptor.collection(List.class, TypeDescriptor.valueOf(String.class)),
 				TypeDescriptor.collection(List.class, TypeDescriptor.valueOf(BRaw.class)));
-		assertThat(bList).allMatch(e -> e instanceof BRaw);
+		assertThat(bList).allMatch(BRaw.class::isInstance);
 	}
 
 	@Test
@@ -631,7 +634,7 @@ class GenericConversionServiceTests {
 	}
 
 
-	private static class MyInterfaceImplementer implements MyInterface {
+	private static class MyInterfaceImplementor implements MyInterface {
 	}
 
 

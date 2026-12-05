@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.result.view.script;
@@ -42,8 +31,8 @@ import org.jspecify.annotations.Nullable;
  * </pre>
  *
  * <p><b>NOTE:</b> It is possible to use non thread-safe script engines with
- * templating libraries not designed for concurrency, like Handlebars or React running on
- * Nashorn, by setting the {@link #setSharedEngine sharedEngine} property to {@code false}.
+ * templating libraries not designed for concurrency by setting the
+ * {@link #setSharedEngine sharedEngine} property to {@code false}.
  *
  * @author Sebastien Deleuze
  * @since 5.0
@@ -143,7 +132,7 @@ public class ScriptTemplateConfigurer implements ScriptTemplateConfig {
 	 * for each request, else the same instance will be reused.
 	 * This flag should be set to {@code false} for those using non thread-safe script
 	 * engines with templating libraries not designed for
-	 * concurrency, like Handlebars or React running on Nashorn for example.
+	 * concurrency.
 	 * <p>When this flag is set to {@code false}, the script engine must be specified using
 	 * {@link #setEngineName(String)}. Using {@link #setEngine(ScriptEngine)} is not
 	 * possible because multiple instances of the script engine need to be created for

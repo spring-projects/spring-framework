@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.core;
@@ -81,21 +70,21 @@ class JdbcTemplateQueryTests {
 
 
 	@Test
-	void testQueryForList() throws Exception {
+	void queryForList() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID < 3";
 		given(this.resultSet.next()).willReturn(true, true, false);
 		given(this.resultSet.getObject(1)).willReturn(11, 12);
 		List<Map<String, Object>> li = this.template.queryForList(sql);
 		assertThat(li).as("All rows returned").hasSize(2);
-		assertThat(((Integer) li.get(0).get("age"))).as("First row is Integer").isEqualTo(11);
-		assertThat(((Integer) li.get(1).get("age"))).as("Second row is Integer").isEqualTo(12);
+		assertThat((Integer) li.get(0).get("age")).as("First row is Integer").isEqualTo(11);
+		assertThat((Integer) li.get(1).get("age")).as("Second row is Integer").isEqualTo(12);
 		verify(this.resultSet).close();
 		verify(this.statement).close();
 		verify(this.connection).close();
 	}
 
 	@Test
-	void testQueryForListWithEmptyResult() throws Exception {
+	void queryForListWithEmptyResult() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID < 3";
 		given(this.resultSet.next()).willReturn(false);
 		List<Map<String, Object>> li = this.template.queryForList(sql);
@@ -106,20 +95,20 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForListWithSingleRowAndColumn() throws Exception {
+	void queryForListWithSingleRowAndColumn() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID < 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getObject(1)).willReturn(11);
 		List<Map<String, Object>> li = this.template.queryForList(sql);
 		assertThat(li).as("All rows returned").hasSize(1);
-		assertThat(((Integer) li.get(0).get("age"))).as("First row is Integer").isEqualTo(11);
+		assertThat((Integer) li.get(0).get("age")).as("First row is Integer").isEqualTo(11);
 		verify(this.resultSet).close();
 		verify(this.statement).close();
 		verify(this.connection).close();
 	}
 
 	@Test
-	void testQueryForListWithIntegerElement() throws Exception {
+	void queryForListWithIntegerElement() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID < 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(11);
@@ -131,7 +120,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForMapWithSingleRowAndColumn() throws Exception {
+	void queryForMapWithSingleRowAndColumn() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID < 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getObject(1)).willReturn(11);
@@ -143,7 +132,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForObjectThrowsIncorrectResultSizeForMoreThanOneRow() throws Exception {
+	void queryForObjectThrowsIncorrectResultSizeForMoreThanOneRow() throws Exception {
 		String sql = "select pass from t_account where first_name='Alef'";
 		given(this.resultSet.next()).willReturn(true, true, false);
 		given(this.resultSet.getString(1)).willReturn("pass");
@@ -155,7 +144,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForObjectWithRowMapper() throws Exception {
+	void queryForObjectWithRowMapper() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(22);
@@ -167,7 +156,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForStreamWithRowMapper() throws Exception {
+	void queryForStreamWithRowMapper() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(22);
@@ -185,7 +174,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForObjectWithString() throws Exception {
+	void queryForObjectWithString() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getString(1)).willReturn("myvalue");
@@ -196,7 +185,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForObjectWithBigInteger() throws Exception {
+	void queryForObjectWithBigInteger() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getObject(1, BigInteger.class)).willReturn(new BigInteger("22"));
@@ -207,7 +196,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForObjectWithBigDecimal() throws Exception {
+	void queryForObjectWithBigDecimal() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getBigDecimal(1)).willReturn(new BigDecimal("22.5"));
@@ -218,7 +207,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForObjectWithInteger() throws Exception {
+	void queryForObjectWithInteger() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(22);
@@ -229,7 +218,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForObjectWithIntegerAndNull() throws Exception {
+	void queryForObjectWithIntegerAndNull() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(0);
@@ -241,7 +230,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForInt() throws Exception {
+	void queryForInt() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(22);
@@ -253,7 +242,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForIntPrimitive() throws Exception {
+	void queryForIntPrimitive() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(22);
@@ -265,7 +254,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForLong() throws Exception {
+	void queryForLong() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getLong(1)).willReturn(87L);
@@ -277,7 +266,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForLongPrimitive() throws Exception {
+	void queryForLongPrimitive() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = 3";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getLong(1)).willReturn(87L);
@@ -289,12 +278,12 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForListWithArgs() throws Exception {
+	void queryForListWithArgs() throws Exception {
 		doTestQueryForListWithArgs("SELECT AGE FROM CUSTMR WHERE ID < ?");
 	}
 
 	@Test
-	void testQueryForListIsNotConfusedByNamedParameterPrefix() throws Exception {
+	void queryForListIsNotConfusedByNamedParameterPrefix() throws Exception {
 		doTestQueryForListWithArgs("SELECT AGE FROM PREFIX:CUSTMR WHERE ID < ?");
 	}
 
@@ -303,8 +292,8 @@ class JdbcTemplateQueryTests {
 		given(this.resultSet.getObject(1)).willReturn(11, 12);
 		List<Map<String, Object>> li = this.template.queryForList(sql, 3);
 		assertThat(li).as("All rows returned").hasSize(2);
-		assertThat(((Integer) li.get(0).get("age"))).as("First row is Integer").isEqualTo(11);
-		assertThat(((Integer) li.get(1).get("age"))).as("Second row is Integer").isEqualTo(12);
+		assertThat((Integer) li.get(0).get("age")).as("First row is Integer").isEqualTo(11);
+		assertThat((Integer) li.get(1).get("age")).as("Second row is Integer").isEqualTo(12);
 		verify(this.preparedStatement).setObject(1, 3);
 		verify(this.resultSet).close();
 		verify(this.preparedStatement).close();
@@ -312,7 +301,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForListWithArgsAndEmptyResult() throws Exception {
+	void queryForListWithArgsAndEmptyResult() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID < ?";
 		given(this.resultSet.next()).willReturn(false);
 		List<Map<String, Object>> li = this.template.queryForList(sql, 3);
@@ -324,13 +313,13 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForListWithArgsAndSingleRowAndColumn() throws Exception {
+	void queryForListWithArgsAndSingleRowAndColumn() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID < ?";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getObject(1)).willReturn(11);
 		List<Map<String, Object>> li = this.template.queryForList(sql, 3);
 		assertThat(li).as("All rows returned").hasSize(1);
-		assertThat(((Integer) li.get(0).get("age"))).as("First row is Integer").isEqualTo(11);
+		assertThat((Integer) li.get(0).get("age")).as("First row is Integer").isEqualTo(11);
 		verify(this.preparedStatement).setObject(1, 3);
 		verify(this.resultSet).close();
 		verify(this.preparedStatement).close();
@@ -338,7 +327,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForListWithArgsAndIntegerElementAndSingleRowAndColumn() throws Exception {
+	void queryForListWithArgsAndIntegerElementAndSingleRowAndColumn() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID < ?";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(11);
@@ -351,12 +340,12 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForMapWithArgsAndSingleRowAndColumn() throws Exception {
+	void queryForMapWithArgsAndSingleRowAndColumn() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID < ?";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getObject(1)).willReturn(11);
 		Map<String, Object> map = this.template.queryForMap(sql, 3);
-		assertThat(((Integer) map.get("age"))).as("Row is Integer").isEqualTo(11);
+		assertThat((Integer) map.get("age")).as("Row is Integer").isEqualTo(11);
 		verify(this.preparedStatement).setObject(1, 3);
 		verify(this.resultSet).close();
 		verify(this.preparedStatement).close();
@@ -364,7 +353,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForObjectWithArgsAndRowMapper() throws Exception {
+	void queryForObjectWithArgsAndRowMapper() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = ?";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(22);
@@ -377,7 +366,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForStreamWithArgsAndRowMapper() throws Exception {
+	void queryForStreamWithArgsAndRowMapper() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = ?";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(22);
@@ -396,7 +385,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForObjectWithArgsAndInteger() throws Exception {
+	void queryForObjectWithArgsAndInteger() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = ?";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(22);
@@ -409,7 +398,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForIntWithArgs() throws Exception {
+	void queryForIntWithArgs() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = ?";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getInt(1)).willReturn(22);
@@ -422,7 +411,7 @@ class JdbcTemplateQueryTests {
 	}
 
 	@Test
-	void testQueryForLongWithArgs() throws Exception {
+	void queryForLongWithArgs() throws Exception {
 		String sql = "SELECT AGE FROM CUSTMR WHERE ID = ?";
 		given(this.resultSet.next()).willReturn(true, false);
 		given(this.resultSet.getLong(1)).willReturn(87L);

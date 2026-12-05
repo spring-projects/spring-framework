@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.server.reactive.observation;
@@ -20,6 +9,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 
+import io.micrometer.observation.transport.Propagator;
 import io.micrometer.observation.transport.RequestReplyReceiverContext;
 import org.jspecify.annotations.Nullable;
 
@@ -46,6 +36,11 @@ public class ServerRequestObservationContext extends RequestReplyReceiverContext
 	 */
 	public static final String CURRENT_OBSERVATION_CONTEXT_ATTRIBUTE = ServerRequestObservationContext.class.getName();
 
+	// Same name as ExceptionHandlingWebHandler.HANDLED_WEB_EXCEPTION, which
+	// cannot be referenced from here without creating a package cycle.
+	private static final String HANDLED_EXCEPTION_ATTRIBUTE = "ExceptionHandlingWebHandler.handledException";
+
+	private static final HeaderGetter GETTER = new HeaderGetter();
 
 	private final Map<String, Object> attributes;
 
@@ -63,7 +58,7 @@ public class ServerRequestObservationContext extends RequestReplyReceiverContext
 	public ServerRequestObservationContext(
 			ServerHttpRequest request, ServerHttpResponse response, Map<String, Object> attributes) {
 
-		super((req, key) -> req.getHeaders().getFirst(key));
+		super(GETTER);
 		setCarrier(request);
 		setResponse(response);
 		this.attributes = Collections.unmodifiableMap(attributes);
@@ -127,6 +122,35 @@ public class ServerRequestObservationContext extends RequestReplyReceiverContext
 	public static Optional<ServerRequestObservationContext> findCurrent(Map<String, Object> attributes) {
 		return Optional.ofNullable(
 				(ServerRequestObservationContext) attributes.get(CURRENT_OBSERVATION_CONTEXT_ATTRIBUTE));
+	}
+
+	/**
+	 * Record an exception that was handled by the web framework or the
+	 * application on the observation for the current exchange. The exception
+	 * is reported to the {@link io.micrometer.observation.Observation} when the
+	 * exchange completes, so that all handlers, including tracing, are notified.
+	 * <p>This has no effect if there is no observation for the exchange.
+	 * @param attributes the current exchange attributes
+	 * @param error the handled exception
+	 * @since 7.1
+	 */
+	public static void recordHandledException(Map<String, Object> attributes, Throwable error) {
+		if (findCurrent(attributes).isPresent()) {
+			attributes.put(HANDLED_EXCEPTION_ATTRIBUTE, error);
+		}
+	}
+
+	static final class HeaderGetter implements Propagator.Getter<ServerHttpRequest> {
+
+		@Override
+		public @Nullable String get(ServerHttpRequest carrier, String key) {
+			return carrier.getHeaders().getFirst(key);
+		}
+
+		@Override
+		public Iterable<String> getAll(ServerHttpRequest carrier, String key) {
+			return carrier.getHeaders().getOrEmpty(key);
+		}
 	}
 
 }

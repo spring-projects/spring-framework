@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -19,7 +8,6 @@ package org.springframework.web.servlet.mvc.method.annotation;
 import java.io.IOException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -154,7 +142,7 @@ public class HttpEntityMethodProcessor extends AbstractMessageConverterMethodPro
 					"' in method " + parameter.getMethod() + " is not parameterized");
 		}
 
-		Object body = readWithMessageConverters(webRequest, parameter, paramType);
+		Object body = readWithMessageConverters(inputMessage, parameter, paramType);
 		if (RequestEntity.class == parameter.getParameterType()) {
 			return new RequestEntity<>(body, inputMessage.getHeaders(),
 					inputMessage.getMethod(), inputMessage.getURI());
@@ -207,10 +195,6 @@ public class HttpEntityMethodProcessor extends AbstractMessageConverterMethodPro
 		}
 
 		if (httpEntity.getBody() instanceof ProblemDetail detail) {
-			if (detail.getInstance() == null) {
-				URI path = URI.create(inputMessage.getServletRequest().getRequestURI());
-				detail.setInstance(path);
-			}
 			if (logger.isWarnEnabled() && httpEntity instanceof ResponseEntity<?> responseEntity) {
 				if (responseEntity.getStatusCode().value() != detail.getStatus()) {
 					logger.warn(returnType.getExecutable().toGenericString() +
@@ -219,7 +203,7 @@ public class HttpEntityMethodProcessor extends AbstractMessageConverterMethodPro
 				}
 			}
 			invokeErrorResponseInterceptors(
-					detail, (returnValue instanceof ErrorResponse response ? response : null));
+					detail, (returnValue instanceof ErrorResponse response ? response : null), inputMessage);
 		}
 
 		HttpHeaders outputHeaders = outputMessage.getHeaders();
@@ -229,13 +213,22 @@ public class HttpEntityMethodProcessor extends AbstractMessageConverterMethodPro
 				if (HttpHeaders.VARY.equals(key) && outputHeaders.containsHeader(HttpHeaders.VARY)) {
 					List<String> values = getVaryRequestHeadersToAdd(outputHeaders, entityHeaders);
 					if (!values.isEmpty()) {
-						outputHeaders.setVary(values);
+						outputHeaders.addAll(HttpHeaders.VARY, values);
 					}
 				}
 				else {
 					outputHeaders.put(key, value);
 				}
 			});
+		}
+
+		if (httpEntity.getBody() instanceof ProblemDetail detail && !entityHeaders.containsHeader(HttpHeaders.CONTENT_TYPE)) {
+			HttpStatusCode status = (httpEntity instanceof ResponseEntity<?> responseEntity ?
+					responseEntity.getStatusCode() : HttpStatusCode.valueOf(detail.getStatus()));
+			ErrorResponse errorResponse = (returnValue instanceof ErrorResponse response ? response : null);
+			if (resolveErrorView(detail, errorResponse, status, mavContainer, webRequest)) {
+				return;
+			}
 		}
 
 		if (httpEntity instanceof ResponseEntity<?> responseEntity) {

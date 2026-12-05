@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.annotation;
@@ -29,12 +18,14 @@ import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.core.annotation.MergedAnnotations.Search;
 import org.springframework.core.annotation.MergedAnnotations.SearchStrategy;
+import org.springframework.core.annotation.subpackage.PackagePrivateMethodOverridingSubclass;
+import org.springframework.core.annotation.subpackage.PackagePrivateMethodSuperclass;
+import org.springframework.core.annotation.subpackage.PublicMethodOverridingSubclass;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.ReflectionUtils;
 
@@ -45,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * @author Phillip Webb
  * @author Sam Brannen
+ * @author Chengang Guan
  */
 class AnnotationsScannerTests {
 
@@ -328,6 +320,18 @@ class AnnotationsScannerTests {
 	}
 
 	@Test
+	void superclassStrategyOnMethodWithStaticMethodDoesNotScanSuperclassStaticMethod() {
+		Method source = methodFrom(StaticMethodChild.class);
+		assertThat(scan(source, SearchStrategy.SUPERCLASS)).isEmpty();
+	}
+
+	@Test
+	void superclassStrategyOnAnnotatedStaticMethodScansOnlyDeclaredAnnotations() {
+		Method source = methodFrom(AnnotatedStaticMethodChild.class);
+		assertThat(scan(source, SearchStrategy.SUPERCLASS)).containsExactly("0:TestAnnotation3");
+	}
+
+	@Test
 	void typeHierarchyStrategyOnMethodWhenNotAnnotatedScansNone() {
 		Method source = methodFrom(WithNoAnnotations.class);
 		assertThat(scan(source, SearchStrategy.TYPE_HIERARCHY)).isEmpty();
@@ -465,18 +469,48 @@ class AnnotationsScannerTests {
 	}
 
 	@Test
+	void typeHierarchyStrategyOnMethodWithStaticMethodDoesNotScanSuperclassOrInterfaceStaticMethod() {
+		Method source = methodFrom(StaticMethodChild.class);
+		assertThat(scan(source, SearchStrategy.TYPE_HIERARCHY)).isEmpty();
+	}
+
+	@Test
+	void typeHierarchyStrategyOnAnnotatedStaticMethodScansOnlyDeclaredAnnotations() {
+		Method source = methodFrom(AnnotatedStaticMethodChild.class);
+		assertThat(scan(source, SearchStrategy.TYPE_HIERARCHY)).containsExactly("0:TestAnnotation3");
+	}
+
+	@Test  // gh-37408
+	void typeHierarchyStrategyOnMethodDoesNotScanPackagePrivateMethodInDifferentPackage() {
+		Method source = ReflectionUtils.findMethod(PackagePrivateMethodChild.class, "process", String.class);
+		assertThat(scan(source, SearchStrategy.TYPE_HIERARCHY)).isEmpty();
+	}
+
+	@Test  // gh-37408
+	void typeHierarchyStrategyOnMethodScansPackagePrivateMethodInDifferentPackageOverriddenTransitively() {
+		Method source = ReflectionUtils.findMethod(PublicMethodOverridingChild.class, "process", String.class);
+		assertThat(scan(source, SearchStrategy.TYPE_HIERARCHY)).containsExactly("1:Marker");
+	}
+
+	@Test  // gh-37408
+	void typeHierarchyStrategyOnMethodDoesNotScanPackagePrivateMethodInDifferentPackageViaPackagePrivateOverride() {
+		Method source = ReflectionUtils.findMethod(PackagePrivateMethodOverridingChild.class, "process", String.class);
+		assertThat(scan(source, SearchStrategy.TYPE_HIERARCHY)).isEmpty();
+	}
+
+	@Test
 	void scanWhenProcessorReturnsFromDoWithAggregateExitsEarly() {
 		String result = scan(this, WithSingleSuperclass.class, SearchStrategy.TYPE_HIERARCHY,
 				new AnnotationsProcessor<Object, String>() {
 
 					@Override
-					public @NonNull String doWithAggregate(Object context, int aggregateIndex) {
+					public String doWithAggregate(Object context, int aggregateIndex) {
 						return "";
 					}
 
 					@Override
-					public @NonNull String doWithAnnotations(Object context, int aggregateIndex,
-							@Nullable Object source, @Nullable Annotation @Nullable [] annotations) {
+					public String doWithAnnotations(Object context, int aggregateIndex,
+							@Nullable Object source, @Nullable Annotation[] annotations) {
 						throw new IllegalStateException("Should not call");
 					}
 
@@ -502,13 +536,13 @@ class AnnotationsScannerTests {
 				new AnnotationsProcessor<Object, String>() {
 
 					@Override
-					public @NonNull String doWithAnnotations(Object context, int aggregateIndex,
-							@Nullable Object source, @Nullable Annotation @Nullable [] annotations) {
+					public String doWithAnnotations(Object context, int aggregateIndex,
+							@Nullable Object source, @Nullable Annotation[] annotations) {
 						return "K";
 					}
 
 					@Override
-					public @NonNull String finish(@Nullable String result) {
+					public String finish(@Nullable String result) {
 						return "O" + result;
 					}
 
@@ -839,6 +873,58 @@ class AnnotationsScannerTests {
 
 		@TestAnnotation2
 		void method(T argument);
+	}
+
+	static class StaticMethodSuperClass {
+
+		@TestAnnotation1
+		public static void method() {
+		}
+	}
+
+	interface StaticMethodInterface {
+
+		@TestAnnotation2
+		static void method() {
+		}
+	}
+
+	static class StaticMethodChild
+			extends StaticMethodSuperClass implements StaticMethodInterface {
+
+		public static void method() {
+		}
+	}
+
+	static class AnnotatedStaticMethodChild
+			extends StaticMethodSuperClass implements StaticMethodInterface {
+
+		@TestAnnotation3
+		public static void method() {
+		}
+	}
+
+	static class PackagePrivateMethodChild extends PackagePrivateMethodSuperclass {
+
+		// Does not override PackagePrivateMethodSuperclass.process(String).
+		public void process(String value) {
+		}
+	}
+
+	static class PublicMethodOverridingChild extends PublicMethodOverridingSubclass {
+
+		// Overrides PackagePrivateMethodSuperclass.process(String) transitively.
+		@Override
+		public void process(String value) {
+		}
+	}
+
+	static class PackagePrivateMethodOverridingChild extends PackagePrivateMethodOverridingSubclass {
+
+		// Overrides neither PackagePrivateMethodOverridingSubclass.process(String)
+		// nor PackagePrivateMethodSuperclass.process(String).
+		public void process(String value) {
+		}
 	}
 
 }

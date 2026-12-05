@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.annotation;
@@ -26,8 +15,10 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.MessageSourceAware;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.filter.ServerHttpObservationFilter;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.handler.AbstractHandlerExceptionResolver;
@@ -46,6 +37,9 @@ import org.springframework.web.servlet.handler.AbstractHandlerExceptionResolver;
  * attribute overrides for {@code @ResponseStatus} in custom composed annotations.
  *
  * <p>As of 5.0 this resolver also supports {@link ResponseStatusException}.
+ *
+ * <p>As of 7.1, exceptions resolved to a 5xx server error status are recorded
+ * as the error of the current HTTP server observation, if any.
  *
  * @author Arjen Poutsma
  * @author Rossen Stoyanchev
@@ -71,12 +65,16 @@ public class ResponseStatusExceptionResolver extends AbstractHandlerExceptionRes
 
 		try {
 			if (ex instanceof ResponseStatusException rse) {
-				return resolveResponseStatusException(rse, request, response, handler);
+				ModelAndView mav = resolveResponseStatusException(rse, request, response, handler);
+				recordServerError(rse.getStatusCode(), ex, request);
+				return mav;
 			}
 
 			ResponseStatus status = AnnotatedElementUtils.findMergedAnnotation(ex.getClass(), ResponseStatus.class);
 			if (status != null) {
-				return resolveResponseStatus(status, request, response, handler, ex);
+				ModelAndView mav = resolveResponseStatus(status, request, response, handler, ex);
+				recordServerError(status.code(), ex, request);
+				return mav;
 			}
 
 			if (ex.getCause() instanceof Exception cause) {
@@ -89,6 +87,12 @@ public class ResponseStatusExceptionResolver extends AbstractHandlerExceptionRes
 			}
 		}
 		return null;
+	}
+
+	private void recordServerError(HttpStatusCode statusCode, Exception ex, HttpServletRequest request) {
+		if (statusCode.is5xxServerError()) {
+			ServerHttpObservationFilter.recordHandledException(request, ex);
+		}
 	}
 
 	/**

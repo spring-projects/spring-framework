@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.validation;
@@ -21,21 +10,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.validation.constraints.NotNull;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.beans.BeanInstantiationException;
+import org.springframework.beans.ConfigurablePropertyAccessor;
 import org.springframework.core.ResolvableType;
 import org.springframework.format.support.DefaultFormattingConversionService;
 import org.springframework.util.Assert;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
  * Tests for {@link DataBinder} with constructor binding.
  *
  * @author Rossen Stoyanchev
+ * @author Sam Brannen
  */
 class DataBinderConstructTests {
 
@@ -158,6 +152,27 @@ class DataBinderConstructTests {
 		assertThat(map.get("c").param1()).isEqualTo("value3");
 	}
 
+	@Test  // gh-37019
+	void dataClassWithMapBindingConstructsValueOncePerKey() {
+		CountingRecord.constructorCallCount.set(0);
+		MapValueResolver valueResolver = new MapValueResolver(Map.of(
+				"countingMap[a].param1", "value1", "countingMap[a].param2", "value2",
+				"countingMap[b].param1", "value3", "countingMap[b].param2", "value4"));
+
+		DataBinder binder = initDataBinder(CountingMapRecord.class);
+		binder.construct(valueResolver);
+
+		CountingMapRecord target = getTarget(binder);
+		Map<String, CountingRecord> map = target.countingMap();
+
+		assertThat(map).hasSize(2);
+		assertThat(map.get("a").param1()).isEqualTo("value1");
+		assertThat(map.get("a").param2()).isEqualTo("value2");
+		assertThat(map.get("b").param1()).isEqualTo("value3");
+		assertThat(map.get("b").param2()).isEqualTo("value4");
+		assertThat(CountingRecord.constructorCallCount).hasValue(2);
+	}
+
 	@Test
 	void dataClassWithArrayBinding() {
 		MapValueResolver valueResolver = new MapValueResolver(Map.of(
@@ -249,6 +264,182 @@ class DataBinderConstructTests {
 		assertThat(target.integerMapList().get(1)).containsOnly(Map.entry("a", 3), Map.entry("b", 4));
 	}
 
+	@Test  // gh-37252
+	void maxNestedPathDepth() {
+		DataBinder binder = initDataBinder(NodeRecord.class);
+		binder.setMaxNestedPathDepth(2);
+
+		// depth == max
+		binder.construct(new MapValueResolver(Map.of("next.next.value", "enigma")));
+		NodeRecord target = getTarget(binder);
+		assertThat(target.next().next().value()).isEqualTo("enigma");
+
+		// depth > max
+		DataBinder tooDeep = initDataBinder(NodeRecord.class);
+		tooDeep.setMaxNestedPathDepth(2);
+		assertThatExceptionOfType(BeanInstantiationException.class)
+				.isThrownBy(() -> tooDeep.construct(new MapValueResolver(Map.of("next.next.next.value", "enigma"))))
+				.withMessage("Failed to instantiate [%s]: Nesting depth of property path '%s' " +
+						"exceeds the maximum of %d", NodeRecord.class.getName(), "next.next.next", 2);
+	}
+
+	@Test  // gh-37252
+	void maxNestedPathDepthProtectsAgainstStackOverflow() {
+		DataBinder binder = initDataBinder(NodeRecord.class);
+
+		String propertyPath = "next.".repeat(100_000) + "value";
+		int maxDepth = ConfigurablePropertyAccessor.DEFAULT_MAX_NESTED_PATH_DEPTH;
+		String tooDeepPath = "next.".repeat(maxDepth) + "next";
+		assertThatExceptionOfType(BeanInstantiationException.class)
+				.isThrownBy(() -> binder.construct(new MapValueResolver(Map.of(propertyPath, "enigma"))))
+				.withMessage("Failed to instantiate [%s]: Nesting depth of property path '%s' " +
+						"exceeds the maximum of %d", NodeRecord.class.getName(), tooDeepPath, maxDepth);
+	}
+
+	@Test  // gh-37640
+	void listBindingWithinDefaultAutoGrowCollectionLimit() {
+		MapValueResolver valueResolver = new MapValueResolver(Map.of("integerList[255]", "1"));
+
+		DataBinder binder = initDataBinder(IntegerListRecord.class);
+		binder.construct(valueResolver);
+
+		IntegerListRecord target = getTarget(binder);
+		assertThat(target.integerList()).hasSize(256).element(255).isEqualTo(1);
+	}
+
+	@Test  // gh-37640
+	void listBindingBeyondDefaultAutoGrowCollectionLimit() {
+		MapValueResolver valueResolver = new MapValueResolver(Map.of("integerList[256]", "1"));
+
+		DataBinder binder = initDataBinder(IntegerListRecord.class);
+
+		assertThatExceptionOfType(BeanInstantiationException.class)
+				.isThrownBy(() -> binder.construct(valueResolver))
+				.withMessage("Failed to instantiate [%s]: Invalid list index in property path '%s'",
+						IntegerListRecord.class.getName(), "integerList[256]")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 256 out of bounds for auto-grow collection limit of 256");
+	}
+
+	@Test  // gh-37654
+	void listBindingWithMultipleIndexesBeyondDefaultAutoGrowCollectionLimit() {
+		MapValueResolver valueResolver =
+				new MapValueResolver(Map.of("integerList[0]", "1", "integerList[256]", "2"));
+
+		DataBinder binder = initDataBinder(IntegerListRecord.class);
+
+		assertThatExceptionOfType(BeanInstantiationException.class)
+				.isThrownBy(() -> binder.construct(valueResolver))
+				.withMessage("Failed to instantiate [%s]: Invalid list index in property path '%s'",
+						IntegerListRecord.class.getName(), "integerList[256]")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 256 out of bounds for auto-grow collection limit of 256");
+	}
+
+	@Test  // gh-37640
+	void listBindingWithinCustomAutoGrowCollectionLimit() {
+		MapValueResolver valueResolver = new MapValueResolver(Map.of("integerList[299]", "1"));
+
+		DataBinder binder = initDataBinder(IntegerListRecord.class);
+		binder.setAutoGrowCollectionLimit(300);
+		binder.construct(valueResolver);
+
+		IntegerListRecord target = getTarget(binder);
+		assertThat(target.integerList()).hasSize(300).element(299).isEqualTo(1);
+	}
+
+	@Test  // gh-37640
+	void listBindingBeyondCustomAutoGrowCollectionLimit() {
+		MapValueResolver valueResolver = new MapValueResolver(Map.of("integerList[10]", "1"));
+
+		DataBinder binder = initDataBinder(IntegerListRecord.class);
+		binder.setAutoGrowCollectionLimit(10);
+
+		assertThatExceptionOfType(BeanInstantiationException.class)
+				.isThrownBy(() -> binder.construct(valueResolver))
+				.withMessage("Failed to instantiate [%s]: Invalid list index in property path '%s'",
+						IntegerListRecord.class.getName(), "integerList[10]")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 10 out of bounds for auto-grow collection limit of 10");
+	}
+
+	@Test  // gh-37640
+	void arrayBindingWithinDefaultAutoGrowCollectionLimit() {
+		MapValueResolver valueResolver = new MapValueResolver(Map.of("integerArray[255]", "1"));
+
+		DataBinder binder = initDataBinder(IntegerArrayRecord.class);
+		binder.construct(valueResolver);
+
+		IntegerArrayRecord target = getTarget(binder);
+		assertThat(target.integerArray()).hasSize(256);
+		assertThat(target.integerArray()[255]).isEqualTo(1);
+	}
+
+	@Test  // gh-37640
+	void arrayBindingBeyondDefaultAutoGrowCollectionLimit() {
+		MapValueResolver valueResolver = new MapValueResolver(Map.of("integerArray[256]", "1"));
+
+		DataBinder binder = initDataBinder(IntegerArrayRecord.class);
+
+		assertThatExceptionOfType(BeanInstantiationException.class)
+				.isThrownBy(() -> binder.construct(valueResolver))
+				.withMessage("Failed to instantiate [%s]: Invalid array index in property path '%s'",
+						IntegerArrayRecord.class.getName(), "integerArray[256]")
+				.havingCause()
+				.isExactlyInstanceOf(ArrayIndexOutOfBoundsException.class)
+				.withMessage("Index 256 out of bounds for auto-grow collection limit of 256");
+	}
+
+	@Test  // gh-37640
+	void nestedListBindingBeyondDefaultAutoGrowCollectionLimit() {
+		MapValueResolver valueResolver = new MapValueResolver(Map.of("integerListMap[a][256]", "1"));
+
+		DataBinder binder = initDataBinder(IntegerListMapRecord.class);
+
+		assertThatExceptionOfType(BeanInstantiationException.class)
+				.isThrownBy(() -> binder.construct(valueResolver))
+				.withMessage("Failed to instantiate [%s]: Invalid list index in property path '%s'",
+						IntegerListMapRecord.class.getName(), "integerListMap[a][256]")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 256 out of bounds for auto-grow collection limit of 256");
+	}
+
+	@Test  // gh-37654
+	void nestedObjectListBindingBeyondDefaultAutoGrowCollectionLimit() {
+		MapValueResolver valueResolver = new MapValueResolver(Map.of("nested.integerList[256]", "1"));
+
+		DataBinder binder = initDataBinder(NestedIntegerListRecord.class);
+
+		assertThatExceptionOfType(BeanInstantiationException.class)
+				.isThrownBy(() -> binder.construct(valueResolver))
+				.withMessage("Failed to instantiate [%s]: Invalid list index in property path '%s'",
+						IntegerListRecord.class.getName(), "nested.integerList[256]")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 256 out of bounds for auto-grow collection limit of 256");
+	}
+
+	@Test  // gh-37640
+	void autoGrowCollectionLimitAppliesRegardlessOfAutoGrowNestedPaths() {
+		MapValueResolver valueResolver = new MapValueResolver(Map.of("integerList[10]", "1"));
+
+		DataBinder binder = initDataBinder(IntegerListRecord.class);
+		binder.setAutoGrowNestedPaths(false);
+		binder.setAutoGrowCollectionLimit(10);
+
+		assertThatExceptionOfType(BeanInstantiationException.class)
+				.isThrownBy(() -> binder.construct(valueResolver))
+				.withMessage("Failed to instantiate [%s]: Invalid list index in property path '%s'",
+						IntegerListRecord.class.getName(), "integerList[10]")
+				.havingCause()
+				.isExactlyInstanceOf(IndexOutOfBoundsException.class)
+				.withMessage("Index 10 out of bounds for auto-grow collection limit of 10");
+	}
+
 
 	@SuppressWarnings("SameParameterValue")
 	private static DataBinder initDataBinder(Class<?> targetType) {
@@ -319,6 +510,14 @@ class DataBinderConstructTests {
 	}
 
 
+	/**
+	 * A self-referential record, for which the nesting depth of a property path is
+	 * bounded by the supplied input rather than by the structure of the type.
+	 */
+	private record NodeRecord(@Nullable NodeRecord next, @Nullable String value) {
+	}
+
+
 	private record DataClassListRecord(List<DataClass> dataClassList) {
 	}
 
@@ -327,11 +526,29 @@ class DataBinderConstructTests {
 	}
 
 
+	record CountingRecord(String param1, String param2) {
+
+		static final AtomicInteger constructorCallCount = new AtomicInteger();
+
+		CountingRecord {
+			constructorCallCount.incrementAndGet();
+		}
+	}
+
+
+	private record CountingMapRecord(Map<String, CountingRecord> countingMap) {
+	}
+
+
 	private record DataClassArrayRecord(DataClass[] dataClassArray) {
 	}
 
 
 	private record IntegerListRecord(List<Integer> integerList) {
+	}
+
+
+	private record NestedIntegerListRecord(IntegerListRecord nested) {
 	}
 
 

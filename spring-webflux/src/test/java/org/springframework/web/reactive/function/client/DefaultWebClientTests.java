@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.client;
@@ -61,7 +50,7 @@ import static org.mockito.Mockito.when;
  * @author Brian Clozel
  */
 @MockitoSettings(strictness = Strictness.LENIENT)
-public class DefaultWebClientTests {
+class DefaultWebClientTests {
 
 	@Mock
 	private ExchangeFunction exchangeFunction;
@@ -104,7 +93,7 @@ public class DefaultWebClientTests {
 	}
 
 	@Test // gh-22705
-	public void uriBuilderWithUriTemplate() {
+	void uriBuilderWithUriTemplate() {
 		this.builder.build().get()
 				.uri("/path/{id}", builder -> builder.queryParam("q", "12").build("identifier"))
 				.retrieve().bodyToMono(Void.class).block(Duration.ofSeconds(10));
@@ -281,6 +270,26 @@ public class DefaultWebClientTests {
 	}
 
 	@Test
+	void mutateDoesNotShareDefaultHeaderAndCookieValues() {
+		WebClient client = this.builder
+				.defaultHeaders(headers -> headers.add("foo", "bar"))
+				.defaultCookie("foo", "bar")
+				.build();
+
+		client.mutate()
+				.defaultHeaders(headers -> headers.add("foo", "baz"))
+				.defaultCookie("foo", "baz")
+				.build();
+
+		client.mutate().build().get().uri("/path")
+				.retrieve().bodyToMono(Void.class).block(Duration.ofSeconds(10));
+
+		ClientRequest request = verifyAndGetRequest();
+		assertThat(request.headers().get("foo")).containsExactly("bar");
+		assertThat(request.cookies().get("foo")).containsExactly("bar");
+	}
+
+	@Test
 	void cloneBuilder() {
 		Consumer<ClientCodecConfigurer> codecsConfig = c -> {};
 		ExchangeFunction exchangeFunction = request -> Mono.empty();
@@ -404,7 +413,7 @@ public class DefaultWebClientTests {
 	}
 
 	@Test // gh-23880
-	public void onStatusHandlersOrderIsPreserved() {
+	void onStatusHandlersOrderIsPreserved() {
 
 		ClientResponse response = ClientResponse.create(HttpStatus.BAD_REQUEST).build();
 		given(exchangeFunction.exchange(any())).willReturn(Mono.just(response));
@@ -454,7 +463,7 @@ public class DefaultWebClientTests {
 	}
 
 	@Test // gh-23880
-	public void onStatusHandlersDefaultHandlerIsLast() {
+	void onStatusHandlersDefaultHandlerIsLast() {
 
 		ClientResponse response = ClientResponse.create(HttpStatus.BAD_REQUEST).build();
 		given(exchangeFunction.exchange(any())).willReturn(Mono.just(response));
@@ -479,7 +488,7 @@ public class DefaultWebClientTests {
 	}
 
 	@Test // gh-26069
-	public void onStatusHandlersApplyForToEntityMethods() {
+	void onStatusHandlersApplyForToEntityMethods() {
 
 		ClientResponse response = ClientResponse.create(HttpStatus.BAD_REQUEST).build();
 		given(exchangeFunction.exchange(any())).willReturn(Mono.just(response));

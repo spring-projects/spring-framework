@@ -1,21 +1,11 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.scheduling.concurrent;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.concurrent.CountDownLatch;
@@ -140,6 +130,54 @@ class SimpleAsyncTaskSchedulerTests extends AbstractSchedulingTaskExecutorTests 
 		Object result = future.get(1000, TimeUnit.MILLISECONDS);
 		await(errorHandler);
 		assertThat(result).isNull();
+		assertThat(errorHandler.lastError).isNotNull();
+		assertThat(taskRun.get()).isTrue();
+	}
+
+	@Test
+	void scheduleFixedRateTask() throws Exception {
+		TestTask task = new TestTask(this.testName, 1);
+		Future<?> future = scheduler.scheduleAtFixedRate(task, Duration.ofSeconds(1));
+		Thread.sleep(100);
+		future.cancel(true);
+		await(task);
+		assertThat(taskRun.get()).isTrue();
+		assertThreadNamePrefix(task);
+	}
+
+	@Test
+	void scheduleFixedRateTaskWithErrorHandler() throws Exception {
+		TestTask task = new TestTask(this.testName, 0);
+		TestErrorHandler errorHandler = new TestErrorHandler(1);
+		scheduler.setErrorHandler(errorHandler);
+		Future<?> future = scheduler.scheduleAtFixedRate(task, Duration.ofSeconds(1));
+		Thread.sleep(100);
+		future.cancel(true);
+		await(errorHandler);
+		assertThat(errorHandler.lastError).isNotNull();
+		assertThat(taskRun.get()).isTrue();
+	}
+
+	@Test
+	void scheduleFixedDelayTask() throws Exception {
+		TestTask task = new TestTask(this.testName, 1);
+		Future<?> future = scheduler.scheduleWithFixedDelay(task, Duration.ofSeconds(1));
+		Thread.sleep(100);
+		future.cancel(true);
+		await(task);
+		assertThat(taskRun.get()).isTrue();
+		assertThreadNamePrefix(task);
+	}
+
+	@Test
+	void scheduleFixedDelayTaskWithErrorHandler() throws Exception {
+		TestTask task = new TestTask(this.testName, 0);
+		TestErrorHandler errorHandler = new TestErrorHandler(1);
+		scheduler.setErrorHandler(errorHandler);
+		Future<?> future = scheduler.scheduleWithFixedDelay(task, Duration.ofSeconds(1));
+		Thread.sleep(100);
+		future.cancel(true);
+		await(errorHandler);
 		assertThat(errorHandler.lastError).isNotNull();
 		assertThat(taskRun.get()).isTrue();
 	}

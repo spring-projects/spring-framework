@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.client;
@@ -297,6 +286,7 @@ public class WebClientResponseException extends WebClientException {
 	 * Create {@code WebClientResponseException} or an HTTP status specific subclass.
 	 * @since 6.0
 	 */
+	@SuppressWarnings("deprecation")
 	public static WebClientResponseException create(
 			HttpStatusCode statusCode, String statusText, HttpHeaders headers,
 			byte[] body, @Nullable Charset charset, @Nullable HttpRequest request) {
@@ -311,8 +301,10 @@ public class WebClientResponseException extends WebClientException {
 				case NOT_ACCEPTABLE -> new WebClientResponseException.NotAcceptable(statusText, headers, body, charset, request);
 				case CONFLICT -> new WebClientResponseException.Conflict(statusText, headers, body, charset, request);
 				case GONE -> new WebClientResponseException.Gone(statusText, headers, body, charset, request);
+				case PRECONDITION_FAILED -> new WebClientResponseException.PreconditionFailed(statusText, headers, body, charset, request);
 				case UNSUPPORTED_MEDIA_TYPE -> new WebClientResponseException.UnsupportedMediaType(statusText, headers, body, charset, request);
 				case TOO_MANY_REQUESTS -> new WebClientResponseException.TooManyRequests(statusText, headers, body, charset, request);
+				case UNPROCESSABLE_CONTENT -> new WebClientResponseException.UnprocessableContent(statusText, headers, body, charset, request);
 				case UNPROCESSABLE_ENTITY -> new WebClientResponseException.UnprocessableEntity(statusText, headers, body, charset, request);
 				case INTERNAL_SERVER_ERROR -> new WebClientResponseException.InternalServerError(statusText, headers, body, charset, request);
 				case NOT_IMPLEMENTED -> new WebClientResponseException.NotImplemented(statusText, headers, body, charset, request);
@@ -339,9 +331,8 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.BAD_REQUEST.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.BAD_REQUEST, statusText, headers, body, charset, request);
 		}
-
 	}
 
 	/**
@@ -355,7 +346,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.UNAUTHORIZED.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.UNAUTHORIZED, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -370,7 +361,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.FORBIDDEN.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.FORBIDDEN, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -385,7 +376,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.NOT_FOUND.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.NOT_FOUND, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -400,7 +391,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.METHOD_NOT_ALLOWED.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.METHOD_NOT_ALLOWED, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -415,7 +406,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.NOT_ACCEPTABLE.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.NOT_ACCEPTABLE, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -430,7 +421,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.CONFLICT.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.CONFLICT, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -445,7 +436,22 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.GONE.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.GONE, statusText, headers, body, charset, request);
+		}
+	}
+
+	/**
+	 * {@link WebClientResponseException} for status HTTP 412 Precondition Failed.
+	 * @since 7.1
+	 */
+	@SuppressWarnings("serial")
+	public static class PreconditionFailed extends WebClientResponseException {
+
+		PreconditionFailed(
+				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
+				@Nullable HttpRequest request) {
+
+			super(HttpStatus.PRECONDITION_FAILED, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -460,22 +466,39 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.UNSUPPORTED_MEDIA_TYPE, statusText, headers, body, charset, request);
+		}
+	}
+
+	/**
+	 * {@link WebClientResponseException} for status HTTP 422 Unprocessable Content.
+	 * @since 7.0
+	 */
+	@SuppressWarnings("serial")
+	public static class UnprocessableContent extends WebClientResponseException {
+
+		UnprocessableContent(
+				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
+				@Nullable HttpRequest request) {
+
+			super(HttpStatus.UNPROCESSABLE_CONTENT, statusText, headers, body, charset, request);
 		}
 	}
 
 	/**
 	 * {@link WebClientResponseException} for status HTTP 422 Unprocessable Entity.
 	 * @since 5.1
+	 * @deprecated since 7.0 in favor of {@link UnprocessableContent}
 	 */
 	@SuppressWarnings("serial")
+	@Deprecated(since = "7.0")
 	public static class UnprocessableEntity extends WebClientResponseException {
 
 		UnprocessableEntity(
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.UNPROCESSABLE_ENTITY.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.UNPROCESSABLE_ENTITY, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -490,10 +513,9 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.TOO_MANY_REQUESTS.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.TOO_MANY_REQUESTS, statusText, headers, body, charset, request);
 		}
 	}
-
 
 
 	// Subclasses for specific, server-side, HTTP status codes
@@ -509,7 +531,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.INTERNAL_SERVER_ERROR.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.INTERNAL_SERVER_ERROR, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -524,7 +546,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.NOT_IMPLEMENTED.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.NOT_IMPLEMENTED, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -539,7 +561,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.BAD_GATEWAY.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.BAD_GATEWAY, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -554,7 +576,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.SERVICE_UNAVAILABLE.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.SERVICE_UNAVAILABLE, statusText, headers, body, charset, request);
 		}
 	}
 
@@ -569,7 +591,7 @@ public class WebClientResponseException extends WebClientException {
 				String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset,
 				@Nullable HttpRequest request) {
 
-			super(HttpStatus.GATEWAY_TIMEOUT.value(), statusText, headers, body, charset, request);
+			super(HttpStatus.GATEWAY_TIMEOUT, statusText, headers, body, charset, request);
 		}
 	}
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.io;
@@ -219,15 +208,16 @@ public class PathResource extends AbstractResource implements WritableResource {
 	 * This implementation returns the underlying {@link File} reference.
 	 */
 	@Override
-	public File getFile() throws IOException {
-		try {
-			return this.path.toFile();
-		}
-		catch (UnsupportedOperationException ex) {
-			// Only paths on the default file system can be converted to a File:
-			// Do exception translation for cases where conversion is not possible.
-			throw new FileNotFoundException(this.path + " cannot be resolved to absolute file path");
-		}
+	public File getFile() {
+		return this.path.toFile();
+	}
+
+	/**
+	 * This implementation returns the underlying {@link Path} reference.
+	 */
+	@Override
+	public Path getFilePath() {
+		return this.path;
 	}
 
 	/**

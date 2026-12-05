@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.server;
@@ -101,20 +90,6 @@ public interface WebSession {
 	boolean isStarted();
 
 	/**
-	 * Generate a new id for the session and update the underlying session
-	 * storage to reflect the new id. After a successful call {@link #getId()}
-	 * reflects the new session id.
-	 * @return completion notification (success or error)
-	 */
-	Mono<Void> changeSessionId();
-
-	/**
-	 * Invalidate the current session and clear session storage.
-	 * @return completion notification (success or error)
-	 */
-	Mono<Void> invalidate();
-
-	/**
 	 * Save the session through the {@code WebSessionStore} as follows:
 	 * <ul>
 	 * <li>If the session is new (i.e. created but never persisted), it must have
@@ -130,6 +105,20 @@ public interface WebSession {
 	 * @return {@code Mono} to indicate completion with success or error
 	 */
 	Mono<Void> save();
+
+	/**
+	 * Generate a new id for the session and update the underlying session
+	 * storage to reflect the new id. After a successful call {@link #getId()}
+	 * reflects the new session id.
+	 * @return completion notification (success or error)
+	 */
+	Mono<Void> changeSessionId();
+
+	/**
+	 * Invalidate the current session and clear session storage.
+	 * @return completion notification (success or error)
+	 */
+	Mono<Void> invalidate();
 
 	/**
 	 * Return {@code true} if the session expired after {@link #getMaxIdleTime()

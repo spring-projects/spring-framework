@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory.support;
@@ -49,7 +38,7 @@ class QualifierAnnotationAutowireBeanFactoryTests {
 
 
 	@Test
-	void testAutowireCandidateDefaultWithIrrelevantDescriptor() throws Exception {
+	void autowireCandidateDefaultWithIrrelevantDescriptor() throws Exception {
 		ConstructorArgumentValues cavs = new ConstructorArgumentValues();
 		cavs.addGenericArgumentValue(JUERGEN);
 		RootBeanDefinition rbd = new RootBeanDefinition(Person.class, cavs, null);
@@ -63,7 +52,7 @@ class QualifierAnnotationAutowireBeanFactoryTests {
 	}
 
 	@Test
-	void testAutowireCandidateExplicitlyFalseWithIrrelevantDescriptor() throws Exception {
+	void autowireCandidateExplicitlyFalseWithIrrelevantDescriptor() throws Exception {
 		ConstructorArgumentValues cavs = new ConstructorArgumentValues();
 		cavs.addGenericArgumentValue(JUERGEN);
 		RootBeanDefinition rbd = new RootBeanDefinition(Person.class, cavs, null);
@@ -78,7 +67,7 @@ class QualifierAnnotationAutowireBeanFactoryTests {
 	}
 
 	@Test
-	void testAutowireCandidateWithFieldDescriptor() throws Exception {
+	void autowireCandidateWithFieldDescriptor() throws Exception {
 		lbf.setAutowireCandidateResolver(new QualifierAnnotationAutowireCandidateResolver());
 
 		ConstructorArgumentValues cavs1 = new ConstructorArgumentValues();
@@ -104,7 +93,7 @@ class QualifierAnnotationAutowireBeanFactoryTests {
 	}
 
 	@Test
-	void testAutowireCandidateExplicitlyFalseWithFieldDescriptor() throws Exception {
+	void autowireCandidateExplicitlyFalseWithFieldDescriptor() throws Exception {
 		ConstructorArgumentValues cavs = new ConstructorArgumentValues();
 		cavs.addGenericArgumentValue(JUERGEN);
 		RootBeanDefinition person = new RootBeanDefinition(Person.class, cavs, null);
@@ -123,7 +112,7 @@ class QualifierAnnotationAutowireBeanFactoryTests {
 	}
 
 	@Test
-	void testAutowireCandidateWithShortClassName() throws Exception {
+	void autowireCandidateWithShortClassName() throws Exception {
 		ConstructorArgumentValues cavs = new ConstructorArgumentValues();
 		cavs.addGenericArgumentValue(JUERGEN);
 		RootBeanDefinition person = new RootBeanDefinition(Person.class, cavs, null);
@@ -141,7 +130,7 @@ class QualifierAnnotationAutowireBeanFactoryTests {
 	}
 
 	@Test
-	void testAutowireCandidateWithConstructorDescriptor() throws Exception {
+	void autowireCandidateWithConstructorDescriptor() throws Exception {
 		lbf.setAutowireCandidateResolver(new QualifierAnnotationAutowireCandidateResolver());
 
 		ConstructorArgumentValues cavs1 = new ConstructorArgumentValues();
@@ -165,7 +154,7 @@ class QualifierAnnotationAutowireBeanFactoryTests {
 	}
 
 	@Test
-	void testAutowireCandidateWithMethodDescriptor() throws Exception {
+	void autowireCandidateWithMethodDescriptor() throws Exception {
 		lbf.setAutowireCandidateResolver(new QualifierAnnotationAutowireCandidateResolver());
 
 		ConstructorArgumentValues cavs1 = new ConstructorArgumentValues();
@@ -197,7 +186,7 @@ class QualifierAnnotationAutowireBeanFactoryTests {
 	}
 
 	@Test
-	void testAutowireCandidateWithMultipleCandidatesDescriptor() throws Exception {
+	void autowireCandidateWithMultipleCandidatesDescriptor() throws Exception {
 		ConstructorArgumentValues cavs1 = new ConstructorArgumentValues();
 		cavs1.addGenericArgumentValue(JUERGEN);
 		RootBeanDefinition person1 = new RootBeanDefinition(Person.class, cavs1, null);

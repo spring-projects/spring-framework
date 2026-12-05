@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.function;
@@ -142,6 +131,10 @@ public interface ServerRequest {
 
 	/**
 	 * Bind to this request and return an instance of the given type.
+	 * <p>Please read the security warning om
+	 * {@link org.springframework.validation.DataBinder} and review the guidance
+	 * on model object design in the Data Binding section for Spring MVC in
+	 * the reference documentation.
 	 * @param bindType the type of class to bind this request to
 	 * @param <T> the type to bind to
 	 * @return a constructed and bound instance of {@code bindType}
@@ -154,9 +147,13 @@ public interface ServerRequest {
 
 	/**
 	 * Bind to this request and return an instance of the given type.
+	 * <p>Please read the security warning om
+	 * {@link org.springframework.validation.DataBinder} and review the guidance
+	 * on model object design in the Data Binding section for Spring MVC in
+	 * the reference documentation.
 	 * @param bindType the type of class to bind this request to
-	 * @param dataBinderCustomizer used to customize the data binder, for example, set
-	 * (dis)allowed fields
+	 * @param dataBinderCustomizer used to customize the data binder, for example,
+	 * set allowed fields if using property (instead of constructor) binding.
 	 * @param <T> the type to bind to
 	 * @return a constructed and bound instance of {@code bindType}
 	 * @throws BindException in case of binding errors

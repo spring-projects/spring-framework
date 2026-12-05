@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.accept;
@@ -43,8 +32,7 @@ import org.springframework.web.context.request.NativeWebRequest;
  * <p>The method {@link #handleNoMatch} allow subclasses to plug in additional
  * ways of looking up media types (for example, through the Java Activation framework,
  * or {@link jakarta.servlet.ServletContext#getMimeType}). Media types resolved
- * via base classes are then added to the base class
- * {@link MappingMediaTypeFileExtensionResolver}, i.e. cached for new lookups.
+ * this way are not added to the base class {@link MappingMediaTypeFileExtensionResolver}.
  *
  * @author Rossen Stoyanchev
  * @since 3.2
@@ -117,7 +105,6 @@ public abstract class AbstractMappingContentNegotiationStrategy extends MappingM
 			}
 			mediaType = handleNoMatch(webRequest, key);
 			if (mediaType != null) {
-				addMapping(key, mediaType);
 				return Collections.singletonList(mediaType);
 			}
 		}
@@ -141,16 +128,18 @@ public abstract class AbstractMappingContentNegotiationStrategy extends MappingM
 	/**
 	 * Override to provide handling when a key is not resolved via.
 	 * {@link #lookupMediaType}. Subclasses can take further steps to
-	 * determine the media type(s). If a MediaType is returned from
-	 * this method it will be added to the cache in the base class.
+	 * determine the media type(s). A MediaType returned from this method
+	 * is not added to the registered mappings in the base class.
 	 */
 	protected @Nullable MediaType handleNoMatch(NativeWebRequest request, String key)
 			throws HttpMediaTypeNotAcceptableException {
 
 		if (!isUseRegisteredExtensionsOnly()) {
-			Optional<MediaType> mediaType = MediaTypeFactory.getMediaType("file." + key);
-			if (mediaType.isPresent()) {
-				return mediaType.get();
+			if (key.indexOf('.') == -1) {
+				Optional<MediaType> mediaType = MediaTypeFactory.getMediaType("file." + key);
+				if (mediaType.isPresent()) {
+					return mediaType.get();
+				}
 			}
 		}
 		if (isIgnoreUnknownExtensions()) {

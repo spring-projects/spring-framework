@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.testfixture.beans;
@@ -60,6 +49,8 @@ public class TestBean implements BeanNameAware, BeanFactoryAware, ITestBean, IOt
 
 	private boolean jedi;
 
+	private String favoriteCafé;
+
 	private ITestBean spouse;
 
 	private String touchy;
@@ -98,11 +89,11 @@ public class TestBean implements BeanNameAware, BeanFactoryAware, ITestBean, IOt
 
 	private Number someNumber;
 
-	private Colour favouriteColour;
+	private Color favoriteColor;
 
 	private Boolean someBoolean;
 
-	private List<?> otherColours;
+	private List<?> otherColors;
 
 	private List<?> pets;
 
@@ -208,6 +199,14 @@ public class TestBean implements BeanNameAware, BeanFactoryAware, ITestBean, IOt
 
 	public void setJedi(boolean jedi) {
 		this.jedi = jedi;
+	}
+
+	public String getFavoriteCafé() {
+		return this.favoriteCafé;
+	}
+
+	public void setFavoriteCafé(String favoriteCafé) {
+		this.favoriteCafé = favoriteCafé;
 	}
 
 	@Override
@@ -379,12 +378,12 @@ public class TestBean implements BeanNameAware, BeanFactoryAware, ITestBean, IOt
 		this.someNumber = someNumber;
 	}
 
-	public Colour getFavouriteColour() {
-		return favouriteColour;
+	public Color getFavoriteColor() {
+		return favoriteColor;
 	}
 
-	public void setFavouriteColour(Colour favouriteColour) {
-		this.favouriteColour = favouriteColour;
+	public void setFavouriteColor(Color favoriteColor) {
+		this.favoriteColor = favoriteColor;
 	}
 
 	public Boolean getSomeBoolean() {
@@ -404,12 +403,12 @@ public class TestBean implements BeanNameAware, BeanFactoryAware, ITestBean, IOt
 		this.nestedIndexedBean = nestedIndexedBean;
 	}
 
-	public List<?> getOtherColours() {
-		return otherColours;
+	public List<?> getOtherColors() {
+		return otherColors;
 	}
 
-	public void setOtherColours(List<?> otherColours) {
-		this.otherColours = otherColours;
+	public void setOtherColors(List<?> otherColors) {
+		this.otherColors = otherColors;
 	}
 
 	public List<?> getPets() {

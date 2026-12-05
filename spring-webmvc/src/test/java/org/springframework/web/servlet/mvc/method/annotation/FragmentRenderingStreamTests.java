@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -53,7 +42,7 @@ import static org.springframework.web.testfixture.method.ResolvableMethod.on;
  * @author Rossen Stoyanchev
  * @author Sebastien Deleuze
  */
-public class FragmentRenderingStreamTests {
+class FragmentRenderingStreamTests {
 
 	private final MockHttpServletRequest request = new MockHttpServletRequest();
 
@@ -104,14 +93,14 @@ public class FragmentRenderingStreamTests {
 		assertThat(this.response.getContentType()).isEqualTo("text/event-stream");
 		assertThat(this.response.getContentAsString()).isEqualTo(("""
 				event:fragment1
-				data:<p>
-				data:	Hello Foo
-				data:</p>
+				data: <p>
+				data: 	Hello Foo
+				data: </p>
 
 				event:fragment2
-				data:<p>
-				data:	Hello Bar
-				data:</p>
+				data: <p>
+				data: 	Hello Bar
+				data: </p>
 
 				"""));
 	}
@@ -134,14 +123,39 @@ public class FragmentRenderingStreamTests {
 		assertThat(this.response.getContentType()).isEqualTo("text/event-stream");
 		assertThat(this.response.getContentAsString()).isEqualTo(("""
 				event:fragment1
-				data:<p>
-				data:	Hello Foo
-				data:</p>
+				data: <p>
+				data: 	Hello Foo
+				data: </p>
 
 				event:fragment2
-				data:<p>
-				data:	Hello Bar
-				data:</p>
+				data: <p>
+				data: 	Hello Bar
+				data: </p>
+
+				"""));
+	}
+
+	@Test
+	void escapeViewFragment() throws Exception {
+		MethodParameter type = on(TestController.class).resolveReturnType(SseEmitter.class);
+
+		SseEmitter emitter = new SseEmitter();
+		this.handler.handleReturnValue(emitter, type, new ModelAndViewContainer(), webRequest);
+
+		assertThat(this.request.isAsyncStarted()).isTrue();
+		assertThat(this.response.getStatus()).isEqualTo(200);
+
+		ModelAndView mav1 = new ModelAndView("fragment1", Map.of("foo", "Foo\n and Bar"));
+
+		emitter.send(SseEmitter.event().data(mav1));
+
+		assertThat(this.response.getContentType()).isEqualTo("text/event-stream");
+		assertThat(this.response.getContentAsString()).isEqualTo(("""
+				event:fragment1
+				data: <p>
+				data: 	Hello Foo
+				data:  and Bar
+				data: </p>
 
 				"""));
 	}

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.bean.override.mockito;
@@ -41,6 +30,7 @@ import org.springframework.test.context.bean.override.BeanOverride;
  * <li>On a non-static field in an enclosing class for a {@code @Nested} test class
  * or in any class in the type hierarchy or enclosing class hierarchy above the
  * {@code @Nested} test class.</li>
+ * <li>On a parameter in the constructor for the test class.</li>
  * <li>At the type level on a test class or any superclass or implemented interface
  * in the type hierarchy above the test class.</li>
  * <li>At the type level on an enclosing class for a {@code @Nested} test class
@@ -48,13 +38,14 @@ import org.springframework.test.context.bean.override.BeanOverride;
  * above the {@code @Nested} test class.</li>
  * </ul>
  *
- * <p>When {@code @MockitoBean} is declared on a field, the bean to mock is inferred
- * from the type of the annotated field. If multiple candidates exist in the
- * {@code ApplicationContext}, a {@code @Qualifier} annotation can be declared
- * on the field to help disambiguate. In the absence of a {@code @Qualifier}
- * annotation, the name of the annotated field will be used as a <em>fallback
- * qualifier</em>. Alternatively, you can explicitly specify a bean name to mock
- * by setting the {@link #value() value} or {@link #name() name} attribute.
+ * <p>When {@code @MockitoBean} is declared on a field or parameter, the bean to
+ * mock is inferred from the type of the annotated field or parameter. If multiple
+ * candidates exist in the {@code ApplicationContext}, a {@code @Qualifier} annotation
+ * can be declared on the field or parameter to help disambiguate. In the absence
+ * of a {@code @Qualifier} annotation, the name of the annotated field or parameter
+ * will be used as a <em>fallback qualifier</em>. Alternatively, you can explicitly
+ * specify a bean name to mock by setting the {@link #value() value} or
+ * {@link #name() name} attribute.
  *
  * <p>When {@code @MockitoBean} is declared at the type level, the type of bean
  * (or beans) to mock must be supplied via the {@link #types() types} attribute.
@@ -84,11 +75,13 @@ import org.springframework.test.context.bean.override.BeanOverride;
  * See the Javadoc for {@link org.springframework.test.context.ContextHierarchy @ContextHierarchy}
  * for further details and examples.
  *
- * <p><strong>NOTE</strong>: Only <em>singleton</em> beans can be mocked.
- * Any attempt to mock a non-singleton bean will result in an exception. When
- * mocking a bean created by a {@link org.springframework.beans.factory.FactoryBean
- * FactoryBean}, the {@code FactoryBean} will be replaced with a singleton mock
- * of the type of object created by the {@code FactoryBean}.
+ * <p><strong>NOTE</strong>: When mocking a non-singleton bean, the non-singleton
+ * bean will be replaced with a singleton mock, and the corresponding bean definition
+ * will be converted to a singleton. Consequently, if you mock a prototype or scoped
+ * bean, the mock will be treated as a singleton. Similarly, when mocking a bean
+ * created by a {@link org.springframework.beans.factory.FactoryBean FactoryBean},
+ * the {@code FactoryBean} will be replaced with a singleton mock of the type of
+ * object created by the {@code FactoryBean}.
  *
  * <p>There are no restrictions on the visibility of a {@code @MockitoBean} field.
  * Such fields can therefore be {@code public}, {@code protected}, package-private
@@ -114,7 +107,7 @@ import org.springframework.test.context.bean.override.BeanOverride;
  * @see org.springframework.test.context.bean.override.mockito.MockitoSpyBean @MockitoSpyBean
  * @see org.springframework.test.context.bean.override.convention.TestBean @TestBean
  */
-@Target({ElementType.FIELD, ElementType.TYPE})
+@Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @Repeatable(MockitoBeans.class)
@@ -133,9 +126,9 @@ public @interface MockitoBean {
 	/**
 	 * Name of the bean to mock.
 	 * <p>If left unspecified, the bean to mock is selected according to the
-	 * configured {@link #types() types} or the annotated field's type, taking
-	 * qualifiers into account if necessary. See the {@linkplain MockitoBean
-	 * class-level documentation} for details.
+	 * configured {@link #types() types} or the type of the annotated field or
+	 * parameter, taking qualifiers into account if necessary. See the
+	 * {@linkplain MockitoBean class-level documentation} for details.
 	 * @see #value()
 	 */
 	@AliasFor("value")
@@ -146,7 +139,7 @@ public @interface MockitoBean {
 	 * <p>Defaults to none.
 	 * <p>Each type specified will result in a mock being created and registered
 	 * with the {@code ApplicationContext}.
-	 * <p>Types must be omitted when the annotation is used on a field.
+	 * <p>Types must be omitted when the annotation is used on a field or parameter.
 	 * <p>When {@code @MockitoBean} also defines a {@link #name name}, this attribute
 	 * can only contain a single value.
 	 * @return the types to mock

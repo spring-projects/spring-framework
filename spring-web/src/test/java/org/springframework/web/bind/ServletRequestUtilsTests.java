@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.bind;
@@ -34,7 +23,7 @@ class ServletRequestUtilsTests {
 
 
 	@Test
-	void testIntParameter() throws ServletRequestBindingException {
+	void intParameter() throws ServletRequestBindingException {
 		request.addParameter("param1", "5");
 		request.addParameter("param2", "e");
 		request.addParameter("paramEmpty", "");
@@ -57,7 +46,7 @@ class ServletRequestUtilsTests {
 	}
 
 	@Test
-	void testIntParameters() throws ServletRequestBindingException {
+	void intParameters() throws ServletRequestBindingException {
 		request.addParameter("param", "1", "2", "3");
 
 		request.addParameter("param2", "1");
@@ -76,7 +65,7 @@ class ServletRequestUtilsTests {
 	}
 
 	@Test
-	void testLongParameter() throws ServletRequestBindingException {
+	void longParameter() throws ServletRequestBindingException {
 		request.addParameter("param1", "5");
 		request.addParameter("param2", "e");
 		request.addParameter("paramEmpty", "");
@@ -99,7 +88,7 @@ class ServletRequestUtilsTests {
 	}
 
 	@Test
-	void testLongParameters() throws ServletRequestBindingException {
+	void longParameters() throws ServletRequestBindingException {
 		request.setParameter("param", "1", "2", "3");
 
 		request.setParameter("param2", "0");
@@ -123,7 +112,7 @@ class ServletRequestUtilsTests {
 	}
 
 	@Test
-	void testFloatParameter() throws ServletRequestBindingException {
+	void floatParameter() throws ServletRequestBindingException {
 		request.addParameter("param1", "5.5");
 		request.addParameter("param2", "e");
 		request.addParameter("paramEmpty", "");
@@ -146,7 +135,7 @@ class ServletRequestUtilsTests {
 	}
 
 	@Test
-	void testFloatParameters() throws ServletRequestBindingException {
+	void floatParameters() throws ServletRequestBindingException {
 		request.addParameter("param", "1.5", "2.5", "3");
 
 		request.addParameter("param2", "1.5");
@@ -161,7 +150,7 @@ class ServletRequestUtilsTests {
 	}
 
 	@Test
-	void testDoubleParameter() throws ServletRequestBindingException {
+	void doubleParameter() throws ServletRequestBindingException {
 		request.addParameter("param1", "5.5");
 		request.addParameter("param2", "e");
 		request.addParameter("paramEmpty", "");
@@ -184,7 +173,7 @@ class ServletRequestUtilsTests {
 	}
 
 	@Test
-	void testDoubleParameters() throws ServletRequestBindingException {
+	void doubleParameters() throws ServletRequestBindingException {
 		request.addParameter("param", "1.5", "2.5", "3");
 
 		request.addParameter("param2", "1.5");
@@ -198,14 +187,14 @@ class ServletRequestUtilsTests {
 	}
 
 	@Test
-	void testBooleanParameter() throws ServletRequestBindingException {
+	void booleanParameter() throws ServletRequestBindingException {
 		request.addParameter("param1", "true");
 		request.addParameter("param2", "e");
 		request.addParameter("param4", "yes");
 		request.addParameter("param5", "1");
 		request.addParameter("paramEmpty", "");
 
-		assertThat(ServletRequestUtils.getBooleanParameter(request, "param1").equals(Boolean.TRUE)).isTrue();
+		assertThat(ServletRequestUtils.getBooleanParameter(request, "param1")).isEqualTo(Boolean.TRUE);
 		assertThat(ServletRequestUtils.getBooleanParameter(request, "param1", false)).isTrue();
 		assertThat(ServletRequestUtils.getRequiredBooleanParameter(request, "param1")).isTrue();
 
@@ -226,7 +215,7 @@ class ServletRequestUtilsTests {
 	}
 
 	@Test
-	void testBooleanParameters() throws ServletRequestBindingException {
+	void booleanParameters() throws ServletRequestBindingException {
 		request.addParameter("param", "true", "yes", "off", "1", "bogus");
 
 		request.addParameter("param2", "false");
@@ -249,7 +238,7 @@ class ServletRequestUtilsTests {
 	}
 
 	@Test
-	void testStringParameter() throws ServletRequestBindingException {
+	void stringParameter() throws ServletRequestBindingException {
 		request.addParameter("param1", "str");
 		request.addParameter("paramEmpty", "");
 

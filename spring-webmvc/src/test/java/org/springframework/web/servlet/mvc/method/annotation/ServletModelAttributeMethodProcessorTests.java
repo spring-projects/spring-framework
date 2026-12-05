@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -108,7 +97,7 @@ class ServletModelAttributeMethodProcessorTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void createAttributeUriTemplateVarWithOptional() throws Exception {
+	void createAttributeUriTemplateVarWithOptional() throws Exception {
 		Map<String, String> uriTemplateVars = new HashMap<>();
 		uriTemplateVars.put("testBean3", "Patty");
 		request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, uriTemplateVars);
@@ -143,7 +132,7 @@ class ServletModelAttributeMethodProcessorTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void createAttributeRequestParameterWithOptional() throws Exception {
+	void createAttributeRequestParameterWithOptional() throws Exception {
 		request.addParameter("testBean3", "Patty");
 
 		Optional<TestBean> testBean = (Optional<TestBean>) processor.resolveArgument(
@@ -154,7 +143,7 @@ class ServletModelAttributeMethodProcessorTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void attributesAsNullValues() throws Exception {
+	void attributesAsNullValues() throws Exception {
 		request.addParameter("name", "Patty");
 
 		mavContainer.getModel().put("testBean1", null);
@@ -174,7 +163,7 @@ class ServletModelAttributeMethodProcessorTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void attributesAsOptionalEmpty() throws Exception {
+	void attributesAsOptionalEmpty() throws Exception {
 		request.addParameter("name", "Patty");
 
 		mavContainer.getModel().put("testBean1", Optional.empty());

@@ -18,8 +18,8 @@ You can also use `WebClient.builder()` with further options:
 * `exchangeStrategies`: HTTP message reader/writer customizations.
 * `clientConnector`: HTTP client library settings.
 * `apiVersionInserter`: to insert API version values in the request
-* `observationRegistry`: the registry to use for enabling xref:integration/observability.adoc#http-client.webclient[Observability support].
-* `observationConvention`: xref:integration/observability.adoc#config[an optional, custom convention to extract metadata] for recorded observations.
+* `observationRegistry`: the registry to use for enabling xref:integration/observability.adoc#observability.http-client.webclient[Observability support].
+* `observationConvention`: xref:integration/observability.adoc#observability.config[an optional, custom convention to extract metadata] for recorded observations.
 
 For example:
 
@@ -80,6 +80,7 @@ Kotlin::
 ----
 ======
 
+
 [[webflux-client-builder-maxinmemorysize]]
 == MaxInMemorySize
 
@@ -115,7 +116,6 @@ Kotlin::
 ======
 
 
-
 [[webflux-client-builder-reactor]]
 == Reactor Netty
 
@@ -145,7 +145,6 @@ Kotlin::
 		.build()
 ----
 ======
-
 
 [[webflux-client-builder-reactor-resources]]
 === Resources
@@ -246,7 +245,6 @@ Kotlin::
 <3> Plug the connector into the `WebClient.Builder`.
 ======
 --
-
 
 [[webflux-client-builder-reactor-timeout]]
 === Timeouts
@@ -380,7 +378,6 @@ Kotlin::
 ======
 
 
-
 [[webflux-client-builder-jdk-httpclient]]
 == JDK HttpClient
 
@@ -417,7 +414,6 @@ Kotlin::
 	val webClient = WebClient.builder().clientConnector(connector).build()
 ----
 ======
-
 
 
 [[webflux-client-builder-jetty]]
@@ -513,7 +509,6 @@ Kotlin::
 --
 
 
-
 [[webflux-client-builder-http-components]]
 == HttpComponents
 
@@ -545,5 +540,3 @@ Kotlin::
 	val webClient = WebClient.builder().clientConnector(connector).build()
 ----
 ======
-
-

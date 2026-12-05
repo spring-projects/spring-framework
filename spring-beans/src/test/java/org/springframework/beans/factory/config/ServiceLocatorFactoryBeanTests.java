@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory.config;
@@ -50,7 +39,7 @@ class ServiceLocatorFactoryBeanTests {
 	}
 
 	@Test
-	void testNoArgGetter() {
+	void noArgGetter() {
 		bf.registerBeanDefinition("testService", genericBeanDefinition(TestService.class).getBeanDefinition());
 		bf.registerBeanDefinition("factory",
 				genericBeanDefinition(ServiceLocatorFactoryBean.class)
@@ -63,7 +52,7 @@ class ServiceLocatorFactoryBeanTests {
 	}
 
 	@Test
-	void testErrorOnTooManyOrTooFew() {
+	void errorOnTooManyOrTooFew() {
 		bf.registerBeanDefinition("testService", genericBeanDefinition(TestService.class).getBeanDefinition());
 		bf.registerBeanDefinition("testServiceInstance2", genericBeanDefinition(TestService.class).getBeanDefinition());
 		bf.registerBeanDefinition("factory",
@@ -87,7 +76,7 @@ class ServiceLocatorFactoryBeanTests {
 	}
 
 	@Test
-	void testErrorOnTooManyOrTooFewWithCustomServiceLocatorException() {
+	void errorOnTooManyOrTooFewWithCustomServiceLocatorException() {
 		bf.registerBeanDefinition("testService", genericBeanDefinition(TestService.class).getBeanDefinition());
 		bf.registerBeanDefinition("testServiceInstance2", genericBeanDefinition(TestService.class).getBeanDefinition());
 		bf.registerBeanDefinition("factory",
@@ -116,7 +105,7 @@ class ServiceLocatorFactoryBeanTests {
 	}
 
 	@Test
-	void testStringArgGetter() throws Exception {
+	void stringArgGetter() throws Exception {
 		bf.registerBeanDefinition("testService", genericBeanDefinition(TestService.class).getBeanDefinition());
 		bf.registerBeanDefinition("factory",
 				genericBeanDefinition(ServiceLocatorFactoryBean.class)
@@ -136,7 +125,7 @@ class ServiceLocatorFactoryBeanTests {
 	}
 
 	@Disabled @Test // worked when using an ApplicationContext (see commented), fails when using BeanFactory
-	public void testCombinedLocatorInterface() {
+	void combinedLocatorInterface() {
 		bf.registerBeanDefinition("testService", genericBeanDefinition(TestService.class).getBeanDefinition());
 		bf.registerAlias("testService", "1");
 
@@ -169,7 +158,7 @@ class ServiceLocatorFactoryBeanTests {
 	}
 
 	@Disabled @Test // worked when using an ApplicationContext (see commented), fails when using BeanFactory
-	public void testServiceMappings() {
+	void serviceMappings() {
 		bf.registerBeanDefinition("testService1", genericBeanDefinition(TestService.class).getBeanDefinition());
 		bf.registerBeanDefinition("testService2", genericBeanDefinition(ExtendedTestService.class).getBeanDefinition());
 		bf.registerBeanDefinition("factory",
@@ -205,13 +194,13 @@ class ServiceLocatorFactoryBeanTests {
 	}
 
 	@Test
-	void testNoServiceLocatorInterfaceSupplied() {
+	void noServiceLocatorInterfaceSupplied() {
 		assertThatIllegalArgumentException().isThrownBy(
 				new ServiceLocatorFactoryBean()::afterPropertiesSet);
 	}
 
 	@Test
-	void testWhenServiceLocatorInterfaceIsNotAnInterfaceType() {
+	void whenServiceLocatorInterfaceIsNotAnInterfaceType() {
 		ServiceLocatorFactoryBean factory = new ServiceLocatorFactoryBean();
 		factory.setServiceLocatorInterface(getClass());
 		assertThatIllegalArgumentException().isThrownBy(
@@ -220,7 +209,7 @@ class ServiceLocatorFactoryBeanTests {
 	}
 
 	@Test
-	void testWhenServiceLocatorExceptionClassToExceptionTypeWithOnlyNoArgCtor() {
+	void whenServiceLocatorExceptionClassToExceptionTypeWithOnlyNoArgCtor() {
 		ServiceLocatorFactoryBean factory = new ServiceLocatorFactoryBean();
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				factory.setServiceLocatorExceptionClass(ExceptionClassWithOnlyZeroArgCtor.class));
@@ -229,7 +218,7 @@ class ServiceLocatorFactoryBeanTests {
 
 	@Test
 	@SuppressWarnings({ "unchecked", "rawtypes" })
-	public void testWhenServiceLocatorExceptionClassIsNotAnExceptionSubclass() {
+	void whenServiceLocatorExceptionClassIsNotAnExceptionSubclass() {
 		ServiceLocatorFactoryBean factory = new ServiceLocatorFactoryBean();
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				factory.setServiceLocatorExceptionClass((Class) getClass()));
@@ -237,7 +226,7 @@ class ServiceLocatorFactoryBeanTests {
 	}
 
 	@Test
-	void testWhenServiceLocatorMethodCalledWithTooManyParameters() {
+	void whenServiceLocatorMethodCalledWithTooManyParameters() {
 		ServiceLocatorFactoryBean factory = new ServiceLocatorFactoryBean();
 		factory.setServiceLocatorInterface(ServiceLocatorInterfaceWithExtraNonCompliantMethod.class);
 		factory.afterPropertiesSet();
@@ -247,7 +236,7 @@ class ServiceLocatorFactoryBeanTests {
 	}
 
 	@Test
-	void testRequiresListableBeanFactoryAndChokesOnAnythingElse() {
+	void requiresListableBeanFactoryAndChokesOnAnythingElse() {
 		BeanFactory beanFactory = mock();
 		try {
 			ServiceLocatorFactoryBean factory = new ServiceLocatorFactoryBean();

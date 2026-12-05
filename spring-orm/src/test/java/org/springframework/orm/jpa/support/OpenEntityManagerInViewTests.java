@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.orm.jpa.support;
@@ -76,21 +65,22 @@ class OpenEntityManagerInViewTests {
 
 
 	@BeforeEach
-	void setUp() {
+	void setup() {
 		given(factory.createEntityManager()).willReturn(manager);
 		this.request.setAsyncSupported(true);
 	}
 
 	@AfterEach
-	void tearDown() {
+	void cleanup() {
 		assertThat(TransactionSynchronizationManager.getResourceMap()).isEmpty();
 		assertThat(TransactionSynchronizationManager.isSynchronizationActive()).isFalse();
 		assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isFalse();
 		assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
 	}
 
+
 	@Test
-	void testOpenEntityManagerInViewInterceptor() {
+	void openEntityManagerInViewInterceptor() {
 		OpenEntityManagerInViewInterceptor interceptor = new OpenEntityManagerInViewInterceptor();
 		interceptor.setEntityManagerFactory(this.factory);
 
@@ -126,7 +116,7 @@ class OpenEntityManagerInViewTests {
 	}
 
 	@Test
-	void testOpenEntityManagerInViewInterceptorAsyncScenario() throws Exception {
+	void openEntityManagerInViewInterceptorAsyncScenario() throws Exception {
 
 		// Initial request thread
 
@@ -183,7 +173,7 @@ class OpenEntityManagerInViewTests {
 	}
 
 	@Test
-	void testOpenEntityManagerInViewInterceptorAsyncTimeoutScenario() throws Exception {
+	void openEntityManagerInViewInterceptorAsyncTimeoutScenario() throws Exception {
 
 		// Initial request thread
 
@@ -223,7 +213,7 @@ class OpenEntityManagerInViewTests {
 	}
 
 	@Test
-	void testOpenEntityManagerInViewInterceptorAsyncErrorScenario() throws Exception {
+	void openEntityManagerInViewInterceptorAsyncErrorScenario() throws Exception {
 
 		// Initial request thread
 
@@ -263,7 +253,7 @@ class OpenEntityManagerInViewTests {
 	}
 
 	@Test
-	void testOpenEntityManagerInViewFilter() throws Exception {
+	void openEntityManagerInViewFilter() throws Exception {
 		given(manager.isOpen()).willReturn(true);
 
 		final EntityManagerFactory factory2 = mock();
@@ -317,7 +307,7 @@ class OpenEntityManagerInViewTests {
 	}
 
 	@Test
-	void testOpenEntityManagerInViewFilterAsyncScenario() throws Exception {
+	void openEntityManagerInViewFilterAsyncScenario() throws Exception {
 		given(manager.isOpen()).willReturn(true);
 
 		final EntityManagerFactory factory2 = mock();

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.annotation;
@@ -291,7 +280,8 @@ abstract class AnnotationsScanner {
 					}
 				}
 			}
-			if (Modifier.isPrivate(rootMethod.getModifiers())) {
+			if (Modifier.isPrivate(rootMethod.getModifiers()) ||
+					Modifier.isStatic(rootMethod.getModifiers())) {
 				return null;
 			}
 			if (calledProcessor) {
@@ -348,11 +338,64 @@ abstract class AnnotationsScanner {
 		return methods;
 	}
 
-	private static boolean isOverride(Method rootMethod, Method candidateMethod) {
+	/**
+	 * Determine if the supplied root method overrides the supplied candidate
+	 * method declared in a supertype of the root method's declaring class.
+	 * <p>Static methods never override or get overridden, and private candidate
+	 * methods cannot be overridden. A package-private candidate method can only
+	 * be overridden by a method declared in the same package or transitively via
+	 * a {@code public} or {@code protected} overriding method declared in an
+	 * intermediate superclass in that package (see JLS §8.4.8.1). Generic
+	 * parameter types of the candidate method are resolved against the root
+	 * method's declaring class.
+	 * @param rootMethod the potentially overriding method
+	 * @param candidateMethod the potentially overridden method
+	 * @return {@code true} if the root method overrides the candidate method
+	 * @since 7.1
+	 */
+	static boolean isOverride(Method rootMethod, Method candidateMethod) {
 		return (!Modifier.isPrivate(candidateMethod.getModifiers()) &&
+				!Modifier.isStatic(rootMethod.getModifiers()) &&
+				!Modifier.isStatic(candidateMethod.getModifiers()) &&
 				candidateMethod.getParameterCount() == rootMethod.getParameterCount() &&
 				candidateMethod.getName().equals(rootMethod.getName()) &&
-				hasSameParameterTypes(rootMethod, candidateMethod));
+				hasSameParameterTypes(rootMethod, candidateMethod) &&
+				isOverridable(rootMethod, candidateMethod));
+	}
+
+	private static boolean isOverridable(Method rootMethod, Method candidateMethod) {
+		if (isPublicOrProtected(candidateMethod)) {
+			return true;
+		}
+		Class<?> rootDeclaringClass = rootMethod.getDeclaringClass();
+		Class<?> candidateDeclaringClass = candidateMethod.getDeclaringClass();
+		String packageName = candidateDeclaringClass.getPackageName();
+		// Declared in the same package?
+		if (rootDeclaringClass.getPackageName().equals(packageName)) {
+			return true;
+		}
+		// Else, search for a public or protected override in an intermediate superclass
+		// in the same package as the package-private candidate method.
+		Class<?> clazz = rootDeclaringClass.getSuperclass();
+		while (clazz != null && clazz != candidateDeclaringClass) {
+			if (clazz.getPackageName().equals(packageName)) {
+				for (Method method : clazz.getDeclaredMethods()) {
+					if (isPublicOrProtected(method) && !Modifier.isStatic(method.getModifiers()) &&
+							method.getParameterCount() == rootMethod.getParameterCount() &&
+							method.getName().equals(rootMethod.getName()) &&
+							hasSameParameterTypes(rootMethod, method)) {
+						return true;
+					}
+				}
+			}
+			clazz = clazz.getSuperclass();
+		}
+		return false;
+	}
+
+	private static boolean isPublicOrProtected(Method method) {
+		int modifiers = method.getModifiers();
+		return (Modifier.isPublic(modifiers) || Modifier.isProtected(modifiers));
 	}
 
 	private static boolean hasSameParameterTypes(Method rootMethod, Method candidateMethod) {
@@ -367,14 +410,14 @@ abstract class AnnotationsScanner {
 	private static boolean hasSameGenericTypeParameters(
 			Method rootMethod, Method candidateMethod, Class<?>[] rootParameterTypes) {
 
-		Class<?> sourceDeclaringClass = rootMethod.getDeclaringClass();
+		Class<?> rootDeclaringClass = rootMethod.getDeclaringClass();
 		Class<?> candidateDeclaringClass = candidateMethod.getDeclaringClass();
-		if (!candidateDeclaringClass.isAssignableFrom(sourceDeclaringClass)) {
+		if (!candidateDeclaringClass.isAssignableFrom(rootDeclaringClass)) {
 			return false;
 		}
 		for (int i = 0; i < rootParameterTypes.length; i++) {
 			Class<?> resolvedParameterType = ResolvableType.forMethodParameter(
-					candidateMethod, i, sourceDeclaringClass).resolve();
+					candidateMethod, i, rootDeclaringClass).toClass();
 			if (rootParameterTypes[i] != resolvedParameterType) {
 				return false;
 			}
@@ -443,7 +486,7 @@ abstract class AnnotationsScanner {
 					Annotation annotation = annotations[i];
 					//noinspection DataFlowIssue
 					if (isIgnorable(annotation.annotationType()) ||
-							!AttributeMethods.forAnnotationType(annotation.annotationType()).canLoad(annotation)) {
+							!AttributeMethods.forAnnotationType(annotation.annotationType()).canLoad(annotation, source)) {
 						annotations[i] = null;
 					}
 					else {

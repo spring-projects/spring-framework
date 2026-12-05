@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.bean.override.mockito.typelevel;
@@ -63,37 +52,47 @@ class MockitoBeansByTypeIntegrationTests implements MockTestInterface01 {
 	@Autowired
 	Service06 service06;
 
+	final ConstructorService01 constructorService01;
+
 	@MockitoBean
 	Service07 service07;
 
 
-	@BeforeEach
-	void configureMocks() {
-		given(service01.greeting()).willReturn("mock 01");
-		given(service02.greeting()).willReturn("mock 02");
-		given(service03.greeting()).willReturn("mock 03");
-		given(service04.greeting()).willReturn("mock 04");
-		given(service05.greeting()).willReturn("mock 05");
-		given(service06.greeting()).willReturn("mock 06");
-		given(service07.greeting()).willReturn("mock 07");
+	MockitoBeansByTypeIntegrationTests(@MockitoBean ConstructorService01 constructorService01) {
+		this.constructorService01 = constructorService01;
 	}
 
-	@Test
-	void checkMocks() {
+
+	@BeforeEach
+	void configureMocks() {
 		assertIsMock(service01, "service01");
 		assertIsMock(service02, "service02");
 		assertIsMock(service03, "service03");
 		assertIsMock(service04, "service04");
 		assertIsMock(service05, "service05");
 		assertIsMock(service06, "service06");
+		assertIsMock(constructorService01, "constructorService01");
 		assertIsMock(service07, "service07");
 
+		given(service01.greeting()).willReturn("mock 01");
+		given(service02.greeting()).willReturn("mock 02");
+		given(service03.greeting()).willReturn("mock 03");
+		given(service04.greeting()).willReturn("mock 04");
+		given(service05.greeting()).willReturn("mock 05");
+		given(service06.greeting()).willReturn("mock 06");
+		given(constructorService01.greeting()).willReturn("mock constructor 01");
+		given(service07.greeting()).willReturn("mock 07");
+	}
+
+	@Test
+	void checkMocks() {
 		assertThat(service01.greeting()).isEqualTo("mock 01");
 		assertThat(service02.greeting()).isEqualTo("mock 02");
 		assertThat(service03.greeting()).isEqualTo("mock 03");
 		assertThat(service04.greeting()).isEqualTo("mock 04");
 		assertThat(service05.greeting()).isEqualTo("mock 05");
 		assertThat(service06.greeting()).isEqualTo("mock 06");
+		assertThat(constructorService01.greeting()).isEqualTo("mock constructor 01");
 		assertThat(service07.greeting()).isEqualTo("mock 07");
 	}
 
@@ -127,6 +126,21 @@ class MockitoBeansByTypeIntegrationTests implements MockTestInterface01 {
 
 		@BeforeEach
 		void configureMocks() {
+			assertIsMock(service01, "service01");
+			assertIsMock(service02, "service02");
+			assertIsMock(service03, "service03");
+			assertIsMock(service04, "service04");
+			assertIsMock(service05, "service05");
+			assertIsMock(service06, "service06");
+			assertIsMock(constructorService01, "constructorService01");
+			assertIsMock(service07, "service07");
+			assertIsMock(service08, "service08");
+			assertIsMock(service09, "service09");
+			assertIsMock(service10, "service10");
+			assertIsMock(service11, "service11");
+			assertIsMock(service12, "service12");
+			assertIsMock(service13, "service13");
+
 			given(service08.greeting()).willReturn("mock 08");
 			given(service09.greeting()).willReturn("mock 09");
 			given(service10.greeting()).willReturn("mock 10");
@@ -137,26 +151,13 @@ class MockitoBeansByTypeIntegrationTests implements MockTestInterface01 {
 
 		@Test
 		void checkMocks() {
-			assertIsMock(service01, "service01");
-			assertIsMock(service02, "service02");
-			assertIsMock(service03, "service03");
-			assertIsMock(service04, "service04");
-			assertIsMock(service05, "service05");
-			assertIsMock(service06, "service06");
-			assertIsMock(service07, "service07");
-			assertIsMock(service08, "service08");
-			assertIsMock(service09, "service09");
-			assertIsMock(service10, "service10");
-			assertIsMock(service11, "service11");
-			assertIsMock(service12, "service12");
-			assertIsMock(service13, "service13");
-
 			assertThat(service01.greeting()).isEqualTo("mock 01");
 			assertThat(service02.greeting()).isEqualTo("mock 02");
 			assertThat(service03.greeting()).isEqualTo("mock 03");
 			assertThat(service04.greeting()).isEqualTo("mock 04");
 			assertThat(service05.greeting()).isEqualTo("mock 05");
 			assertThat(service06.greeting()).isEqualTo("mock 06");
+			assertThat(constructorService01.greeting()).isEqualTo("mock constructor 01");
 			assertThat(service07.greeting()).isEqualTo("mock 07");
 			assertThat(service08.greeting()).isEqualTo("mock 08");
 			assertThat(service09.greeting()).isEqualTo("mock 09");

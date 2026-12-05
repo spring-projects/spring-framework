@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aot.hint;
@@ -37,10 +26,13 @@ public final class JdkProxyHint implements ConditionalHint {
 
 	private final @Nullable TypeReference reachableType;
 
+	private final boolean javaSerialization;
+
 
 	private JdkProxyHint(Builder builder) {
 		this.proxiedInterfaces = List.copyOf(builder.proxiedInterfaces);
 		this.reachableType = builder.reachableType;
+		this.javaSerialization = builder.javaSerialization;
 	}
 
 	/**
@@ -75,11 +67,21 @@ public final class JdkProxyHint implements ConditionalHint {
 		return this.reachableType;
 	}
 
+	/**
+	 * Return whether this hint registers the proxy for Java serialization.
+	 * @return whether the proxy is registered for Java serialization
+	 * @since 7.0.6
+	 */
+	public boolean hasJavaSerialization() {
+		return this.javaSerialization;
+	}
+
 	@Override
 	public boolean equals(@Nullable Object other) {
 		return (this == other || (other instanceof JdkProxyHint that &&
 				this.proxiedInterfaces.equals(that.proxiedInterfaces) &&
-				Objects.equals(this.reachableType, that.reachableType)));
+				Objects.equals(this.reachableType, that.reachableType) &&
+				Objects.equals(this.javaSerialization, that.javaSerialization)));
 	}
 
 	@Override
@@ -96,6 +98,8 @@ public final class JdkProxyHint implements ConditionalHint {
 		private final LinkedList<TypeReference> proxiedInterfaces;
 
 		private @Nullable TypeReference reachableType;
+
+		private boolean javaSerialization;
 
 		Builder() {
 			this.proxiedInterfaces = new LinkedList<>();
@@ -128,6 +132,17 @@ public final class JdkProxyHint implements ConditionalHint {
 		 */
 		public Builder onReachableType(TypeReference reachableType) {
 			this.reachableType = reachableType;
+			return this;
+		}
+
+		/**
+		 * Specify if this proxy should be registered for Java serialization.
+		 * @param javaSerialization whether to register this proxy for Java serialization
+		 * @return {@code this}, to facilitate method chaining
+		 * @since 7.0.6
+		 */
+		public Builder withJavaSerialization(boolean javaSerialization) {
+			this.javaSerialization = javaSerialization;
 			return this;
 		}
 

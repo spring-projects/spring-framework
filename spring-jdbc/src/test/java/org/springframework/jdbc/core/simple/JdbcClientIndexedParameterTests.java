@@ -1,23 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.core.simple;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
+import java.sql.JDBCType;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
@@ -25,6 +15,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -33,6 +24,9 @@ import javax.sql.DataSource;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 
 import org.springframework.jdbc.Customer;
 import org.springframework.jdbc.core.SqlParameterValue;
@@ -42,11 +36,13 @@ import org.springframework.jdbc.support.KeyHolder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 /**
  * @author Juergen Hoeller
+ * @author Yanming Zhou
  * @since 6.1
  */
 class JdbcClientIndexedParameterTests {
@@ -66,21 +62,21 @@ class JdbcClientIndexedParameterTests {
 	private static final String[] COLUMN_NAMES = new String[] {"id", "forename"};
 
 
-	private Connection connection = mock();
+	private final Connection connection = mock();
 
-	private DataSource dataSource = mock();
+	private final DataSource dataSource = mock();
 
-	private PreparedStatement preparedStatement = mock();
+	private final PreparedStatement preparedStatement = mock();
 
-	private ResultSet resultSet = mock();
+	private final ResultSet resultSet = mock();
 
-	private ResultSetMetaData resultSetMetaData = mock();
+	private final ResultSetMetaData resultSetMetaData = mock();
 
-	private DatabaseMetaData databaseMetaData = mock();
+	private final DatabaseMetaData databaseMetaData = mock();
 
-	private JdbcClient client = JdbcClient.create(dataSource);
+	private final JdbcClient client = JdbcClient.create(dataSource);
 
-	private List<Object> params = new ArrayList<>();
+	private final List<Object> params = new ArrayList<>();
 
 
 	@BeforeEach
@@ -322,12 +318,72 @@ class JdbcClientIndexedParameterTests {
 		verify(connection).close();
 	}
 
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void batchUpdateSingleRow(boolean supportsBatchUpdates) throws SQLException {
+		if (supportsBatchUpdates) {
+			given(connection.getMetaData()).willReturn(databaseMetaData);
+			given(preparedStatement.executeBatch()).willReturn(new int[] {1});
+		}
+		else {
+			given(preparedStatement.executeUpdate()).willReturn(1);
+		}
+
+		int[] rowsAffected = client.sql(UPDATE_INDEXED_PARAMETERS).batch()
+				.entry(entry -> entry.param(1, 1).param(2, 1))
+				.update();
+
+		assertThat(rowsAffected).containsExactly(1);
+		InOrder inOrder = inOrder(connection, preparedStatement);
+		inOrder.verify(connection).prepareStatement(UPDATE_INDEXED_PARAMETERS);
+		inOrder.verify(preparedStatement).setObject(1, 1);
+		inOrder.verify(preparedStatement).setObject(2, 1);
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		inOrder.verify(preparedStatement).close();
+		inOrder.verify(connection).close();
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void batchUpdateMultipleRows(boolean supportsBatchUpdates) throws SQLException {
+		if (supportsBatchUpdates) {
+			given(connection.getMetaData()).willReturn(databaseMetaData);
+			given(preparedStatement.executeBatch()).willReturn(new int[] {1, 1});
+		}
+		else {
+			given(preparedStatement.executeUpdate()).willReturn(1);
+		}
+
+		int[] rowsAffected = client.sql(UPDATE_INDEXED_PARAMETERS).batch()
+				.entry(entry -> entry.param(1, 1).param(2, 1))
+				.entry(entry -> entry.param(1, 2).param(2, 2))
+				.update();
+
+		assertThat(rowsAffected).containsExactly(1, 1);
+		InOrder inOrder = inOrder(connection, preparedStatement);
+		inOrder.verify(connection).prepareStatement(UPDATE_INDEXED_PARAMETERS);
+		inOrder.verify(preparedStatement).setObject(1, 1);
+		inOrder.verify(preparedStatement).setObject(2, 1);
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		inOrder.verify(preparedStatement).setObject(1, 2);
+		inOrder.verify(preparedStatement).setObject(2, 2);
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		inOrder.verify(preparedStatement).close();
+		inOrder.verify(connection).close();
+	}
+
 	@Test
 	void updateWithTypedParameters() throws SQLException {
 		given(preparedStatement.executeUpdate()).willReturn(1);
 
 		params.add(new SqlParameterValue(Types.DECIMAL, 1));
-		params.add(new SqlParameterValue(Types.INTEGER, 1));
+		params.add(new SqlParameterValue(JDBCType.INTEGER, 1));
 		int rowsAffected = client.sql(UPDATE_INDEXED_PARAMETERS).params(params).update();
 
 		assertThat(rowsAffected).isEqualTo(1);
@@ -339,9 +395,109 @@ class JdbcClientIndexedParameterTests {
 	}
 
 	@Test
+	void updateWithTypeValues() throws SQLException {
+		given(preparedStatement.executeUpdate()).willReturn(1);
+
+		int rowsAffected = client.sql(UPDATE_INDEXED_PARAMETERS)
+				.param(1, 10, Types.DECIMAL)
+				.param(2, 20, Types.INTEGER)
+				.update();
+
+		assertThat(rowsAffected).isEqualTo(1);
+		verify(connection).prepareStatement(UPDATE_INDEXED_PARAMETERS);
+		verify(preparedStatement).setObject(1, 10, Types.DECIMAL);
+		verify(preparedStatement).setObject(2, 20, Types.INTEGER);
+		verify(preparedStatement).close();
+		verify(connection).close();
+	}
+
+	@Test
+	void updateWithSQLTypeEnum() throws SQLException {
+		given(preparedStatement.executeUpdate()).willReturn(1);
+
+		int rowsAffected = client.sql(UPDATE_INDEXED_PARAMETERS)
+				.param(1, 10, JDBCType.DECIMAL)
+				.param(2, 20, JDBCType.INTEGER)
+				.update();
+
+		assertThat(rowsAffected).isEqualTo(1);
+		verify(connection).prepareStatement(UPDATE_INDEXED_PARAMETERS);
+		verify(preparedStatement).setObject(1, 10, Types.DECIMAL);
+		verify(preparedStatement).setObject(2, 20, Types.INTEGER);
+		verify(preparedStatement).close();
+		verify(connection).close();
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void batchUpdateWithTypedParameters(boolean supportsBatchUpdates) throws SQLException {
+		if (supportsBatchUpdates) {
+			given(connection.getMetaData()).willReturn(databaseMetaData);
+			given(preparedStatement.executeBatch()).willReturn(new int[] {1, 1});
+		}
+		else {
+			given(preparedStatement.executeUpdate()).willReturn(1);
+		}
+
+		int[] rowsAffected = client.sql(UPDATE_INDEXED_PARAMETERS).batch()
+				.entry(entry -> entry.param(1, new SqlParameterValue(Types.DECIMAL, 1)).param(2, new SqlParameterValue(Types.INTEGER, 1)))
+				.entry(entry -> entry.param(1, new SqlParameterValue(JDBCType.DECIMAL, 2)).param(2, new SqlParameterValue(JDBCType.INTEGER, 2)))
+				.update();
+
+		assertThat(rowsAffected).containsExactly(1, 1);
+		InOrder inOrder = inOrder(connection, preparedStatement);
+		inOrder.verify(connection).prepareStatement(UPDATE_INDEXED_PARAMETERS);
+		inOrder.verify(preparedStatement).setObject(1, 1, Types.DECIMAL);
+		inOrder.verify(preparedStatement).setObject(2, 1, Types.INTEGER);
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		inOrder.verify(preparedStatement).setObject(1, 2, Types.DECIMAL);
+		inOrder.verify(preparedStatement).setObject(2, 2, Types.INTEGER);
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		inOrder.verify(preparedStatement).close();
+		inOrder.verify(connection).close();
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void batchUpdateWithParametersAndSqlType(boolean supportsBatchUpdates) throws SQLException {
+		if (supportsBatchUpdates) {
+			given(connection.getMetaData()).willReturn(databaseMetaData);
+			given(preparedStatement.executeBatch()).willReturn(new int[] {1, 1});
+		}
+		else {
+			given(preparedStatement.executeUpdate()).willReturn(1);
+		}
+
+		int[] rowsAffected = client.sql(UPDATE_INDEXED_PARAMETERS).batch()
+				.entry(entry -> entry.param(1, 1, Types.DECIMAL).param(2, 1, Types.INTEGER))
+				.entry(entry -> entry.param(1, 2, JDBCType.DECIMAL).param(2, 2, JDBCType.INTEGER))
+				.update();
+
+		assertThat(rowsAffected).containsExactly(1, 1);
+		InOrder inOrder = inOrder(connection, preparedStatement);
+		inOrder.verify(connection).prepareStatement(UPDATE_INDEXED_PARAMETERS);
+		inOrder.verify(preparedStatement).setObject(1, 1, Types.DECIMAL);
+		inOrder.verify(preparedStatement).setObject(2, 1, Types.INTEGER);
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		inOrder.verify(preparedStatement).setObject(1, 2, Types.DECIMAL);
+		inOrder.verify(preparedStatement).setObject(2, 2, Types.INTEGER);
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		inOrder.verify(preparedStatement).close();
+		inOrder.verify(connection).close();
+	}
+
+	@Test
 	void updateWithGeneratedKeys() throws SQLException {
 		given(resultSetMetaData.getColumnCount()).willReturn(1);
-		given(resultSetMetaData.getColumnLabel(1)).willReturn("1");
+		given(resultSetMetaData.getColumnLabel(1)).willReturn("id");
 		given(resultSet.getMetaData()).willReturn(resultSetMetaData);
 		given(resultSet.next()).willReturn(true, false);
 		given(resultSet.getObject(1)).willReturn(11);
@@ -354,7 +510,7 @@ class JdbcClientIndexedParameterTests {
 		int rowsAffected = client.sql(INSERT_GENERATE_KEYS).param("rod").update(generatedKeyHolder);
 
 		assertThat(rowsAffected).isEqualTo(1);
-		assertThat(generatedKeyHolder.getKeyList()).hasSize(1);
+		assertThat(generatedKeyHolder.getKeyList()).containsExactly(Map.of("id", 11));
 		assertThat(generatedKeyHolder.getKey()).isEqualTo(11);
 		verify(preparedStatement).setString(1, "rod");
 		verify(resultSet).close();
@@ -362,10 +518,55 @@ class JdbcClientIndexedParameterTests {
 		verify(connection).close();
 	}
 
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void batchUpdateWithGeneratedKeys(boolean supportsBatchUpdates) throws SQLException {
+		if (supportsBatchUpdates) {
+			given(connection.getMetaData()).willReturn(databaseMetaData);
+			given(preparedStatement.executeBatch()).willReturn(new int[] {1, 1});
+		}
+		else {
+			given(preparedStatement.executeUpdate()).willReturn(1);
+		}
+		given(resultSetMetaData.getColumnCount()).willReturn(1);
+		given(resultSetMetaData.getColumnLabel(1)).willReturn("id");
+		given(resultSet.getMetaData()).willReturn(resultSetMetaData);
+		given(resultSet.next()).willReturn(true, true, false);
+		given(resultSet.getObject(1)).willReturn(11, 12);
+		given(preparedStatement.getGeneratedKeys()).willReturn(resultSet);
+		given(connection.prepareStatement(INSERT_GENERATE_KEYS, PreparedStatement.RETURN_GENERATED_KEYS))
+				.willReturn(preparedStatement);
+
+		KeyHolder generatedKeyHolder = new GeneratedKeyHolder();
+		int[] rowsAffected = client.sql(INSERT_GENERATE_KEYS).batch()
+				.entry(entry -> entry.param("rod"))
+				.entry(entry -> entry.param("johnson"))
+				.update(generatedKeyHolder);
+
+		assertThat(rowsAffected).containsExactly(1, 1);
+		assertThat(generatedKeyHolder.getKeyList()).containsExactly(Map.of("id", 11), Map.of("id", 12));
+		InOrder inOrder = inOrder(connection, preparedStatement, resultSet);
+		inOrder.verify(connection).prepareStatement(INSERT_GENERATE_KEYS, PreparedStatement.RETURN_GENERATED_KEYS);
+		inOrder.verify(preparedStatement).setString(1, "rod");
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		else {
+			inOrder.verify(resultSet).close();
+		}
+		inOrder.verify(preparedStatement).setString(1, "johnson");
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		inOrder.verify(resultSet).close();
+		inOrder.verify(preparedStatement).close();
+		inOrder.verify(connection).close();
+	}
+
 	@Test
 	void updateWithGeneratedKeysAndKeyColumnNames() throws SQLException {
 		given(resultSetMetaData.getColumnCount()).willReturn(1);
-		given(resultSetMetaData.getColumnLabel(1)).willReturn("1");
+		given(resultSetMetaData.getColumnLabel(1)).willReturn("id");
 		given(resultSet.getMetaData()).willReturn(resultSetMetaData);
 		given(resultSet.next()).willReturn(true, false);
 		given(resultSet.getObject(1)).willReturn(11);
@@ -378,12 +579,57 @@ class JdbcClientIndexedParameterTests {
 		int rowsAffected = client.sql(INSERT_GENERATE_KEYS).param("rod").update(generatedKeyHolder, "id");
 
 		assertThat(rowsAffected).isEqualTo(1);
-		assertThat(generatedKeyHolder.getKeyList()).hasSize(1);
+		assertThat(generatedKeyHolder.getKeyList()).containsExactly(Map.of("id", 11));
 		assertThat(generatedKeyHolder.getKey()).isEqualTo(11);
 		verify(preparedStatement).setString(1, "rod");
 		verify(resultSet).close();
 		verify(preparedStatement).close();
 		verify(connection).close();
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void batchUpdateWithGeneratedKeysAndKeyColumnNames(boolean supportsBatchUpdates) throws SQLException {
+		if (supportsBatchUpdates) {
+			given(connection.getMetaData()).willReturn(databaseMetaData);
+			given(preparedStatement.executeBatch()).willReturn(new int[] {1, 1});
+		}
+		else {
+			given(preparedStatement.executeUpdate()).willReturn(1);
+		}
+		given(resultSetMetaData.getColumnCount()).willReturn(1);
+		given(resultSetMetaData.getColumnLabel(1)).willReturn("id");
+		given(resultSet.getMetaData()).willReturn(resultSetMetaData);
+		given(resultSet.next()).willReturn(true, true, false);
+		given(resultSet.getObject(1)).willReturn(11, 12);
+		given(preparedStatement.getGeneratedKeys()).willReturn(resultSet);
+		given(connection.prepareStatement(INSERT_GENERATE_KEYS, new String[] {"id"}))
+				.willReturn(preparedStatement);
+
+		KeyHolder generatedKeyHolder = new GeneratedKeyHolder();
+		int[] rowsAffected = client.sql(INSERT_GENERATE_KEYS).batch()
+				.entry(entry -> entry.param("rod"))
+				.entry(entry -> entry.param("johnson"))
+				.update(generatedKeyHolder, "id");
+
+		assertThat(rowsAffected).containsExactly(1, 1);
+		assertThat(generatedKeyHolder.getKeyList()).containsExactly(Map.of("id", 11), Map.of("id", 12));
+		InOrder inOrder = inOrder(connection, preparedStatement, resultSet);
+		inOrder.verify(connection).prepareStatement(INSERT_GENERATE_KEYS, new String[] {"id"});
+		inOrder.verify(preparedStatement).setString(1, "rod");
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		else {
+			inOrder.verify(resultSet).close();
+		}
+		inOrder.verify(preparedStatement).setString(1, "johnson");
+		if (supportsBatchUpdates) {
+			inOrder.verify(preparedStatement).addBatch();
+		}
+		inOrder.verify(resultSet).close();
+		inOrder.verify(preparedStatement).close();
+		inOrder.verify(connection).close();
 	}
 
 }

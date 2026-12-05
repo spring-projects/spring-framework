@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel;
@@ -19,6 +8,8 @@ package org.springframework.expression.spel;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.assertj.core.api.ThrowableTypeAssert;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.expression.ConstructorResolver;
@@ -31,6 +22,7 @@ import org.springframework.expression.spel.testresources.PlaceOfBirth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatException;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
  * Tests invocation of constructors.
@@ -40,6 +32,11 @@ import static org.assertj.core.api.Assertions.assertThatException;
  * @see VariableAndFunctionTests
  */
 class ConstructorInvocationTests extends AbstractExpressionTests {
+
+	@BeforeEach
+	void resetCounter() {
+		Tester.counter = 0;
+	}
 
 	@Test
 	void constructorWithArgument() {
@@ -136,6 +133,28 @@ class ConstructorInvocationTests extends AbstractExpressionTests {
 		assertThat(ctx.getConstructorResolvers()).hasSize(2);
 	}
 
+	@Test  // gh-36985
+	void cachedConstructorExecutorIsNotUsedWithoutRegisteredConstructorResolvers() {
+		((StandardTypeLocator) super.context.getTypeLocator()).registerImport(Fruit.class.getPackageName());
+
+		// reflective constructor accessor is the only one by default
+		assertThat(super.context.getConstructorResolvers()).hasSize(1);
+
+		String expression = "new Fruit('apple', T(java.awt.Color).RED, 'red').name";
+		Expression expr = parser.parseExpression(expression);
+		assertThat(expr.getValue(super.context)).isEqualTo("apple");
+		// Ensure the same expression can be evaluated again.
+		assertThat(expr.getValue(super.context)).isEqualTo("apple");
+
+		super.context.setConstructorResolvers(List.of());
+		assertThat(super.context.getConstructorResolvers()).isEmpty();
+
+		// Evaluation of the same expression should no longer work.
+		assertThatSpelEvaluationException()
+				.isThrownBy(() -> expr.getValue(super.context))
+				.extracting(SpelEvaluationException::getMessageCode).isEqualTo(SpelMessage.CONSTRUCTOR_NOT_FOUND);
+	}
+
 	@Test
 	void varargsConstructors() {
 		((StandardTypeLocator) super.context.getTypeLocator()).registerImport(Fruit.class.getPackageName());
@@ -176,6 +195,10 @@ class ConstructorInvocationTests extends AbstractExpressionTests {
 	@Test
 	void argumentConversion() {
 		evaluate("new String(3.0d)", "3.0", String.class);
+	}
+
+	private ThrowableTypeAssert<SpelEvaluationException> assertThatSpelEvaluationException() {
+		return assertThatExceptionOfType(SpelEvaluationException.class);
 	}
 
 

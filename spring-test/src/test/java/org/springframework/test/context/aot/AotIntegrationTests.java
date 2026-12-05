@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.aot;
@@ -46,6 +35,7 @@ import org.springframework.context.aot.AbstractAotProcessor;
 import org.springframework.core.test.tools.CompileWithForkedClassLoader;
 import org.springframework.core.test.tools.TestCompiler;
 import org.springframework.test.context.aot.samples.basic.BasicSpringJupiterImportedConfigTests;
+import org.springframework.test.context.aot.samples.basic.BasicSpringJupiterParameterizedClassTests;
 import org.springframework.test.context.aot.samples.basic.BasicSpringJupiterSharedConfigTests;
 import org.springframework.test.context.aot.samples.basic.BasicSpringJupiterTests;
 import org.springframework.test.context.aot.samples.basic.BasicSpringTestNGTests;
@@ -56,7 +46,7 @@ import org.springframework.test.context.aot.samples.basic.DisabledInAotRuntimeMe
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.platform.engine.discovery.ClassNameFilter.includeClassNamePatterns;
-import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
+import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClasses;
 import static org.junit.platform.launcher.TagFilter.excludeTags;
 
 /**
@@ -116,11 +106,12 @@ class AotIntegrationTests extends AbstractAotTests {
 			// .printFiles(System.out)
 			.compile(compiled ->
 				// AOT RUN-TIME: EXECUTION
-				runTestsInAotMode(7, List.of(
+				runTestsInAotMode(17, List.of(
 					// The #s represent how many tests should run from each test class, which
 					// must add up to the expectedNumTests above.
 					/* 1 */ BasicSpringJupiterSharedConfigTests.class,
 					/* 2 */ BasicSpringJupiterTests.class, // NestedTests get executed automatically
+					/* 2 * 5 */ BasicSpringJupiterParameterizedClassTests.class, // NestedTests get executed automatically
 					// Run @Import tests AFTER the tests with otherwise identical config
 					// in order to ensure that the other test classes are not accidentally
 					// using the config for the @Import tests.
@@ -145,8 +136,13 @@ class AotIntegrationTests extends AbstractAotTests {
 				// We only include test classes named *Tests so that we don't pick up
 				// internal TestCase classes that aren't really tests.
 				.filter(clazz -> clazz.getSimpleName().endsWith("Tests"))
-				// TestNG EJB tests use @PersistenceContext which is not yet supported in tests in AOT mode.
+				// TestNG EJB tests use @EJB which is not supported in tests in AOT mode, and
+				// since @DisabledInAotMode is not able to disable TestNG tests at runtime,
+				// we have to filter out those tests here.
 				.filter(clazz -> !clazz.getPackageName().contains("testng.transaction.ejb"))
+				// AOT processing works for ParameterizedDependencyInjectionTests by itself
+				// but fails for an unknown reason within the entire spring-test module.
+				.filter(clazz -> !clazz.getName().equals("org.springframework.test.context.junit4.ParameterizedDependencyInjectionTests"))
 				.toList();
 
 		// Optionally set failOnError flag to true to halt processing at the first failure.
@@ -205,11 +201,11 @@ class AotIntegrationTests extends AbstractAotTests {
 		try {
 			System.setProperty(AotDetector.AOT_ENABLED, "true");
 
-			LauncherDiscoveryRequestBuilder builder = LauncherDiscoveryRequestBuilder.request()
+			LauncherDiscoveryRequest request = LauncherDiscoveryRequestBuilder.request()
+					.selectors(selectClasses(testClasses))
 					.filters(includeClassNamePatterns(".*Tests?$"))
-					.filters(excludeTags("failing-test-case"));
-			testClasses.forEach(testClass -> builder.selectors(selectClass(testClass)));
-			LauncherDiscoveryRequest request = builder.build();
+					.filters(excludeTags("failing-test-case"))
+					.build();
 			SummaryGeneratingListener listener = new SummaryGeneratingListener();
 			LauncherFactory.create().execute(request, listener);
 			TestExecutionSummary summary = listener.getSummary();

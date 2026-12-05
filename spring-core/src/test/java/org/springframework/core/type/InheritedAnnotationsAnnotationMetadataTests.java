@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.type;
@@ -57,7 +46,9 @@ class InheritedAnnotationsAnnotationMetadataTests {
 
 	@Test
 	void getAnnotationTypes() {
-		assertThat(standardMetadata.getAnnotationTypes()).containsExactlyInAnyOrder(
+		// We do not use containsExactlyInAnyOrder(), because annotations
+		// must be returned in source declaration order.
+		assertThat(standardMetadata.getAnnotationTypes()).containsExactly(
 			NamedAnnotation3.class.getName(),
 			InheritedComposedAnnotation.class.getName());
 
@@ -81,11 +72,14 @@ class InheritedAnnotationsAnnotationMetadataTests {
 		Set<String> metaAnnotationTypes;
 
 		metaAnnotationTypes = standardMetadata.getMetaAnnotationTypes(InheritedComposedAnnotation.class.getName());
-		assertThat(metaAnnotationTypes).containsExactlyInAnyOrder(
-			MetaAnnotation.class.getName(),
+		// We do not use containsExactlyInAnyOrder(), because annotations
+		// must be returned in source declaration order, with local annotations
+		// before meta-annotations.
+		assertThat(metaAnnotationTypes).containsExactly(
 			NamedAnnotation1.class.getName(),
 			NamedAnnotation2.class.getName(),
-			NamedAnnotation3.class.getName());
+			NamedAnnotation3.class.getName(),
+			MetaAnnotation.class.getName());
 
 		metaAnnotationTypes = asmMetadata.getMetaAnnotationTypes(InheritedComposedAnnotation.class.getName());
 		assertThat(metaAnnotationTypes).isEmpty();
@@ -138,7 +132,10 @@ class InheritedAnnotationsAnnotationMetadataTests {
 
 		annotationAttributes = standardMetadata.getAllAnnotationAttributes(NamedAnnotation3.class.getName());
 		assertThat(annotationAttributes).containsKey("name");
-		assertThat(annotationAttributes.get("name")).containsExactlyInAnyOrder("name 3", "local");
+		// We do not use containsExactlyInAnyOrder(), because annotations
+		// must be returned in source declaration order, with local annotations
+		// before meta-annotations.
+		assertThat(annotationAttributes.get("name")).containsExactly("local", "name 3");
 
 		annotationAttributes = asmMetadata.getAllAnnotationAttributes(NamedAnnotation1.class.getName());
 		assertThat(annotationAttributes).isNull();

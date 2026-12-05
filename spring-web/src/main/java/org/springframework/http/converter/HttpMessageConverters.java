@@ -1,98 +1,99 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
  * Utility for building and configuring an immutable collection of {@link HttpMessageConverter}
- * instances for client and server usage. You can {@link #create() create}
- * a new empty instance or ask to {@link #withDefaults() register default converters},
- * if available in your classpath.
- *
- * <p>This class offers a flexible arrangement for {@link HttpMessageConverters.Builder configuring message converters shared between}
- * client and server, or {@link HttpMessageConverters.Builder#configureClient(Consumer) configuring client-specific}
- * and {@link HttpMessageConverters.Builder#configureServer(Consumer) server-specific} converters.
- *
- * <p>The following HTTP message converters will be detected and registered if available, in order.
- * For {@link #forClient() client side converters}:
- * <ol>
- *     <li>{@link ByteArrayHttpMessageConverter}
- *     <li>{@link StringHttpMessageConverter} with the {@link java.nio.charset.StandardCharsets#ISO_8859_1} charset
- *     <li>{@link ResourceHttpMessageConverter}, with resource streaming support disabled
- *     <li>a Multipart converter, using all detected and custom converters for part conversion
- *     <li>A JSON converter
- *     <li>A Smile converter
- *     <li>A CBOR converter
- *     <li>A YAML converter
- *     <li>An XML converter
- *     <li>An ProtoBuf converter
- *     <li>ATOM and RSS converters
- *     <li>All custom message converters configured with the builder
- * </ol>
- *
- * For {@link #forClient() client side converters}:
- * <ol>
- *     <li>{@link ByteArrayHttpMessageConverter}
- *     <li>{@link StringHttpMessageConverter} with the {@link java.nio.charset.StandardCharsets#ISO_8859_1} charset
- *     <li>{@link ResourceHttpMessageConverter}
- *     <li>{@link ResourceRegionHttpMessageConverter}
- *     <li>A JSON converter
- *     <li>A Smile converter
- *     <li>A CBOR converter
- *     <li>A YAML converter
- *     <li>An XML converter
- *     <li>An ProtoBuf converter
- *     <li>ATOM and RSS converters
- *     <li>All custom message converters configured with the builder
- *     <li>a Multipart converter, using all detected and custom converters for part conversion
- * </ol>
+ * instances for {@link #forClient() client} or {@link #forServer() server} usage. You can
+ * ask to {@link Builder#registerDefaults() register default converters with classpath detection}
+ * and {@link Builder#withJsonConverter(HttpMessageConverter) override specific converters} that were detected.
+ * Custom converters can be independently added in front of default ones.
+ * Finally, {@link Builder#configureMessageConverters(Consumer) default and custom converters can be configured}.
  *
  * @author Brian Clozel
+ * @author Sebastien Deleuze
  * @since 7.0
  */
-public interface HttpMessageConverters {
+public interface HttpMessageConverters extends Iterable<HttpMessageConverter<?>> {
 
 	/**
-	 * Return the list of configured message converters, tailored for HTTP client usage.
+	 * Return true if this instance does not contain any message converters.
 	 */
-	Iterable<HttpMessageConverter<?>> forClient();
+	boolean isEmpty();
 
 	/**
-	 * Return the list of configured message converters, tailored for HTTP server usage.
+	 * Create a builder instance, tailored for HTTP client usage.
+	 * <p>The following HTTP message converters can be detected and registered if available, in order:
+	 * <ol>
+	 * <li>All custom message converters configured with the builder
+	 * <li>{@link ByteArrayHttpMessageConverter}
+	 * <li>{@link StringHttpMessageConverter} with the {@link java.nio.charset.StandardCharsets#ISO_8859_1} charset
+	 * <li>{@link ResourceHttpMessageConverter}, with resource streaming support disabled
+	 * <li>a Multipart converter, using all detected and custom converters for part conversion
+	 * <li>A Kotlin Serialization JSON converter
+	 * <li>A JSON converter
+	 * <li>A Smile converter
+	 * <li>A Kotlin Serialization CBOR converter
+	 * <li>A CBOR converter
+	 * <li>A YAML converter
+	 * <li>An XML converter
+	 * <li>A ProtoBuf converter
+	 * <li>ATOM and RSS converters
+	 * </ol>
 	 */
-	Iterable<HttpMessageConverter<?>> forServer();
-
-	/**
-	 * Create a builder instance, without any message converter pre-configured.
-	 */
-	static Builder create() {
-		return new DefaultHttpMessageConverters.DefaultBuilder(false);
+	static ClientBuilder forClient() {
+		return new DefaultHttpMessageConverters.DefaultClientBuilder();
 	}
 
 	/**
-	 * Create a builder instance with default message converters pre-configured.
+	 * Create a builder instance, tailored for HTTP server usage.
+	 * <p>The following HTTP message converters can be detected and registered if available, in order:
+	 * <ol>
+	 *     <li>All custom message converters configured with the builder
+	 *     <li>{@link ByteArrayHttpMessageConverter}
+	 *     <li>{@link StringHttpMessageConverter} with the {@link java.nio.charset.StandardCharsets#ISO_8859_1} charset
+	 *     <li>{@link ResourceHttpMessageConverter}
+	 *     <li>{@link ResourceRegionHttpMessageConverter}
+	 *     <li>A Kotlin Serialization JSON converter
+	 *     <li>A JSON converter
+	 *     <li>A Smile converter
+	 *     <li>A Kotlin Serialization CBOR converter
+	 *     <li>A CBOR converter
+	 *     <li>A YAML converter
+	 *     <li>An XML converter
+	 *     <li>A ProtoBuf converter
+	 *     <li>ATOM and RSS converters
+	 *     <li>a Multipart converter, using all detected and custom converters for part conversion
+	 * </ol>
 	 */
-	static Builder withDefaults() {
-		return new DefaultHttpMessageConverters.DefaultBuilder(true);
+	static ServerBuilder forServer() {
+		return new DefaultHttpMessageConverters.DefaultServerBuilder();
 	}
 
 
-	interface MessageConverterConfigurer<T extends MessageConverterConfigurer<T>> {
+	interface Builder<T extends Builder<T>> {
+
+		/**
+		 * Register default converters using classpath detection.
+		 * Manual registrations like {@link #withJsonConverter(HttpMessageConverter)} will
+		 * override auto-detected ones.
+		 */
+		T registerDefaults();
+
+		/**
+		 * Prevent the registration of default converters using classpath detection.
+		 * Manual registrations like {@link #withJsonConverter(HttpMessageConverter)} are
+		 * still allowed. If both {@link #registerDefaults()} and this method are called,
+		 * the latest call wins.
+		 * @since 7.0.4
+		 */
+		T disableDefaults();
 
 		/**
 		 * Override the default String {@code HttpMessageConverter}
@@ -100,7 +101,23 @@ public interface HttpMessageConverters {
 		 * @param stringMessageConverter the converter instance to use
 		 * @see StringHttpMessageConverter
 		 */
-		T stringMessageConverter(HttpMessageConverter<?> stringMessageConverter);
+		T withStringConverter(HttpMessageConverter<?> stringMessageConverter);
+
+		/**
+		 * Override the default {@code HttpMessageConverter} for URL encoded forms.
+		 * @param formMessageConverter the converter instance to use
+		 * @since 7.1
+		 * @see FormHttpMessageConverter
+		 */
+		T withFormConverter(HttpMessageConverter<?> formMessageConverter);
+
+		/**
+		 * Override the default String {@code HttpMessageConverter}
+		 * with any converter supporting the Kotlin Serialization conversion for JSON.
+		 * @param kotlinSerializationConverter the converter instance to use
+		 * @see org.springframework.http.converter.json.KotlinSerializationJsonHttpMessageConverter
+		 */
+		T withKotlinSerializationJsonConverter(HttpMessageConverter<?> kotlinSerializationConverter);
 
 		/**
 		 * Override the default Jackson 3.x JSON {@code HttpMessageConverter}
@@ -108,7 +125,7 @@ public interface HttpMessageConverters {
 		 * @param jsonMessageConverter the converter instance to use
 		 * @see org.springframework.http.converter.json.JacksonJsonHttpMessageConverter
 		 */
-		T jsonMessageConverter(HttpMessageConverter<?> jsonMessageConverter);
+		T withJsonConverter(HttpMessageConverter<?> jsonMessageConverter);
 
 		/**
 		 * Override the default Jackson 3.x XML {@code HttpMessageConverter}
@@ -116,7 +133,7 @@ public interface HttpMessageConverters {
 		 * @param xmlMessageConverter the converter instance to use
 		 * @see org.springframework.http.converter.xml.JacksonXmlHttpMessageConverter
 		 */
-		T xmlMessageConverter(HttpMessageConverter<?> xmlMessageConverter);
+		T withXmlConverter(HttpMessageConverter<?> xmlMessageConverter);
 
 		/**
 		 * Override the default Jackson 3.x Smile {@code HttpMessageConverter}
@@ -124,7 +141,15 @@ public interface HttpMessageConverters {
 		 * @param smileMessageConverter the converter instance to use
 		 * @see org.springframework.http.converter.smile.JacksonSmileHttpMessageConverter
 		 */
-		T smileMessageConverter(HttpMessageConverter<?> smileMessageConverter);
+		T withSmileConverter(HttpMessageConverter<?> smileMessageConverter);
+
+		/**
+		 * Override the default String {@code HttpMessageConverter}
+		 * with any converter supporting the Kotlin Serialization conversion for CBOR.
+		 * @param kotlinSerializationConverter the converter instance to use
+		 * @see org.springframework.http.converter.cbor.KotlinSerializationCborHttpMessageConverter
+		 */
+		T withKotlinSerializationCborConverter(HttpMessageConverter<?> kotlinSerializationConverter);
 
 		/**
 		 * Override the default Jackson 3.x CBOR {@code HttpMessageConverter}
@@ -132,7 +157,7 @@ public interface HttpMessageConverters {
 		 * @param cborMessageConverter the converter instance to use
 		 * @see org.springframework.http.converter.cbor.JacksonCborHttpMessageConverter
 		 */
-		T cborMessageConverter(HttpMessageConverter<?> cborMessageConverter);
+		T withCborConverter(HttpMessageConverter<?> cborMessageConverter);
 
 		/**
 		 * Override the default Jackson 3.x Yaml {@code HttpMessageConverter}
@@ -140,33 +165,28 @@ public interface HttpMessageConverters {
 		 * @param yamlMessageConverter the converter instance to use
 		 * @see org.springframework.http.converter.yaml.JacksonYamlHttpMessageConverter
 		 */
-		T yamlMessageConverter(HttpMessageConverter<?> yamlMessageConverter);
+		T withYamlConverter(HttpMessageConverter<?> yamlMessageConverter);
 
 		/**
-		 * Add a custom {@code HttpMessageConverter} to the list of converters.
+		 * Add a custom {@code HttpMessageConverter} to the list of converters, ahead of the default converters.
 		 * @param customConverter the converter instance to add
 		 */
-		T additionalMessageConverter(HttpMessageConverter<?> customConverter);
-
-	}
-
-	/**
-	 * Builder for an {@link HttpMessageConverters}.
-	 * This builder manages the configuration of common and client/server-specific message converters.
-	 */
-	interface Builder extends MessageConverterConfigurer<Builder> {
+		T addCustomConverter(HttpMessageConverter<?> customConverter);
 
 		/**
-		 * Configure client-specific message converters.
-		 * If no opinion is provided here, message converters defined in this builder will be used.
+		 * Add a consumer for mutating the list of selected message converters.
+		 * <p>This operation happens before converters are
+		 * {@link #configureMessageConverters(Consumer) configured individually}.</p>
+		 * @param configurer the configurer to use
+		 * @since 7.0.3
 		 */
-		Builder configureClient(Consumer<ClientMessageConverterConfigurer> consumer);
+		T configureMessageConvertersList(Consumer<List<HttpMessageConverter<?>>> configurer);
 
 		/**
-		 * Configure server-specific message converters.
-		 * If no opinion is provided here, message converters defined in this builder will be used.
+		 * Add a consumer for configuring the selected message converters.
+		 * @param configurer the configurer to use
 		 */
-		Builder configureServer(Consumer<ServerMessageConverterConfigurer> consumer);
+		T configureMessageConverters(Consumer<HttpMessageConverter<?>> configurer);
 
 		/**
 		 * Build and return the {@link HttpMessageConverters} instance configured by this builder.
@@ -174,26 +194,18 @@ public interface HttpMessageConverters {
 		HttpMessageConverters build();
 	}
 
-	interface ClientMessageConverterConfigurer extends MessageConverterConfigurer<ClientMessageConverterConfigurer> {
 
-		/**
-		 * Register a consumer to apply to configured converter instances.
-		 * This can be used to configure rather than replace one or more specific converters.
-		 * @param configurer the consumer to apply
-		 */
-		ClientMessageConverterConfigurer configureClientMessageConverters(Consumer<HttpMessageConverter<?>> configurer);
-
+	/**
+	 * Client builder for an {@link HttpMessageConverters} instance.
+	 */
+	interface ClientBuilder extends Builder<ClientBuilder> {
 	}
 
-	interface ServerMessageConverterConfigurer extends MessageConverterConfigurer<ServerMessageConverterConfigurer> {
 
-		/**
-		 * Register a consumer to apply to configured converter instances.
-		 * This can be used to configure rather than replace one or more specific converters.
-		 * @param configurer the consumer to apply
-		 */
-		ServerMessageConverterConfigurer configureServerMessageConverters(Consumer<HttpMessageConverter<?>> configurer);
-
+	/**
+	 * Server builder for an {@link HttpMessageConverters} instance.
+	 */
+	interface ServerBuilder extends Builder<ServerBuilder> {
 	}
 
 }

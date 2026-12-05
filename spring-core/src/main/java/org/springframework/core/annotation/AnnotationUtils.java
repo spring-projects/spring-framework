@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.annotation;
@@ -36,6 +25,7 @@ import org.springframework.core.BridgeMethodResolver;
 import org.springframework.core.annotation.AnnotationTypeMapping.MirrorSets.MirrorSet;
 import org.springframework.core.annotation.MergedAnnotation.Adapt;
 import org.springframework.core.annotation.MergedAnnotations.SearchStrategy;
+import org.springframework.util.ClassUtils;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ConcurrentReferenceHashMap;
 import org.springframework.util.ReflectionUtils;
@@ -175,6 +165,23 @@ public abstract class AnnotationUtils {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Load the specified annotation type, if available.
+	 * @param annotationName the fully-qualified name of the annotation type
+	 * @return the annotation type as a {@code Class}, or {@code null} if not found
+	 * @since 7.1
+	 */
+	@SuppressWarnings("unchecked")
+	public static @Nullable Class<? extends Annotation> loadAnnotationType(String annotationName) {
+		try {
+			return (Class<? extends Annotation>)
+					ClassUtils.forName(annotationName, AnnotationUtils.class.getClassLoader());
+		}
+		catch (ClassNotFoundException ex) {
+			return null;
+		}
 	}
 
 	/**
@@ -885,8 +892,7 @@ public abstract class AnnotationUtils {
 	private static Map<String, DefaultValueHolder> getDefaultValues(
 			Class<? extends Annotation> annotationType) {
 
-		return defaultValuesCache.computeIfAbsent(annotationType,
-				AnnotationUtils::computeDefaultValues);
+		return defaultValuesCache.computeIfAbsent(annotationType, AnnotationUtils::computeDefaultValues);
 	}
 
 	private static Map<String, DefaultValueHolder> computeDefaultValues(

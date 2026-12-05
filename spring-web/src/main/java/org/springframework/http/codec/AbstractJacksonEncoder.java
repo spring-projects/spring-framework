@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec;
@@ -32,6 +21,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonEncoding;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.exc.JacksonIOException;
+import tools.jackson.core.util.BufferRecycler;
 import tools.jackson.core.util.ByteArrayBuilder;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
@@ -64,8 +54,9 @@ import org.springframework.util.MimeType;
  *
  * @author Sebastien Deleuze
  * @since 7.0
+ * @param <T> the type of {@link ObjectMapper}
  */
-public abstract class AbstractJacksonEncoder extends JacksonCodecSupport implements HttpMessageEncoder<Object> {
+public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends JacksonCodecSupport<T> implements HttpMessageEncoder<Object> {
 
 	private static final byte[] NEWLINE_SEPARATOR = {'\n'};
 
@@ -90,14 +81,14 @@ public abstract class AbstractJacksonEncoder extends JacksonCodecSupport impleme
 	 * customized with the {@link tools.jackson.databind.JacksonModule}s found
 	 * by {@link MapperBuilder#findModules(ClassLoader)} and {@link MimeType}s.
 	 */
-	protected AbstractJacksonEncoder(MapperBuilder<?, ?> builder, MimeType... mimeTypes) {
+	protected AbstractJacksonEncoder(MapperBuilder<T, ?> builder, MimeType... mimeTypes) {
 		super(builder, mimeTypes);
 	}
 
 	/**
 	 * Construct a new instance with the provided {@link ObjectMapper} and {@link MimeType}s.
 	 */
-	protected AbstractJacksonEncoder(ObjectMapper mapper, MimeType... mimeTypes) {
+	protected AbstractJacksonEncoder(T mapper, MimeType... mimeTypes) {
 		super(mapper, mimeTypes);
 	}
 
@@ -122,17 +113,14 @@ public abstract class AbstractJacksonEncoder extends JacksonCodecSupport impleme
 				return false;
 			}
 		}
-		if (this.objectMapperRegistrations != null && selectObjectMapper(elementType, mimeType) == null) {
+		if (this.mapperRegistrations != null && selectMapper(elementType, mimeType) == null) {
 			return false;
 		}
-		Class<?> clazz = elementType.resolve();
-		if (clazz == null) {
-			return true;
-		}
-		if (MappingJacksonValue.class.isAssignableFrom(elementType.resolve(clazz))) {
+		Class<?> elementClass = elementType.toClass();
+		if (MappingJacksonValue.class.isAssignableFrom(elementClass)) {
 			throw new UnsupportedOperationException("MappingJacksonValue is not supported, use hints instead");
 		}
-		return !String.class.isAssignableFrom(elementType.resolve(clazz));
+		return !ServerSentEvent.class.isAssignableFrom(elementClass);
 	}
 
 	@Override
@@ -155,13 +143,14 @@ public abstract class AbstractJacksonEncoder extends JacksonCodecSupport impleme
 			}
 
 			try {
-				ObjectMapper mapper = selectObjectMapper(elementType, mimeType);
+				T mapper = selectMapper(elementType, mimeType);
 				if (mapper == null) {
 					throw new IllegalStateException("No ObjectMapper for " + elementType);
 				}
 
-				ObjectWriter writer = createObjectWriter(mapper, elementType, mimeType, null, hintsToUse);
-				ByteArrayBuilder byteBuilder = new ByteArrayBuilder(writer.generatorFactory()._getBufferRecycler());
+				ObjectWriter writer = createObjectWriter(mapper, elementType, mimeType, hintsToUse);
+				BufferRecycler recycler = writer.generatorFactory()._getBufferRecycler();
+				ByteArrayBuilder byteBuilder = new ByteArrayBuilder(recycler);
 				JsonEncoding encoding = getJsonEncoding(mimeType);
 				JsonGenerator generator = mapper.createGenerator(byteBuilder, encoding);
 				SequenceWriter sequenceWriter = writer.writeValues(generator);
@@ -206,6 +195,11 @@ public abstract class AbstractJacksonEncoder extends JacksonCodecSupport impleme
 							catch (JacksonIOException ex) {
 								logger.error("Could not close Encoder resources", ex);
 							}
+							finally {
+								// Release strictly after the generator and builder are done: the
+								// recycler returns to a concurrent pool and may be reused at once.
+								recycler.releaseToPool();
+							}
 						});
 			}
 			catch (JacksonIOException ex) {
@@ -218,24 +212,15 @@ public abstract class AbstractJacksonEncoder extends JacksonCodecSupport impleme
 	public DataBuffer encodeValue(Object value, DataBufferFactory bufferFactory,
 			ResolvableType valueType, @Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
 
-		Class<?> jsonView = null;
-		FilterProvider filters = null;
-		if (hints != null) {
-			jsonView = (Class<?>) hints.get(JSON_VIEW_HINT);
-			filters = (FilterProvider) hints.get(FILTER_PROVIDER_HINT);
-		}
-
-		ObjectMapper mapper = selectObjectMapper(valueType, mimeType);
+		T mapper = selectMapper(valueType, mimeType);
 		if (mapper == null) {
 			throw new IllegalStateException("No ObjectMapper for " + valueType);
 		}
 
-		ObjectWriter writer = createObjectWriter(mapper, valueType, mimeType, jsonView, hints);
-		if (filters != null) {
-			writer = writer.with(filters);
-		}
+		ObjectWriter writer = createObjectWriter(mapper, valueType, mimeType, hints);
 
-		ByteArrayBuilder byteBuilder = new ByteArrayBuilder(writer.generatorFactory()._getBufferRecycler());
+		BufferRecycler recycler = writer.generatorFactory()._getBufferRecycler();
+		ByteArrayBuilder byteBuilder = new ByteArrayBuilder(recycler);
 		try {
 			JsonEncoding encoding = getJsonEncoding(mimeType);
 
@@ -261,6 +246,7 @@ public abstract class AbstractJacksonEncoder extends JacksonCodecSupport impleme
 		}
 		finally {
 			byteBuilder.release();
+			recycler.releaseToPool();
 		}
 	}
 
@@ -319,14 +305,20 @@ public abstract class AbstractJacksonEncoder extends JacksonCodecSupport impleme
 	}
 
 	private ObjectWriter createObjectWriter(
-			ObjectMapper mapper, ResolvableType valueType, @Nullable MimeType mimeType,
-			@Nullable Class<?> jsonView, @Nullable Map<String, Object> hints) {
+			T mapper, ResolvableType valueType, @Nullable MimeType mimeType,
+			@Nullable Map<String, Object> hints) {
 
 		JavaType javaType = getJavaType(valueType.getType(), null);
-		if (jsonView == null && hints != null) {
+		Class<?> jsonView = null;
+		FilterProvider filters = null;
+		if (hints != null) {
 			jsonView = (Class<?>) hints.get(JacksonCodecSupport.JSON_VIEW_HINT);
+			filters = (FilterProvider) hints.get(FILTER_PROVIDER_HINT);
 		}
 		ObjectWriter writer = (jsonView != null ? mapper.writerWithView(jsonView) : mapper.writer());
+		if (filters != null) {
+			writer = writer.with(filters);
+		}
 		if (javaType.isContainerType()) {
 			writer = writer.forType(javaType);
 		}

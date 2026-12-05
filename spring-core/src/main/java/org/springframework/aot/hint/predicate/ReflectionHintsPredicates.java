@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aot.hint.predicate;
@@ -260,7 +249,7 @@ public class ReflectionHintsPredicates {
 	}
 
 	/**
-	 * Return a predicate that checks whether an invocation hint is registered for the field.
+	 * Return a predicate that checks whether a reflective field access hint is registered for the field.
 	 * This looks up a field on the given type with the expected name, if present.
 	 * @param className the name of the class holding the field
 	 * @param fieldName the field name
@@ -287,7 +276,8 @@ public class ReflectionHintsPredicates {
 	}
 
 	/**
-	 * Return a predicate that checks whether an invocation hint is registered for the given field.
+	 * Return a predicate that checks whether a reflective field access hint is
+	 * registered for the given field.
 	 * @param field the field
 	 * @return the {@link RuntimeHints} predicate
 	 * @since 7.0
@@ -295,6 +285,32 @@ public class ReflectionHintsPredicates {
 	public Predicate<RuntimeHints> onFieldAccess(Field field) {
 		Assert.notNull(field, "'field' must not be null");
 		return new FieldHintPredicate(field);
+	}
+
+	/**
+	 * Return a predicate that checks whether Java serialization is configured
+	 * for the type according to the given flag.
+	 * @param type the type to check
+	 * @param javaSerialization whether the type is expected to be registered for Java serialization
+	 * @return the {@link RuntimeHints} predicate
+	 * @since 7.0.6
+	 */
+	public Predicate<RuntimeHints> onJavaSerialization(Class<?> type, boolean javaSerialization) {
+		Assert.notNull(type, "'type' must not be null");
+		return new JavaSerializationHintPredicate(TypeReference.of(type), javaSerialization);
+	}
+
+	/**
+	 * Return a predicate that checks whether Java serialization is configured
+	 * for the type according to the given flag.
+	 * @param typeReference the type reference to check
+	 * @param javaSerialization whether the type is expected to be registered for Java serialization
+	 * @return the {@link RuntimeHints} predicate
+	 * @since 7.0.6
+	 */
+	public Predicate<RuntimeHints> onJavaSerialization(TypeReference typeReference, boolean javaSerialization) {
+		Assert.notNull(typeReference, "'typeReference' must not be null");
+		return new JavaSerializationHintPredicate(typeReference, javaSerialization);
 	}
 
 
@@ -506,6 +522,28 @@ public class ReflectionHintsPredicates {
 		private boolean exactMatch(TypeHint typeHint) {
 			return typeHint.fields().anyMatch(fieldHint ->
 					this.field.getName().equals(fieldHint.getName()));
+		}
+	}
+
+
+	public static class JavaSerializationHintPredicate implements Predicate<RuntimeHints> {
+
+		private final TypeReference typeReference;
+
+		private final boolean javaSerialization;
+
+		JavaSerializationHintPredicate(TypeReference typeReference, boolean javaSerialization) {
+			this.typeReference = typeReference;
+			this.javaSerialization = javaSerialization;
+		}
+
+		@Override
+		public boolean test(RuntimeHints runtimeHints) {
+			TypeHint typeHint = runtimeHints.reflection().getTypeHint(this.typeReference);
+			if (typeHint == null) {
+				return false;
+			}
+			return typeHint.hasJavaSerialization() == this.javaSerialization;
 		}
 	}
 

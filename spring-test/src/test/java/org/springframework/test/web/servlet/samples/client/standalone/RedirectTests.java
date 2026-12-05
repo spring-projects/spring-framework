@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.samples.client.standalone;
@@ -43,14 +32,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * @author Rossen Stoyanchev
  */
-public class RedirectTests {
+class RedirectTests {
 
 	private final WebTestClient testClient =
 			MockMvcWebTestClient.bindToController(new PersonController()).build();
 
 
 	@Test
-	public void save() throws Exception {
+	void save() throws Exception {
 		EntityExchangeResult<Void> exchangeResult =
 				testClient.post().uri("/persons?name=Andy")
 						.exchange()
@@ -67,7 +56,7 @@ public class RedirectTests {
 	}
 
 	@Test
-	public void saveSpecial() throws Exception {
+	void saveSpecial() throws Exception {
 		EntityExchangeResult<Void> result =
 				testClient.post().uri("/people?name=Andy")
 						.exchange()
@@ -84,7 +73,7 @@ public class RedirectTests {
 	}
 
 	@Test
-	public void saveWithErrors() throws Exception {
+	void saveWithErrors() throws Exception {
 		EntityExchangeResult<Void> result =
 				testClient.post().uri("/persons").exchange().expectStatus().isOk().expectBody().isEmpty();
 
@@ -96,7 +85,7 @@ public class RedirectTests {
 	}
 
 	@Test
-	public void saveSpecialWithErrors() throws Exception {
+	void saveSpecialWithErrors() throws Exception {
 		EntityExchangeResult<Void> result =
 				testClient.post().uri("/people").exchange().expectStatus().isOk().expectBody().isEmpty();
 
@@ -108,7 +97,7 @@ public class RedirectTests {
 	}
 
 	@Test
-	public void getPerson() throws Exception {
+	void getPerson() throws Exception {
 		EntityExchangeResult<Void> result =
 				MockMvcWebTestClient.bindToController(new PersonController())
 						.defaultRequest(get("/").flashAttr("message", "success!"))

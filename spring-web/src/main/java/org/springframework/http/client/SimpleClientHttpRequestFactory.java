@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.client;
@@ -42,6 +31,10 @@ public class SimpleClientHttpRequestFactory implements ClientHttpRequestFactory 
 
 	private static final int DEFAULT_CHUNK_SIZE = 4096;
 
+	private static final Duration ONE_MILLISECOND = Duration.ofMillis(1);
+
+	private static final Duration MAX_TIMEOUT = Duration.ofMillis(Integer.MAX_VALUE);
+
 
 	private @Nullable Proxy proxy;
 
@@ -69,46 +62,56 @@ public class SimpleClientHttpRequestFactory implements ClientHttpRequestFactory 
 
 	/**
 	 * Set the underlying URLConnection's connect timeout (in milliseconds).
-	 * A timeout value of 0 specifies an infinite timeout.
+	 * <p>A timeout value of 0 specifies an infinite timeout.
+	 * <p>Negative values are not permitted.
 	 * <p>Default is the system's default timeout.
 	 * @see URLConnection#setConnectTimeout(int)
 	 */
 	public void setConnectTimeout(int connectTimeout) {
+		Assert.isTrue(connectTimeout >= 0, "Timeout must be a non-negative value");
 		this.connectTimeout = connectTimeout;
 	}
 
 	/**
-	 * Set the underlying URLConnection's connect timeout as {@code Duration}.
-	 * A timeout value of 0 specifies an infinite timeout.
+	 * Set the underlying URLConnection's connect timeout as a {@code Duration}.
+	 * <p>A timeout value of 0 specifies an infinite timeout.
+	 * <p>Negative values and values less than one millisecond (other than 0) are
+	 * not permitted, and values exceeding {@link Integer#MAX_VALUE} milliseconds
+	 * are limited to {@code Integer.MAX_VALUE} milliseconds.
 	 * <p>Default is the system's default timeout.
 	 * @since 6.1
 	 * @see URLConnection#setConnectTimeout(int)
 	 */
 	public void setConnectTimeout(Duration connectTimeout) {
 		Assert.notNull(connectTimeout, "ConnectTimeout must not be null");
-		this.connectTimeout = (int) connectTimeout.toMillis();
+		this.connectTimeout = toMillis(connectTimeout);
 	}
 
 	/**
 	 * Set the underlying URLConnection's read timeout (in milliseconds).
-	 * A timeout value of 0 specifies an infinite timeout.
+	 * <p>A timeout value of 0 specifies an infinite timeout.
+	 * <p>Negative values are not permitted.
 	 * <p>Default is the system's default timeout.
 	 * @see URLConnection#setReadTimeout(int)
 	 */
 	public void setReadTimeout(int readTimeout) {
+		Assert.isTrue(readTimeout >= 0, "Timeout must be a non-negative value");
 		this.readTimeout = readTimeout;
 	}
 
 	/**
-	 * Set the underlying URLConnection's read timeout (in milliseconds).
-	 * A timeout value of 0 specifies an infinite timeout.
+	 * Set the underlying URLConnection's read timeout as a {@code Duration}.
+	 * <p>A timeout value of 0 specifies an infinite timeout.
+	 * <p>Negative values and values less than one millisecond (other than 0) are
+	 * not permitted, and values exceeding {@link Integer#MAX_VALUE} milliseconds
+	 * are limited to {@code Integer.MAX_VALUE} milliseconds.
 	 * <p>Default is the system's default timeout.
 	 * @since 6.1
 	 * @see URLConnection#setReadTimeout(int)
 	 */
 	public void setReadTimeout(Duration readTimeout) {
 		Assert.notNull(readTimeout, "ReadTimeout must not be null");
-		this.readTimeout = (int) readTimeout.toMillis();
+		this.readTimeout = toMillis(readTimeout);
 	}
 
 
@@ -161,6 +164,14 @@ public class SimpleClientHttpRequestFactory implements ClientHttpRequestFactory 
 		connection.setInstanceFollowRedirects("GET".equals(httpMethod));
 		connection.setDoOutput(mayWrite);
 		connection.setRequestMethod(httpMethod);
+	}
+
+
+	private static int toMillis(Duration timeout) {
+		Assert.isTrue(!timeout.isNegative(), "Timeout must be a non-negative value");
+		Assert.isTrue(timeout.isZero() || timeout.compareTo(ONE_MILLISECOND) >= 0,
+				"Timeout must be zero or at least one millisecond");
+		return (timeout.compareTo(MAX_TIMEOUT) > 0 ? Integer.MAX_VALUE : (int) timeout.toMillis());
 	}
 
 }

@@ -1,20 +1,11 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.server.support;
+
+import java.net.URI;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +14,7 @@ import reactor.test.StepVerifier;
 
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.web.reactive.accept.StandardApiVersionDeprecationHandler;
 import org.springframework.web.reactive.config.ApiVersionConfigurer;
 import org.springframework.web.reactive.config.EnableWebFlux;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
@@ -41,7 +33,7 @@ import static org.springframework.web.reactive.function.server.RequestPredicates
  * {@link RouterFunctionMapping} integration tests for API versioning.
  * @author Rossen Stoyanchev
  */
-public class RouterFunctionMappingVersionTests {
+class RouterFunctionMappingVersionTests {
 
 	private RouterFunctionMapping mapping;
 
@@ -65,16 +57,30 @@ public class RouterFunctionMappingVersionTests {
 		testGetHandler("1.5", "1.5");
 	}
 
-
 	private void testGetHandler(String version, String expectedBody) {
-
 		MockServerWebExchange exchange = MockServerWebExchange.from(
-				MockServerHttpRequest.get("/").header("X-API-Version", version));
+				MockServerHttpRequest.get("/").header("API-Version", version));
 
 		Mono<?> result = this.mapping.getHandler(exchange);
 
 		StepVerifier.create(result)
 				.consumeNextWith(handler -> assertThat(((TestHandler) handler).body()).isEqualTo(expectedBody))
+				.verifyComplete();
+	}
+
+	@Test
+	void deprecation() {
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/").header("API-Version", "1"));
+
+		Mono<?> result = this.mapping.getHandler(exchange);
+
+		StepVerifier.create(result)
+				.consumeNextWith(handler -> {
+					assertThat(((TestHandler) handler).body()).isEqualTo("none");
+					assertThat(exchange.getResponse().getHeaders().getFirst("Link"))
+							.isEqualTo("<https://example.org/deprecation>; rel=\"deprecation\"; type=\"text/html\"");
+				})
 				.verifyComplete();
 	}
 
@@ -84,7 +90,13 @@ public class RouterFunctionMappingVersionTests {
 
 		@Override
 		public void configureApiVersioning(ApiVersionConfigurer configurer) {
-			configurer.useRequestHeader("X-API-Version").addSupportedVersions("1", "1.1", "1.3");
+
+			StandardApiVersionDeprecationHandler handler = new StandardApiVersionDeprecationHandler();
+			handler.configureVersion("1").setDeprecationLink(URI.create("https://example.org/deprecation"));
+
+			configurer.useRequestHeader("API-Version")
+					.addSupportedVersions("1", "1.1", "1.3")
+					.setDeprecationHandler(handler);
 		}
 
 		@Bean

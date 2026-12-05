@@ -1,32 +1,26 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel.standard;
 
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.assertj.core.api.ThrowableAssertAlternative;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.ExpressionException;
+import org.springframework.expression.spel.SpelCompilerMode;
 import org.springframework.expression.spel.SpelMessage;
 import org.springframework.expression.spel.SpelNode;
 import org.springframework.expression.spel.SpelParseException;
+import org.springframework.expression.spel.SpelParserConfiguration;
 import org.springframework.expression.spel.ast.OpAnd;
 import org.springframework.expression.spel.ast.OpOr;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
@@ -34,6 +28,7 @@ import org.springframework.expression.spel.support.StandardEvaluationContext;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.springframework.expression.spel.SpelMessage.MISSING_CONSTRUCTOR_ARGS;
 import static org.springframework.expression.spel.SpelMessage.NON_TERMINATING_DOUBLE_QUOTED_STRING;
 import static org.springframework.expression.spel.SpelMessage.NON_TERMINATING_QUOTED_STRING;
@@ -54,6 +49,143 @@ import static org.springframework.expression.spel.SpelMessage.UNEXPECTED_ESCAPE_
 class SpelParserTests {
 
 	private final SpelExpressionParser parser = new SpelExpressionParser();
+
+
+	@Nested  // gh-36723
+	class MaxNestingDepthTests {
+
+		private final int maxNestingDepth = 10;
+
+		private final SpelExpressionParser parser = new SpelExpressionParser(
+				SpelParserConfiguration.builder().maximumNestingDepth(maxNestingDepth).build());
+
+
+		@Test
+		void maxNestingDepthWithInlineLists() {
+			// 9 < max
+			assertThatNoException().isThrownBy(() -> parser.parseExpression(nestedInlineList(9)));
+			// 10 <= max
+			assertThatNoException().isThrownBy(() -> parser.parseExpression(nestedInlineList(10)));
+
+			// 11 > max
+			assertNestingDepthExceeded(() -> parser.parseExpression(nestedInlineList(11)), maxNestingDepth);
+			// 100 > max
+			assertNestingDepthExceeded(() -> parser.parseExpression(nestedInlineList(100)), maxNestingDepth);
+		}
+
+		@Test
+		void maxNestingDepthWithParentheses() {
+			assertThatNoException().isThrownBy(() -> parser.parseExpression(nestedParentheses(9)));
+			assertThatNoException().isThrownBy(() -> parser.parseExpression(nestedParentheses(10)));
+
+			assertNestingDepthExceeded(() -> parser.parseExpression(nestedParentheses(11)), maxNestingDepth);
+			assertNestingDepthExceeded(() -> parser.parseExpression(nestedParentheses(100)), maxNestingDepth);
+		}
+
+		@Test
+		void maxNestingDepthWithChainedUnaryOperators() {
+			assertThatNoException().isThrownBy(() -> parser.parseExpression("!".repeat(9) + "true"));
+			assertThatNoException().isThrownBy(() -> parser.parseExpression("!".repeat(10) + "true"));
+
+			assertNestingDepthExceeded(() -> parser.parseExpression("!".repeat(11) + "true"), maxNestingDepth);
+			assertNestingDepthExceeded(() -> parser.parseExpression("-".repeat(100) + "1"), maxNestingDepth);
+		}
+
+		@Test
+		void maxNestingDepthProtectsAgainstStackOverflowFromChainedUnaryOperators() {
+			// Effectively disable the expression-length limit so that the nesting-depth
+			// limit is the guard that stops the parser well before the JVM call stack does.
+			SpelParserConfiguration configuration = SpelParserConfiguration.builder()
+					.compilerMode(SpelCompilerMode.OFF)
+					.maximumExpressionLength(Integer.MAX_VALUE)
+					.build();
+			SpelExpressionParser parser = new SpelExpressionParser(configuration);
+
+			assertParseExceptionThrownBy(() -> parser.parseExpression("!".repeat(100_000) + "true"))
+					.satisfies(ex -> assertThat(ex.getMessageCode()).isEqualTo(SpelMessage.MAX_EXPRESSION_NESTING_DEPTH_EXCEEDED));
+		}
+
+		@Test
+		void maxNestingDepthIsNotExceededBySequentialNonNestedTernaryExpressions() {
+			// Many independent (sibling, non-nested) ternary expressions as elements of a
+			// single inline list should not accumulate nesting depth across elements.
+			String manySiblingTernaryExpressions = "{" + "(true ? 1 : 2),".repeat(50) + "(true ? 1 : 2)}";
+
+			assertThatNoException().isThrownBy(() -> parser.parseExpression(manySiblingTernaryExpressions));
+		}
+
+		@Test
+		void maxNestingDepthWithNestedTernaryExpressions() {
+			assertThatNoException().isThrownBy(() -> parser.parseExpression(nestedTernaryExpression(2)));
+
+			assertNestingDepthExceeded(() -> parser.parseExpression(nestedTernaryExpression(50)), maxNestingDepth);
+		}
+
+		@Test  // gh-37651
+		void defaultMaxNestingDepthIsReachedBeforeStackOverflowOnThreadWithOneMegabyteStack() throws Exception {
+			SpelExpressionParser parser = new SpelExpressionParser();
+			int defaultMaxNestingDepth = SpelParserConfiguration.DEFAULT_MAX_EXPRESSION_NESTING_DEPTH;
+
+			assertThat(parseOnThreadWithOneMegabyteStack(parser, nestedParentheses(defaultMaxNestingDepth))).isNull();
+			assertThat(parseOnThreadWithOneMegabyteStack(parser, nestedInlineList(defaultMaxNestingDepth))).isNull();
+
+			assertNestingDepthExceeded(parseOnThreadWithOneMegabyteStack(parser,
+					nestedParentheses(defaultMaxNestingDepth + 1)), defaultMaxNestingDepth);
+			assertNestingDepthExceeded(parseOnThreadWithOneMegabyteStack(parser,
+					nestedInlineList(defaultMaxNestingDepth + 1)), defaultMaxNestingDepth);
+		}
+
+		/**
+		 * Parse the supplied expression on a new thread with a 1 MB stack, and
+		 * return the exception thrown or {@code null} if parsing succeeded.
+		 */
+		private static @Nullable Throwable parseOnThreadWithOneMegabyteStack(
+				SpelExpressionParser parser, String expression) throws InterruptedException {
+
+			AtomicReference<Throwable> exception = new AtomicReference<>();
+			Thread thread = new Thread(null, () -> {
+				try {
+					parser.parseExpression(expression);
+				}
+				catch (Throwable ex) {
+					exception.set(ex);
+				}
+			}, "spel-parser-1mb-stack", 1024 * 1024);
+			thread.start();
+			thread.join();
+			return exception.get();
+		}
+
+		private static void assertNestingDepthExceeded(@Nullable Throwable exception, int maxNestingDepth) {
+			assertNestingDepthExceeded(() -> {
+				if (exception != null) {
+					throw exception;
+				}
+			}, maxNestingDepth);
+		}
+
+		private static void assertNestingDepthExceeded(ThrowingCallable throwingCallable, int maxNestingDepth) {
+			assertParseExceptionThrownBy(throwingCallable)
+					.withMessageEndingWith("SpEL expression nesting depth exceeds the threshold of " + maxNestingDepth)
+					.satisfies(ex -> assertThat(ex.getMessageCode()).isEqualTo(SpelMessage.MAX_EXPRESSION_NESTING_DEPTH_EXCEEDED));
+		}
+
+		private static String nestedInlineList(int depth) {
+			return "{".repeat(depth) + "1" + "}".repeat(depth);
+		}
+
+		private static String nestedParentheses(int depth) {
+			return "(".repeat(depth) + "1" + ")".repeat(depth);
+		}
+
+		private static String nestedTernaryExpression(int depth) {
+			String expression = "1";
+			for (int i = 0; i < depth; i++) {
+				expression = "true ? 1 : " + expression;
+			}
+			return expression;
+		}
+	}
 
 
 	@Test
@@ -244,7 +376,7 @@ class SpelParserTests {
 	}
 
 	@Test
-	void testStringLiterals_DoubleQuotes_spr9620() {
+	void stringLiterals_DoubleQuotes_spr9620() {
 		SpelExpression expr = parser.parseRaw("\"double quote: \"\".\"");
 		assertThat(expr.getValue()).isEqualTo("double quote: \".");
 		expr = parser.parseRaw("\"hello \"\" world\"");
@@ -252,7 +384,7 @@ class SpelParserTests {
 	}
 
 	@Test
-	void testStringLiterals_DoubleQuotes_spr9620_2() {
+	void stringLiterals_DoubleQuotes_spr9620_2() {
 		assertParseExceptionThrownBy(() -> parser.parseRaw("\"double quote: \\\"\\\".\""))
 			.satisfies(ex -> {
 				assertThat(ex.getPosition()).isEqualTo(17);

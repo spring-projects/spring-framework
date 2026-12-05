@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.io;
@@ -186,10 +175,11 @@ class PathResourceTests {
 	}
 
 	@Test
-	void getFile() throws IOException {
+	void getFile() {
 		PathResource resource = new PathResource(TEST_FILE);
 		File file = new File(TEST_FILE);
 		assertThat(resource.getFile().getAbsoluteFile()).isEqualTo(file.getAbsoluteFile());
+		assertThat(resource.getFilePath()).isEqualTo(file.toPath());
 	}
 
 	@Test
@@ -198,7 +188,7 @@ class PathResourceTests {
 		given(path.normalize()).willReturn(path);
 		given(path.toFile()).willThrow(new UnsupportedOperationException());
 		PathResource resource = new PathResource(path);
-		assertThatExceptionOfType(FileNotFoundException.class).isThrownBy(resource::getFile);
+		assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(resource::getFile);
 	}
 
 	@Test
@@ -236,13 +226,13 @@ class PathResourceTests {
 
 	@Test
 	void filename() {
-		Resource resource = new PathResource(TEST_FILE);
+		PathResource resource = new PathResource(TEST_FILE);
 		assertThat(resource.getFilename()).isEqualTo("example.properties");
 	}
 
 	@Test
 	void description() {
-		Resource resource = new PathResource(TEST_FILE);
+		PathResource resource = new PathResource(TEST_FILE);
 		assertThat(resource.getDescription()).contains("path [");
 		assertThat(resource.getDescription()).contains(TEST_FILE);
 	}
@@ -261,9 +251,9 @@ class PathResourceTests {
 
 	@Test
 	void equalsAndHashCode() {
-		Resource resource1 = new PathResource(TEST_FILE);
-		Resource resource2 = new PathResource(TEST_FILE);
-		Resource resource3 = new PathResource(TEST_DIR);
+		PathResource resource1 = new PathResource(TEST_FILE);
+		PathResource resource2 = new PathResource(TEST_FILE);
+		PathResource resource3 = new PathResource(TEST_DIR);
 		assertThat(resource1).isEqualTo(resource1);
 		assertThat(resource1).isEqualTo(resource2);
 		assertThat(resource2).isEqualTo(resource1);

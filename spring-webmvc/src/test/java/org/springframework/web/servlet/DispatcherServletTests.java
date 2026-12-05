@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet;
@@ -123,15 +112,15 @@ class DispatcherServletTests {
 
 	@Test
 	void configuredDispatcherServlets() {
-		assertThat((simpleDispatcherServlet.getNamespace())).as("Correct namespace")
+		assertThat(simpleDispatcherServlet.getNamespace()).as("Correct namespace")
 				.isEqualTo("simple" + FrameworkServlet.DEFAULT_NAMESPACE_SUFFIX);
-		assertThat((FrameworkServlet.SERVLET_CONTEXT_PREFIX + "simple")).as("Correct attribute")
+		assertThat(FrameworkServlet.SERVLET_CONTEXT_PREFIX + "simple").as("Correct attribute")
 				.isEqualTo(simpleDispatcherServlet.getServletContextAttributeName());
 		assertThat(simpleDispatcherServlet.getWebApplicationContext()).as("Context published")
 				.isSameAs(getServletContext().getAttribute(FrameworkServlet.SERVLET_CONTEXT_PREFIX + "simple"));
 
 		assertThat(complexDispatcherServlet.getNamespace()).as("Correct namespace").isEqualTo("test");
-		assertThat((FrameworkServlet.SERVLET_CONTEXT_PREFIX + "complex")).as("Correct attribute")
+		assertThat(FrameworkServlet.SERVLET_CONTEXT_PREFIX + "complex").as("Correct attribute")
 				.isEqualTo(complexDispatcherServlet.getServletContextAttributeName());
 		assertThat(getServletContext().getAttribute(FrameworkServlet.SERVLET_CONTEXT_PREFIX + "complex")).as("Context not published")
 				.isNull();
@@ -206,7 +195,7 @@ class DispatcherServletTests {
 		MockHttpServletResponse response = new MockHttpServletResponse();
 		complexDispatcherServlet.service(request, response);
 		assertThat(response.getForwardedUrl()).as("forwarded URL").isEqualTo("failed0.jsp");
-		assertThat(request.getAttribute("exception").getClass().equals(ServletException.class)).as("Exception exposed").isTrue();
+		assertThat(request.getAttribute("exception").getClass()).as("Exception exposed").isEqualTo(ServletException.class);
 	}
 
 	@Test
@@ -368,7 +357,7 @@ class DispatcherServletTests {
 		complexDispatcherServlet.service(request, response);
 		assertThat(response.getStatus()).isEqualTo(200);
 		assertThat(response.getForwardedUrl()).as("forwarded URL").isEqualTo("failed0.jsp");
-		assertThat(request.getAttribute("exception").getClass().equals(RuntimeException.class)).as("Exception exposed").isTrue();
+		assertThat(request.getAttribute("exception").getClass()).as("Exception exposed").isEqualTo(RuntimeException.class);
 	}
 
 	@Test
@@ -381,7 +370,7 @@ class DispatcherServletTests {
 		complexDispatcherServlet.service(request, response);
 		assertThat(response.getStatus()).isEqualTo(200);
 		assertThat(response.getForwardedUrl()).as("forwarded URL").isEqualTo("failed0.jsp");
-		assertThat(request.getAttribute("exception").getClass().equals(ServletException.class)).as("Exception exposed").isTrue();
+		assertThat(request.getAttribute("exception").getClass()).as("Exception exposed").isEqualTo(ServletException.class);
 	}
 
 	@Test
@@ -791,6 +780,7 @@ class DispatcherServletTests {
 		assertThat(servlet.getEnvironment()).isSameAs(env1);
 		assertThatIllegalArgumentException().isThrownBy(() -> servlet.setEnvironment(mock(Environment.class)));
 		class CustomServletEnvironment extends StandardServletEnvironment { }
+		@SuppressWarnings("serial")
 		DispatcherServlet custom = new DispatcherServlet() {
 			@Override
 			protected ConfigurableWebEnvironment createEnvironment() {
@@ -800,7 +790,7 @@ class DispatcherServletTests {
 		assertThat(custom.getEnvironment()).isInstanceOf(CustomServletEnvironment.class);
 	}
 
-	@Test
+	@Test  // gh-36247
 	void allowedOptionsIncludesPatchMethod() throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest(getServletContext(), "OPTIONS", "/foo");
 		MockHttpServletResponse response = spy(new MockHttpServletResponse());
@@ -808,7 +798,7 @@ class DispatcherServletTests {
 		servlet.setDispatchOptionsRequest(false);
 		servlet.service(request, response);
 		verify(response, never()).getHeader(anyString()); // SPR-10341
-		assertThat(response.getHeader("Allow")).isEqualTo("GET, HEAD, POST, PUT, DELETE, TRACE, OPTIONS, PATCH");
+		assertThat(response.getHeader("Allow")).isEqualTo("GET, HEAD, PATCH, POST, PUT, DELETE, TRACE, OPTIONS");
 	}
 
 	@Test
@@ -898,8 +888,8 @@ class DispatcherServletTests {
 		assertThat(response.getHeader("Test-Header")).isEqualTo("spring");
 	}
 
-	@Test
-	void shouldResetContentTypeIfNotCommitted() throws Exception {
+	@Test // gh-34366, gh-35116
+	void shouldResetContentHeadersIfNotCommitted() throws Exception {
 		StaticWebApplicationContext context = new StaticWebApplicationContext();
 		context.setServletContext(getServletContext());
 		context.registerSingleton("/error", ErrorController.class);
@@ -908,11 +898,15 @@ class DispatcherServletTests {
 
 		MockHttpServletRequest request = new MockHttpServletRequest(getServletContext(), "GET", "/error");
 		MockHttpServletResponse response = new MockHttpServletResponse();
-		assertThatThrownBy(() -> servlet.service(request, response)).isInstanceOf(ServletException.class)
+
+		assertThatThrownBy(() -> servlet.service(request, response))
+				.isInstanceOf(ServletException.class)
 				.hasCauseInstanceOf(IllegalArgumentException.class);
+
 		assertThat(response.getContentAsByteArray()).isEmpty();
 		assertThat(response.getStatus()).isEqualTo(400);
 		assertThat(response.getHeaderNames()).doesNotContain(HttpHeaders.CONTENT_TYPE);
+		assertThat(response.getHeaderNames()).doesNotContain(HttpHeaders.CONTENT_DISPOSITION);
 	}
 
 
@@ -968,6 +962,7 @@ class DispatcherServletTests {
 			response.setStatus(400);
 			response.setHeader("Test-Header", "spring");
 			response.addHeader("Content-Type", "application/json");
+			response.addHeader("Content-Disposition", "attachment; filename=\"report.txt\"");
 			if (request.getAttribute("commit") != null) {
 				response.flushBuffer();
 			}

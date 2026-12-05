@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aot.generate;
@@ -79,6 +68,14 @@ class GeneratedClassTests {
 	}
 
 	@Test
+	void reserveMethodNamesWhenMultipleNamesReservesEachName() {
+		GeneratedClass generatedClass = createGeneratedClass(TEST_CLASS_NAME);
+		generatedClass.reserveMethodNames("apply", "test");
+		assertThat(generatedClass.getMethods().add("apply", emptyMethodCustomizer).getName()).isEqualTo("apply1");
+		assertThat(generatedClass.getMethods().add("test", emptyMethodCustomizer).getName()).isEqualTo("test1");
+	}
+
+	@Test
 	void generateMethodNameWhenAllEmptyPartsGeneratesSetName() {
 		GeneratedClass generatedClass = createGeneratedClass(TEST_CLASS_NAME);
 		GeneratedMethod generatedMethod = generatedClass.getMethods().add("123", emptyMethodCustomizer);
@@ -112,8 +109,8 @@ class GeneratedClassTests {
 	@Test
 	void generateJavaFileIncludesDeclaredClasses() {
 		GeneratedClass generatedClass = createGeneratedClass(TEST_CLASS_NAME);
-		generatedClass.getOrAdd("First", type -> type.modifiers.add(Modifier.STATIC));
-		generatedClass.getOrAdd("Second", type -> type.modifiers.add(Modifier.PRIVATE));
+		generatedClass.getOrAdd("First", type -> type.addModifiers(Modifier.STATIC));
+		generatedClass.getOrAdd("Second", type -> type.addModifiers(Modifier.PRIVATE));
 		assertThat(generatedClass.generateJavaFile().toString())
 				.contains("static class First").contains("private class Second");
 	}

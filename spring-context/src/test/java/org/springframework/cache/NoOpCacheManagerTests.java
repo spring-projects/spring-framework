@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.cache;
@@ -35,14 +24,14 @@ class NoOpCacheManagerTests {
 	private final CacheManager manager = new NoOpCacheManager();
 
 	@Test
-	void testGetCache() {
+	void getCache() {
 		Cache cache = this.manager.getCache("bucket");
 		assertThat(cache).isNotNull();
 		assertThat(this.manager.getCache("bucket")).isSameAs(cache);
 	}
 
 	@Test
-	void testNoOpCache() {
+	void noOpCache() {
 		String name = createRandomKey();
 		Cache cache = this.manager.getCache(name);
 		assertThat(cache.getName()).isEqualTo(name);
@@ -54,7 +43,7 @@ class NoOpCacheManagerTests {
 	}
 
 	@Test
-	void testCacheName() {
+	void cacheName() {
 		String name = "bucket";
 		assertThat(this.manager.getCacheNames()).doesNotContain(name);
 		this.manager.getCache(name);
@@ -62,7 +51,7 @@ class NoOpCacheManagerTests {
 	}
 
 	@Test
-	void testCacheCallable() {
+	void cacheCallable() {
 		String name = createRandomKey();
 		Cache cache = this.manager.getCache(name);
 		Object returnValue = new Object();
@@ -71,7 +60,7 @@ class NoOpCacheManagerTests {
 	}
 
 	@Test
-	void testCacheGetCallableFail() {
+	void cacheGetCallableFail() {
 		Cache cache = this.manager.getCache(createRandomKey());
 		String key = createRandomKey();
 		try {

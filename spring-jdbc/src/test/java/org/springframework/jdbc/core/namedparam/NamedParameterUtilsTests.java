@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.core.namedparam;
@@ -47,16 +36,19 @@ class NamedParameterUtilsTests {
 		String sql = "xxx :a yyyy :b :c :a zzzzz";
 		ParsedSql parsedSql = NamedParameterUtils.parseSqlStatement(sql);
 		assertThat(substituteNamedParameters(parsedSql)).isEqualTo("xxx ? yyyy ? ? ? zzzzz");
-		assertThat(parsedSql.getParameterNames()).containsExactly("a", "b", "c", "a");
-		assertThat(parsedSql.getTotalParameterCount()).isEqualTo(4);
+		assertThat(parsedSql.parameterNames).containsExactly("a", "b", "c", "a");
+		assertThat(parsedSql.getParameterNames()).containsExactly("a", "b", "c");
 		assertThat(parsedSql.getNamedParameterCount()).isEqualTo(3);
+		assertThat(parsedSql.getUnnamedParameterCount()).isEqualTo(0);
+		assertThat(parsedSql.getTotalParameterCount()).isEqualTo(4);
 
 		String sql2 = "xxx &a yyyy ? zzzzz";
 		ParsedSql parsedSql2 = NamedParameterUtils.parseSqlStatement(sql2);
 		assertThat(NamedParameterUtils.substituteNamedParameters(parsedSql2, null)).isEqualTo("xxx ? yyyy ? zzzzz");
 		assertThat(parsedSql2.getParameterNames()).containsExactly("a");
-		assertThat(parsedSql2.getTotalParameterCount()).isEqualTo(2);
 		assertThat(parsedSql2.getNamedParameterCount()).isEqualTo(1);
+		assertThat(parsedSql2.getUnnamedParameterCount()).isEqualTo(1);
+		assertThat(parsedSql2.getTotalParameterCount()).isEqualTo(2);
 
 		String sql3 = "xxx &ä+:ö" + '\t' + ":ü%10 yyyy ? zzzzz";
 		ParsedSql parsedSql3 = NamedParameterUtils.parseSqlStatement(sql3);
@@ -145,7 +137,7 @@ class NamedParameterUtilsTests {
 	}
 
 	@Test
-	void testParseSqlStatementWithStringContainingQuotes() {
+	void parseSqlStatementWithStringContainingQuotes() {
 		String expectedSql = "select 'first name' from artists where id = ? and quote = 'exsqueeze me?'";
 		String sql = "select 'first name' from artists where id = :id and quote = 'exsqueeze me?'";
 		ParsedSql parsedSql = NamedParameterUtils.parseSqlStatement(sql);
@@ -297,16 +289,20 @@ class NamedParameterUtilsTests {
 		})
 	void parseSqlStatementWithParametersInsideQuotesAndComments(String sql) {
 		ParsedSql parsedSql = NamedParameterUtils.parseSqlStatement(sql);
-		assertThat(parsedSql.getTotalParameterCount()).isEqualTo(1);
 		assertThat(parsedSql.getParameterNames()).containsExactly("xxx");
+		assertThat(parsedSql.getNamedParameterCount()).isEqualTo(1);
+		assertThat(parsedSql.getUnnamedParameterCount()).isEqualTo(0);
+		assertThat(parsedSql.getTotalParameterCount()).isEqualTo(1);
 	}
 
 	@Test  // gh-27716
 	void parseSqlStatementWithSquareBracket() {
 		String sql = "SELECT ARRAY[:ext]";
 		ParsedSql parsedSql = NamedParameterUtils.parseSqlStatement(sql);
-		assertThat(parsedSql.getNamedParameterCount()).isEqualTo(1);
 		assertThat(parsedSql.getParameterNames()).containsExactly("ext");
+		assertThat(parsedSql.getNamedParameterCount()).isEqualTo(1);
+		assertThat(parsedSql.getUnnamedParameterCount()).isEqualTo(0);
+		assertThat(parsedSql.getTotalParameterCount()).isEqualTo(1);
 
 		String sqlToUse = substituteNamedParameters(parsedSql);
 		assertThat(sqlToUse).isEqualTo("SELECT ARRAY[?]");
@@ -328,8 +324,10 @@ class NamedParameterUtilsTests {
 	void namedParamMapReference() {
 		String sql = "insert into foos (id) values (:headers[id])";
 		ParsedSql parsedSql = NamedParameterUtils.parseSqlStatement(sql);
-		assertThat(parsedSql.getNamedParameterCount()).isEqualTo(1);
 		assertThat(parsedSql.getParameterNames()).containsExactly("headers[id]");
+		assertThat(parsedSql.getNamedParameterCount()).isEqualTo(1);
+		assertThat(parsedSql.getUnnamedParameterCount()).isEqualTo(0);
+		assertThat(parsedSql.getTotalParameterCount()).isEqualTo(1);
 
 		class Foo {
 			final Map<String, Object> headers = new HashMap<>();

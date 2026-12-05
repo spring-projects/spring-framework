@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util.backoff;
@@ -24,12 +13,12 @@ import org.springframework.util.Assert;
  * Implementation of {@link BackOff} that increases the back-off period for each attempt.
  * When the interval has reached the {@linkplain #setMaxInterval max interval}, it is no
  * longer increased. Stops once the {@linkplain #setMaxElapsedTime max elapsed time} or
- * {@linkplain #setMaxAttempts max attempts} has been reached.
+ * {@linkplain #setMaxAttempts max attempts} has been reached in back-off processing.
  *
  * <p>Example: The default interval is {@value #DEFAULT_INITIAL_INTERVAL} ms;
  * the default multiplier is {@value #DEFAULT_MULTIPLIER}; and the default max
- * interval is {@value #DEFAULT_MAX_INTERVAL}. For 10 attempts the sequence will be
- * as follows:
+ * interval is {@value #DEFAULT_MAX_INTERVAL}. For 10 back-off attempts, the
+ * sequence will be as follows:
  *
  * <pre>
  * request#     back-off
@@ -47,11 +36,13 @@ import org.springframework.util.Assert;
  * </pre>
  *
  * <p>Note that the default max elapsed time is {@link Long#MAX_VALUE}, and the
- * default maximum number of attempts is {@link Integer#MAX_VALUE}.
+ * default maximum number of back-off attempts is {@link Integer#MAX_VALUE}.
  * Use {@link #setMaxElapsedTime} to limit the length of time that an instance
- * should accumulate before returning {@link BackOffExecution#STOP}. Alternatively,
- * use {@link #setMaxAttempts} to limit the number of attempts. The execution
- * stops when either of those two limits is reached.
+ * should accumulate before returning {@link BackOffExecution#STOP}.
+ * Alternatively, use {@link #setMaxAttempts} to limit the number of back-off
+ * attempts (in a retry scenario, this is equivalent to the maximum number of
+ * retries excluding the original invocation).
+ * The execution stops when either of those two limits is reached.
  *
  * @author Stephane Nicoll
  * @author Gary Russell
@@ -152,6 +143,10 @@ public class ExponentialBackOff implements BackOff {
 	 * {@code initialInterval} or above {@code maxInterval}.
 	 * <p>If a {@code multiplier} is specified, it is applied to the jitter value
 	 * as well.
+	 * <p>When {@code initialInterval} is {@code 0} combined with a positive
+	 * jitter, the interval never grows regardless of any configured multiplier,
+	 * so the full configured jitter is applied directly as a random interval in
+	 * the range from {@code 0} to {@code min(jitter, maxInterval)}.
 	 * @param jitter the jitter value in milliseconds
 	 * @since 7.0
 	 */
@@ -226,8 +221,10 @@ public class ExponentialBackOff implements BackOff {
 	}
 
 	/**
-	 * The maximum number of attempts after which a call to
+	 * The maximum number of back-off attempts after which a call to
 	 * {@link BackOffExecution#nextBackOff()} returns {@link BackOffExecution#STOP}.
+	 * <p>Note that in a retry scenario, this is equivalent to the maximum number
+	 * of retries excluding the original invocation.
 	 * @param maxAttempts the maximum number of attempts
 	 * @since 6.1
 	 * @see #setMaxElapsedTime
@@ -237,8 +234,10 @@ public class ExponentialBackOff implements BackOff {
 	}
 
 	/**
-	 * Return the maximum number of attempts after which a call to
+	 * Return the maximum number of back-off attempts after which a call to
 	 * {@link BackOffExecution#nextBackOff()} returns {@link BackOffExecution#STOP}.
+	 * <p>Note that in a retry scenario, this is equivalent to the maximum number
+	 * of retries excluding the original invocation.
 	 * @return the maximum number of attempts
 	 * @since 6.1
 	 * @see #getMaxElapsedTime()
@@ -305,7 +304,9 @@ public class ExponentialBackOff implements BackOff {
 			long jitter = getJitter();
 			if (jitter > 0) {
 				long initialInterval = getInitialInterval();
-				long applicableJitter = jitter * (interval / initialInterval);
+				// When initialInterval is 0 the interval never grows, so the scale factor
+				// stays at its baseline value of 1 and the full configured jitter is applied.
+				long applicableJitter = (long) (jitter * (initialInterval > 0 ? ((double) interval / initialInterval) : 1));
 				long min = Math.max(interval - applicableJitter, initialInterval);
 				long max = Math.min(interval + applicableJitter, getMaxInterval());
 				return min + (long) (Math.random() * (max - min));

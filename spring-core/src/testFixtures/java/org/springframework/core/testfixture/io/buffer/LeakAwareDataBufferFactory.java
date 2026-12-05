@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.testfixture.io.buffer;
@@ -76,11 +65,11 @@ public class LeakAwareDataBufferFactory implements DataBufferFactory {
 
 	/**
 	 * Checks whether all the data buffers allocated by this factory have also been released.
-	 * If not, then an {@link AssertionError} is thrown. Typically used from a JUnit <em>after</em>
+	 * <p>If not, then an {@link AssertionError} is thrown. Typically used from a JUnit <em>after</em>
 	 * method.
 	 */
 	public void checkForLeaks() {
-		checkForLeaks(Duration.ofSeconds(0));
+		checkForLeaks(Duration.ZERO);
 	}
 
 	/**
@@ -146,7 +135,7 @@ public class LeakAwareDataBufferFactory implements DataBufferFactory {
 	public DataBuffer join(List<? extends DataBuffer> dataBuffers) {
 		// Remove LeakAwareDataBuffer wrapper so delegate can find native buffers
 		dataBuffers = dataBuffers.stream()
-				.map(o -> o instanceof LeakAwareDataBuffer ? ((LeakAwareDataBuffer) o).dataBuffer() : o)
+				.map(o -> o instanceof LeakAwareDataBuffer leakAwareBuffer ? leakAwareBuffer.dataBuffer() : o)
 				.toList();
 		return new LeakAwareDataBuffer(this.delegate.join(dataBuffers), this);
 	}

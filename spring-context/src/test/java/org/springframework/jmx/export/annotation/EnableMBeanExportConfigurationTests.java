@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jmx.export.annotation;
@@ -63,7 +52,7 @@ class EnableMBeanExportConfigurationTests {
 
 
 	@Test
-	void testLazyNaming() throws Exception {
+	void lazyNaming() throws Exception {
 		load(LazyNamingConfiguration.class);
 		validateAnnotationTestBean();
 	}
@@ -73,14 +62,14 @@ class EnableMBeanExportConfigurationTests {
 	}
 
 	@Test
-	void testOnlyTargetClassIsExposed() throws Exception {
+	void onlyTargetClassIsExposed() throws Exception {
 		load(ProxyConfiguration.class);
 		validateAnnotationTestBean();
 	}
 
 	@Test
 	@SuppressWarnings("resource")
-	public void testPackagePrivateExtensionCantBeExposed() {
+	void packagePrivateExtensionCantBeExposed() {
 		assertThatExceptionOfType(InvalidMetadataException.class).isThrownBy(() ->
 				new AnnotationConfigApplicationContext(PackagePrivateConfiguration.class))
 			.withMessageContaining(PackagePrivateTestBean.class.getName())
@@ -89,7 +78,7 @@ class EnableMBeanExportConfigurationTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	public void testPackagePrivateImplementationCantBeExposed() {
+	void packagePrivateImplementationCantBeExposed() {
 		assertThatExceptionOfType(InvalidMetadataException.class).isThrownBy(() ->
 				new AnnotationConfigApplicationContext(PackagePrivateInterfaceImplementationConfiguration.class))
 			.withMessageContaining(PackagePrivateAnnotationTestBean.class.getName())
@@ -97,13 +86,13 @@ class EnableMBeanExportConfigurationTests {
 	}
 
 	@Test
-	void testPackagePrivateClassExtensionCanBeExposed() throws Exception {
+	void packagePrivateClassExtensionCanBeExposed() throws Exception {
 		load(PackagePrivateExtensionConfiguration.class);
 		validateAnnotationTestBean();
 	}
 
 	@Test
-	void testPlaceholderBased() throws Exception {
+	void placeholderBased() throws Exception {
 		MockEnvironment env = new MockEnvironment();
 		env.setProperty("serverName", "server");
 		AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
@@ -115,7 +104,7 @@ class EnableMBeanExportConfigurationTests {
 	}
 
 	@Test
-	void testLazyAssembling() throws Exception {
+	void lazyAssembling() throws Exception {
 		System.setProperty("domain", "bean");
 		load(LazyAssemblingConfiguration.class);
 		try {
@@ -132,7 +121,7 @@ class EnableMBeanExportConfigurationTests {
 	}
 
 	@Test
-	void testComponentScan() throws Exception {
+	void componentScan() throws Exception {
 		load(ComponentScanConfiguration.class);
 		MBeanServer server = (MBeanServer) this.ctx.getBean("server");
 		validateMBeanAttribute(server, "bean:name=testBean4", null);

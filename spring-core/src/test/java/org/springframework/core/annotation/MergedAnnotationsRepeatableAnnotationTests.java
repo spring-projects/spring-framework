@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.annotation;
@@ -282,16 +271,16 @@ class MergedAnnotationsRepeatableAnnotationTests {
 	private void nonRepeatableRequirements(Exception ex) {
 		assertThat(ex)
 				.hasMessageStartingWith("Annotation type must be a repeatable annotation")
-				.hasMessageContaining("failed to resolve container type for", NonRepeatable.class.getName());
+				.hasMessageContaining("failed to resolve container type for", NonRepeatable.class.getCanonicalName());
 	}
 
 	private void missingValueAttributeRequirements(Exception ex) {
 		assertThat(ex)
 				.hasMessageStartingWith("Invalid declaration of container type")
 				.hasMessageContaining(
-						ContainerMissingValueAttribute.class.getName(),
+						ContainerMissingValueAttribute.class.getCanonicalName(),
 						"for repeatable annotation",
-						InvalidRepeatable.class.getName())
+						InvalidRepeatable.class.getCanonicalName())
 				.hasCauseInstanceOf(NoSuchMethodException.class);
 	}
 
@@ -299,18 +288,18 @@ class MergedAnnotationsRepeatableAnnotationTests {
 		assertThat(ex)
 				.hasMessageStartingWith("Container type")
 				.hasMessageContaining(
-						ContainerWithNonArrayValueAttribute.class.getName(),
+						ContainerWithNonArrayValueAttribute.class.getCanonicalName(),
 						"must declare a 'value' attribute for an array of type",
-						InvalidRepeatable.class.getName());
+						InvalidRepeatable.class.getCanonicalName());
 	}
 
 	private void wrongComponentTypeRequirements(Exception ex) {
 		assertThat(ex)
 				.hasMessageStartingWith("Container type")
 				.hasMessageContaining(
-						ContainerWithArrayValueAttributeButWrongComponentType.class.getName(),
+						ContainerWithArrayValueAttributeButWrongComponentType.class.getCanonicalName(),
 						"must declare a 'value' attribute for an array of type",
-						InvalidRepeatable.class.getName());
+						InvalidRepeatable.class.getCanonicalName());
 	}
 
 	private static ThrowableTypeAssert<AnnotationConfigurationException> assertThatAnnotationConfigurationException() {

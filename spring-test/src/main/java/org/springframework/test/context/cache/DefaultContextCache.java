@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.cache;
@@ -19,7 +8,9 @@ package org.springframework.test.context.cache;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,10 +39,15 @@ import org.springframework.util.Assert;
  * constructor argument} or set via a system property or Spring property named
  * {@value ContextCache#MAX_CONTEXT_CACHE_SIZE_PROPERTY_NAME}.
  *
+ * <p>The {@link PauseMode} may be supplied as a {@linkplain #DefaultContextCache(int, PauseMode)
+ * constructor argument} or set via a system property or Spring property named
+ * {@value ContextCache#CONTEXT_CACHE_PAUSE_PROPERTY_NAME}.
+ *
  * @author Sam Brannen
  * @author Juergen Hoeller
  * @since 2.5
  * @see ContextCacheUtils#retrieveMaxCacheSize()
+ * @see ContextCacheUtils#retrievePauseMode()
  */
 public class DefaultContextCache implements ContextCache {
 
@@ -62,7 +58,7 @@ public class DefaultContextCache implements ContextCache {
 	 * Map of context keys to Spring {@code ApplicationContext} instances.
 	 */
 	private final Map<MergedContextConfiguration, ApplicationContext> contextMap =
-			Collections.synchronizedMap(new LruCache(32, 0.75f));
+			Collections.synchronizedMap(new LinkedHashMap<>(32, 0.75f, true));
 
 	/**
 	 * Map of parent keys to sets of children keys, representing a top-down <em>tree</em>
@@ -74,6 +70,20 @@ public class DefaultContextCache implements ContextCache {
 			new ConcurrentHashMap<>(32);
 
 	/**
+	 * Map of context keys to active test classes (i.e., test classes that are actively
+	 * using the corresponding {@link ApplicationContext}).
+	 * @since 7.0
+	 */
+	private final Map<MergedContextConfiguration, Set<Class<?>>> contextUsageMap = new ConcurrentHashMap<>(32);
+
+	/**
+	 * Set of keys for contexts that are currently unused and are therefore
+	 * candidates for pausing on context switch.
+	 * @since 7.0.3
+	 */
+	private final Set<MergedContextConfiguration> unusedContexts = new LinkedHashSet<>(4);
+
+	/**
 	 * Map of context keys to context load failure counts.
 	 * @since 6.1
 	 */
@@ -83,6 +93,8 @@ public class DefaultContextCache implements ContextCache {
 
 	private final int maxSize;
 
+	private final PauseMode pauseMode;
+
 	private final AtomicInteger hitCount = new AtomicInteger();
 
 	private final AtomicInteger missCount = new AtomicInteger();
@@ -90,10 +102,13 @@ public class DefaultContextCache implements ContextCache {
 
 	/**
 	 * Create a new {@code DefaultContextCache} using the maximum cache size
-	 * obtained via {@link ContextCacheUtils#retrieveMaxCacheSize()}.
+	 * obtained via {@link ContextCacheUtils#retrieveMaxCacheSize()} and the
+	 * {@link PauseMode} obtained via {@link ContextCacheUtils#retrievePauseMode()}.
 	 * @since 4.3
 	 * @see #DefaultContextCache(int)
+	 * @see #DefaultContextCache(int, PauseMode)
 	 * @see ContextCacheUtils#retrieveMaxCacheSize()
+	 * @see ContextCacheUtils#retrievePauseMode()
 	 */
 	public DefaultContextCache() {
 		this(ContextCacheUtils.retrieveMaxCacheSize());
@@ -101,16 +116,35 @@ public class DefaultContextCache implements ContextCache {
 
 	/**
 	 * Create a new {@code DefaultContextCache} using the supplied maximum
-	 * cache size.
+	 * cache size and the {@link PauseMode} obtained via
+	 * {@link ContextCacheUtils#retrievePauseMode()}.
 	 * @param maxSize the maximum cache size
 	 * @throws IllegalArgumentException if the supplied {@code maxSize} value
 	 * is not positive
 	 * @since 4.3
 	 * @see #DefaultContextCache()
+	 * @see #DefaultContextCache(int, PauseMode)
+	 * @see ContextCacheUtils#retrievePauseMode()
 	 */
 	public DefaultContextCache(int maxSize) {
+		this(maxSize, ContextCacheUtils.retrievePauseMode());
+	}
+
+	/**
+	 * Create a new {@code DefaultContextCache} using the supplied maximum
+	 * cache size and {@link PauseMode}.
+	 * @param maxSize the maximum cache size
+	 * @param pauseMode the {@code PauseMode} to use
+	 * @throws IllegalArgumentException if the supplied {@code maxSize} value
+	 * is not positive or if the supplied {@code PauseMode} is {@code null}
+	 * @since 7.0.3
+	 * @see #DefaultContextCache()
+	 */
+	public DefaultContextCache(int maxSize, PauseMode pauseMode) {
 		Assert.isTrue(maxSize > 0, "'maxSize' must be positive");
+		Assert.notNull(pauseMode, "'pauseMode' must not be null");
 		this.maxSize = maxSize;
+		this.pauseMode = pauseMode;
 	}
 
 
@@ -129,23 +163,143 @@ public class DefaultContextCache implements ContextCache {
 		}
 		else {
 			this.hitCount.incrementAndGet();
+			pauseOnContextSwitchIfNecessary(key);
+			restartContextIfNecessary(context);
 		}
 		return context;
 	}
 
+	private void restartContextIfNecessary(ApplicationContext context) {
+		if (this.pauseMode != PauseMode.NEVER) {
+			// Recurse up the context hierarchy first.
+			ApplicationContext parent = context.getParent();
+			if (parent != null) {
+				restartContextIfNecessary(parent);
+			}
+			if (context instanceof ConfigurableApplicationContext cac && !cac.isRunning()) {
+				cac.restart();
+			}
+		}
+	}
+
 	@Override
+	@Deprecated(since = "7.0")
 	public void put(MergedContextConfiguration key, ApplicationContext context) {
 		Assert.notNull(key, "Key must not be null");
 		Assert.notNull(context, "ApplicationContext must not be null");
 
+		evictLruContextIfNecessary();
+		pauseOnContextSwitchIfNecessary(key);
+		putInternal(key, context);
+	}
+
+	@Override
+	public ApplicationContext put(MergedContextConfiguration key, LoadFunction loadFunction) {
+		Assert.notNull(key, "Key must not be null");
+		Assert.notNull(loadFunction, "LoadFunction must not be null");
+
+		evictLruContextIfNecessary();
+		pauseOnContextSwitchIfNecessary(key);
+		ApplicationContext context = loadFunction.loadContext(key);
+		Assert.state(context != null, "LoadFunction must return a non-null ApplicationContext");
+		putInternal(key, context);
+		return context;
+	}
+
+	/**
+	 * Evict the least recently used (LRU) context if necessary.
+	 * @since 7.0
+	 */
+	private void evictLruContextIfNecessary() {
+		if (this.contextMap.size() >= this.maxSize) {
+			Iterator<MergedContextConfiguration> iterator = this.contextMap.keySet().iterator();
+			Assert.state(iterator.hasNext(), "Failed to retrieve LRU context");
+			// The least recently used (LRU) key is the first/head in a LinkedHashMap
+			// configured for access-order iteration order.
+			MergedContextConfiguration lruKey = iterator.next();
+			remove(lruKey, HierarchyMode.CURRENT_LEVEL);
+		}
+	}
+
+	private void putInternal(MergedContextConfiguration key, ApplicationContext context) {
 		this.contextMap.put(key, context);
+
+		// Update context hierarchy map.
 		MergedContextConfiguration child = key;
 		MergedContextConfiguration parent = child.getParent();
 		while (parent != null) {
-			Set<MergedContextConfiguration> list = this.hierarchyMap.computeIfAbsent(parent, k -> new HashSet<>());
-			list.add(child);
+			Set<MergedContextConfiguration> set = this.hierarchyMap.computeIfAbsent(parent, k -> new HashSet<>());
+			set.add(child);
 			child = parent;
 			parent = child.getParent();
+		}
+	}
+
+	@Override
+	public void registerContextUsage(MergedContextConfiguration mergedConfig, Class<?> testClass) {
+		// Recurse up the context hierarchy first.
+		MergedContextConfiguration parent = mergedConfig.getParent();
+		if (parent != null) {
+			registerContextUsage(parent, testClass);
+		}
+		getActiveTestClasses(mergedConfig).add(testClass);
+	}
+
+	@Override
+	public void unregisterContextUsage(MergedContextConfiguration mergedConfig, Class<?> testClass) {
+		ApplicationContext context = this.contextMap.get(mergedConfig);
+		Assert.state(context != null, "ApplicationContext must not be null for: " + mergedConfig);
+
+		Set<Class<?>> activeTestClasses = getActiveTestClasses(mergedConfig);
+		activeTestClasses.remove(testClass);
+		if (activeTestClasses.isEmpty()) {
+			switch (this.pauseMode) {
+				case ALWAYS -> pauseIfNecessary(context);
+				case ON_CONTEXT_SWITCH -> this.unusedContexts.add(mergedConfig);
+			}
+			this.contextUsageMap.remove(mergedConfig);
+		}
+
+		// Recurse up the context hierarchy last.
+		MergedContextConfiguration parent = mergedConfig.getParent();
+		if (parent != null) {
+			unregisterContextUsage(parent, testClass);
+		}
+	}
+
+	private Set<Class<?>> getActiveTestClasses(MergedContextConfiguration mergedConfig) {
+		return this.contextUsageMap.computeIfAbsent(mergedConfig, key -> new HashSet<>());
+	}
+
+	private boolean pauseOnContextSwitch() {
+		return (this.pauseMode == PauseMode.ON_CONTEXT_SWITCH);
+	}
+
+	private void pauseOnContextSwitchIfNecessary(MergedContextConfiguration activeContextKey) {
+		if (pauseOnContextSwitch()) {
+			removeFromUnusedContexts(activeContextKey);
+			for (MergedContextConfiguration unusedContextKey : this.unusedContexts) {
+				pauseIfNecessary(this.contextMap.get(unusedContextKey));
+			}
+			this.unusedContexts.clear();
+		}
+	}
+
+	/**
+	 * Remove the supplied key and any keys for parent contexts from the unused
+	 * contexts set. This effectively stops tracking the context (or context
+	 * hierarchy) as unused.
+	 */
+	private void removeFromUnusedContexts(MergedContextConfiguration key) {
+		do {
+			this.unusedContexts.remove(key);
+			key = key.getParent();
+		} while (key != null);
+	}
+
+	private static void pauseIfNecessary(@Nullable ApplicationContext context) {
+		if (context instanceof ConfigurableApplicationContext cac && cac.isRunning()) {
+			cac.pause();
 		}
 	}
 
@@ -176,11 +330,7 @@ public class DefaultContextCache implements ContextCache {
 		}
 
 		// Remove empty entries from the hierarchy map.
-		for (Map.Entry<MergedContextConfiguration, Set<MergedContextConfiguration>> entry : this.hierarchyMap.entrySet()) {
-			if (entry.getValue().isEmpty()) {
-				this.hierarchyMap.remove(entry.getKey());
-			}
-		}
+		this.hierarchyMap.entrySet().removeIf(entry -> entry.getValue().isEmpty());
 	}
 
 	private void remove(List<MergedContextConfiguration> removedContexts, MergedContextConfiguration key) {
@@ -199,6 +349,10 @@ public class DefaultContextCache implements ContextCache {
 		// Physically remove and close leaf nodes first (i.e., on the way back up the
 		// stack as opposed to prior to the recursive call).
 		ApplicationContext context = this.contextMap.remove(key);
+		this.contextUsageMap.remove(key);
+		if (pauseOnContextSwitch()) {
+			this.unusedContexts.remove(key);
+		}
 		if (context instanceof ConfigurableApplicationContext cac) {
 			cac.close();
 		}
@@ -229,6 +383,11 @@ public class DefaultContextCache implements ContextCache {
 	}
 
 	@Override
+	public int getContextUsageCount() {
+		return this.contextUsageMap.size();
+	}
+
+	@Override
 	public int getParentContextCount() {
 		return this.hierarchyMap.size();
 	}
@@ -256,8 +415,9 @@ public class DefaultContextCache implements ContextCache {
 	@Override
 	public void clear() {
 		synchronized (this.contextMap) {
-			this.contextMap.clear();
-			this.hierarchyMap.clear();
+			for (MergedContextConfiguration key : new ArrayList<>(this.contextMap.keySet())) {
+				remove(key, HierarchyMode.CURRENT_LEVEL);
+			}
 		}
 	}
 
@@ -288,44 +448,12 @@ public class DefaultContextCache implements ContextCache {
 		return new ToStringCreator(this)
 				.append("size", size())
 				.append("maxSize", getMaxSize())
+				.append("contextUsageCount", getContextUsageCount())
 				.append("parentContextCount", getParentContextCount())
 				.append("hitCount", getHitCount())
 				.append("missCount", getMissCount())
 				.append("failureCount", this.totalFailureCount)
 				.toString();
-	}
-
-
-	/**
-	 * Simple cache implementation based on {@link LinkedHashMap} with a maximum
-	 * size and a <em>least recently used</em> (LRU) eviction policy that
-	 * properly closes application contexts.
-	 * @since 4.3
-	 */
-	@SuppressWarnings("serial")
-	private class LruCache extends LinkedHashMap<MergedContextConfiguration, ApplicationContext> {
-
-		/**
-		 * Create a new {@code LruCache} with the supplied initial capacity
-		 * and load factor.
-		 * @param initialCapacity the initial capacity
-		 * @param loadFactor the load factor
-		 */
-		LruCache(int initialCapacity, float loadFactor) {
-			super(initialCapacity, loadFactor, true);
-		}
-
-		@Override
-		protected boolean removeEldestEntry(Map.Entry<MergedContextConfiguration, ApplicationContext> eldest) {
-			if (this.size() > DefaultContextCache.this.getMaxSize()) {
-				// Do NOT delete "DefaultContextCache.this."; otherwise, we accidentally
-				// invoke java.util.Map.remove(Object, Object).
-				DefaultContextCache.this.remove(eldest.getKey(), HierarchyMode.CURRENT_LEVEL);
-			}
-
-			// Return false since we invoke a custom eviction algorithm.
-			return false;
-		}
 	}
 
 }

@@ -1,22 +1,14 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.messaging.tcp;
 
 import java.util.concurrent.CompletableFuture;
+
+import org.jspecify.annotations.Nullable;
+
 
 /**
  * A contract for establishing TCP connections.
@@ -34,7 +26,7 @@ public interface TcpOperations<P> {
 	 * connection is successfully established
 	 * @since 6.0
 	 */
-	CompletableFuture<Void> connectAsync(TcpConnectionHandler<P> connectionHandler);
+	CompletableFuture<@Nullable Void> connectAsync(TcpConnectionHandler<P> connectionHandler);
 
 	/**
 	 * Open a new connection and a strategy for reconnecting if the connection fails.
@@ -44,7 +36,7 @@ public interface TcpOperations<P> {
 	 * initial connection is successfully established
 	 * @since 6.0
 	 */
-	CompletableFuture<Void> connectAsync(TcpConnectionHandler<P> connectionHandler, ReconnectStrategy reconnectStrategy);
+	CompletableFuture<@Nullable Void> connectAsync(TcpConnectionHandler<P> connectionHandler, ReconnectStrategy reconnectStrategy);
 
 	/**
 	 * Shut down and close any open connections.
@@ -52,6 +44,6 @@ public interface TcpOperations<P> {
 	 * connection is successfully closed
 	 * @since 6.0
 	 */
-	CompletableFuture<Void> shutdownAsync();
+	CompletableFuture<@Nullable Void> shutdownAsync();
 
 }

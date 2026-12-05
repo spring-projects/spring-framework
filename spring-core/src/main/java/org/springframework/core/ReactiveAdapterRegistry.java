@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core;
@@ -61,23 +50,26 @@ public class ReactiveAdapterRegistry {
 
 	private static volatile @Nullable ReactiveAdapterRegistry sharedInstance;
 
-	private static final boolean reactiveStreamsPresent;
+	private static final boolean REACTIVE_STREAMS_PRESENT;
 
-	private static final boolean reactorPresent;
+	private static final boolean REACTOR_PRESENT;
 
-	private static final boolean rxjava3Present;
+	private static final boolean RXJAVA_3_PRESENT;
 
-	private static final boolean kotlinCoroutinesPresent;
+	private static final boolean COROUTINES_REACTOR_PRESENT;
 
-	private static final boolean mutinyPresent;
+	private static final boolean MUTINY_PRESENT;
+
+	private static final boolean CONTEXT_PROPAGATION_PRESENT;
 
 	static {
 		ClassLoader classLoader = ReactiveAdapterRegistry.class.getClassLoader();
-		reactiveStreamsPresent = ClassUtils.isPresent("org.reactivestreams.Publisher", classLoader);
-		reactorPresent = ClassUtils.isPresent("reactor.core.publisher.Flux", classLoader);
-		rxjava3Present = ClassUtils.isPresent("io.reactivex.rxjava3.core.Flowable", classLoader);
-		kotlinCoroutinesPresent = ClassUtils.isPresent("kotlinx.coroutines.reactor.MonoKt", classLoader);
-		mutinyPresent = ClassUtils.isPresent("io.smallrye.mutiny.Multi", classLoader);
+		REACTIVE_STREAMS_PRESENT = ClassUtils.isPresent("org.reactivestreams.Publisher", classLoader);
+		REACTOR_PRESENT = ClassUtils.isPresent("reactor.core.publisher.Flux", classLoader);
+		RXJAVA_3_PRESENT = ClassUtils.isPresent("io.reactivex.rxjava3.core.Flowable", classLoader);
+		COROUTINES_REACTOR_PRESENT = ClassUtils.isPresent("kotlinx.coroutines.reactor.MonoKt", classLoader);
+		MUTINY_PRESENT = ClassUtils.isPresent("io.smallrye.mutiny.Multi", classLoader);
+		CONTEXT_PROPAGATION_PRESENT = ClassUtils.isPresent("io.micrometer.context.ContextSnapshotFactory", classLoader);
 	}
 
 	private final List<ReactiveAdapter> adapters = new ArrayList<>();
@@ -89,32 +81,32 @@ public class ReactiveAdapterRegistry {
 	 */
 	public ReactiveAdapterRegistry() {
 		// Defensive guard for the Reactive Streams API itself
-		if (!reactiveStreamsPresent) {
+		if (!REACTIVE_STREAMS_PRESENT) {
 			return;
 		}
 
 		// Reactor
-		if (reactorPresent) {
+		if (REACTOR_PRESENT) {
 			new ReactorRegistrar().registerAdapters(this);
 		}
 
 		// RxJava
-		if (rxjava3Present) {
+		if (RXJAVA_3_PRESENT) {
 			new RxJava3Registrar().registerAdapters(this);
 		}
 
 		// Kotlin Coroutines
-		if (reactorPresent && kotlinCoroutinesPresent) {
+		if (REACTOR_PRESENT && COROUTINES_REACTOR_PRESENT) {
 			new CoroutinesRegistrar().registerAdapters(this);
 		}
 
 		// SmallRye Mutiny
-		if (mutinyPresent) {
+		if (MUTINY_PRESENT) {
 			new MutinyRegistrar().registerAdapters(this);
 		}
 
 		// Simple Flow.Publisher bridge if Reactor is not present
-		if (!reactorPresent) {
+		if (!REACTOR_PRESENT) {
 			new FlowAdaptersRegistrar().registerAdapters(this);
 		}
 	}
@@ -161,7 +153,7 @@ public class ReactiveAdapterRegistry {
 	private ReactiveAdapter buildAdapter(ReactiveTypeDescriptor descriptor,
 			Function<Object, Publisher<?>> toAdapter, Function<Publisher<?>, Object> fromAdapter) {
 
-		return (reactorPresent ? new ReactorAdapter(descriptor, toAdapter, fromAdapter) :
+		return (REACTOR_PRESENT ? new ReactorAdapter(descriptor, toAdapter, fromAdapter) :
 				new ReactiveAdapter(descriptor, toAdapter, fromAdapter));
 	}
 
@@ -356,7 +348,9 @@ public class ReactiveAdapterRegistry {
 
 			registry.registerReactiveType(
 					ReactiveTypeDescriptor.multiValue(kotlinx.coroutines.flow.Flow.class, kotlinx.coroutines.flow.FlowKt::emptyFlow),
-					source -> kotlinx.coroutines.reactor.ReactorFlowKt.asFlux((kotlinx.coroutines.flow.Flow<?>) source),
+					CONTEXT_PROPAGATION_PRESENT ?
+							source -> kotlinx.coroutines.reactor.ReactorFlowKt.asFlux((kotlinx.coroutines.flow.Flow<?>) source, new PropagationContextElement()) :
+							source -> kotlinx.coroutines.reactor.ReactorFlowKt.asFlux((kotlinx.coroutines.flow.Flow<?>) source),
 					kotlinx.coroutines.reactive.ReactiveFlowKt::asFlow);
 		}
 	}
@@ -370,7 +364,7 @@ public class ReactiveAdapterRegistry {
 		void registerAdapters(ReactiveAdapterRegistry registry) {
 			ReactiveTypeDescriptor uniDesc = ReactiveTypeDescriptor.singleOptionalValue(
 					io.smallrye.mutiny.Uni.class,
-					() -> io.smallrye.mutiny.Uni.createFrom().nothing());
+					() -> io.smallrye.mutiny.Uni.createFrom().nullItem());
 			ReactiveTypeDescriptor multiDesc = ReactiveTypeDescriptor.multiValue(
 					io.smallrye.mutiny.Multi.class,
 					() -> io.smallrye.mutiny.Multi.createFrom().empty());

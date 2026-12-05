@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.core.namedparam;
@@ -285,8 +274,8 @@ public abstract class NamedParameterUtils {
 	 * @see #parseSqlStatement
 	 */
 	public static String substituteNamedParameters(ParsedSql parsedSql, @Nullable SqlParameterSource paramSource) {
-		String originalSql = parsedSql.getOriginalSql();
-		List<String> paramNames = parsedSql.getParameterNames();
+		String originalSql = parsedSql.originalSql;
+		List<String> paramNames = parsedSql.parameterNames;
 		if (paramNames.isEmpty()) {
 			return originalSql;
 		}
@@ -357,18 +346,18 @@ public abstract class NamedParameterUtils {
 					"Not allowed to mix named and traditional ? placeholders. You have " +
 					parsedSql.getNamedParameterCount() + " named parameter(s) and " +
 					parsedSql.getUnnamedParameterCount() + " traditional placeholder(s) in statement: " +
-					parsedSql.getOriginalSql());
+					parsedSql.originalSql);
 		}
-		List<String> paramNames = parsedSql.getParameterNames();
+		List<String> paramNames = parsedSql.parameterNames;
 		for (int i = 0; i < paramNames.size(); i++) {
 			String paramName = paramNames.get(i);
 			try {
-				SqlParameter param = findParameter(declaredParams, paramName, i);
 				Object paramValue = paramSource.getValue(paramName);
 				if (paramValue instanceof SqlParameterValue) {
 					paramArray[i] = paramValue;
 				}
 				else {
+					SqlParameter param = findParameter(declaredParams, paramName, i);
 					paramArray[i] = (param != null ? new SqlParameterValue(param, paramValue) :
 							SqlParameterSourceUtils.getTypedValue(paramSource, paramName));
 				}
@@ -428,7 +417,7 @@ public abstract class NamedParameterUtils {
 	 */
 	public static int[] buildSqlTypeArray(ParsedSql parsedSql, SqlParameterSource paramSource) {
 		int[] sqlTypes = new int[parsedSql.getTotalParameterCount()];
-		List<String> paramNames = parsedSql.getParameterNames();
+		List<String> paramNames = parsedSql.parameterNames;
 		for (int i = 0; i < paramNames.size(); i++) {
 			String paramName = paramNames.get(i);
 			sqlTypes[i] = paramSource.getSqlType(paramName);
@@ -445,7 +434,7 @@ public abstract class NamedParameterUtils {
 	 * @param paramSource the source for named parameters
 	 */
 	public static List<SqlParameter> buildSqlParameterList(ParsedSql parsedSql, SqlParameterSource paramSource) {
-		List<String> paramNames = parsedSql.getParameterNames();
+		List<String> paramNames = parsedSql.parameterNames;
 		List<SqlParameter> params = new ArrayList<>(paramNames.size());
 		for (String paramName : paramNames) {
 			params.add(new SqlParameter(

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.context.annotation
@@ -24,6 +13,7 @@ import org.springframework.beans.factory.InitializingBean
 import org.springframework.beans.factory.NoSuchBeanDefinitionException
 import org.springframework.beans.factory.config.BeanDefinition
 import org.springframework.beans.factory.getBean
+import org.springframework.beans.factory.getBeanProvider
 import org.springframework.beans.factory.support.RootBeanDefinition
 import org.springframework.mock.env.MockEnvironment
 import java.util.function.Supplier
@@ -49,7 +39,6 @@ class BeanRegistrarDslConfigurationTests {
 		assertThat(beanDefinition.scope).isEqualTo(BeanDefinition.SCOPE_PROTOTYPE)
 		assertThat(beanDefinition.isLazyInit).isTrue()
 		assertThat(beanDefinition.description).isEqualTo("Custom description")
-		assertThat(context.getBean<Boo>()).isEqualTo(Boo("booFactory"))
 	}
 
 	@Test
@@ -77,10 +66,22 @@ class BeanRegistrarDslConfigurationTests {
 		assertThat(context.getBean<Bar>().foo).isEqualTo(context.getBean<Foo>())
 	}
 
+	@Test
+	fun multipleBeanRegistrars() {
+		val context = AnnotationConfigApplicationContext(MultipleBeanRegistrarsKotlinConfiguration::class.java)
+		assertThat(context.getBeanProvider<Foo>().singleOrNull()).isNotNull
+		assertThat(context.getBeanProvider<Bar>().singleOrNull()).isNotNull
+	}
+
+	@Test
+	fun containsBean() {
+		AnnotationConfigApplicationContext(ContainsBeanRegistrarKotlinConfiguration::class.java)
+	}
+
 	class Foo
+
 	data class Bar(val foo: Foo)
 	data class Baz(val message: String = "")
-	data class Boo(val message: String = "")
 	class Init  : InitializingBean {
 		var initialized: Boolean = false
 
@@ -89,6 +90,18 @@ class BeanRegistrarDslConfigurationTests {
 		}
 
 	}
+
+	@Configuration
+	@Import(value = [FooRegistrar::class, BarRegistrar::class])
+	internal class MultipleBeanRegistrarsKotlinConfiguration
+
+	private class FooRegistrar : BeanRegistrarDsl({
+		registerBean<Foo>()
+	})
+
+	private class BarRegistrar : BeanRegistrarDsl({
+		registerBean<Bar>()
+	})
 
 	@Configuration
 	@Import(SampleBeanRegistrar::class)
@@ -108,7 +121,6 @@ class BeanRegistrarDslConfigurationTests {
 			registerBean { Baz(env.getRequiredProperty("hello.world")) }
 		}
 		registerBean<Init>()
-		registerBean(::booFactory, "fooFactory")
 	})
 
 	@Configuration
@@ -128,6 +140,18 @@ class BeanRegistrarDslConfigurationTests {
 	private class ChainedBeanRegistrar : BeanRegistrarDsl({
 		register(SampleBeanRegistrar())
 	})
-}
 
-fun booFactory() = BeanRegistrarDslConfigurationTests.Boo("booFactory")
+	@Configuration
+	@Import(ContainsBeanRegistrar::class)
+	internal class ContainsBeanRegistrarKotlinConfiguration
+
+	private class ContainsBeanRegistrar : BeanRegistrarDsl({
+		assertThat(containsBean("foo")).isFalse()
+		assertThat(containsBean(Foo::class)).isFalse()
+		assertThat(containsBean<Foo>()).isFalse()
+		registerBean<Foo>("foo")
+		assertThat(containsBean("foo")).isTrue()
+		assertThat(containsBean(Foo::class)).isTrue()
+		assertThat(containsBean<Foo>()).isTrue()
+	})
+}

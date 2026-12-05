@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans;
@@ -34,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BeanWrapperEnumTests {
 
 	@Test
-	void testCustomEnum() {
+	void customEnum() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setPropertyValue("customEnum", "VALUE_1");
@@ -42,7 +31,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testCustomEnumWithNull() {
+	void customEnumWithNull() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setPropertyValue("customEnum", null);
@@ -50,7 +39,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testCustomEnumWithEmptyString() {
+	void customEnumWithEmptyString() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setPropertyValue("customEnum", "");
@@ -58,7 +47,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testCustomEnumArrayWithSingleValue() {
+	void customEnumArrayWithSingleValue() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setPropertyValue("customEnumArray", "VALUE_1");
@@ -67,7 +56,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testCustomEnumArrayWithMultipleValues() {
+	void customEnumArrayWithMultipleValues() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setPropertyValue("customEnumArray", new String[] {"VALUE_1", "VALUE_2"});
@@ -77,7 +66,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testCustomEnumArrayWithMultipleValuesAsCsv() {
+	void customEnumArrayWithMultipleValuesAsCsv() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setPropertyValue("customEnumArray", "VALUE_1,VALUE_2");
@@ -87,7 +76,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testCustomEnumSetWithSingleValue() {
+	void customEnumSetWithSingleValue() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setPropertyValue("customEnumSet", "VALUE_1");
@@ -96,7 +85,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testCustomEnumSetWithMultipleValues() {
+	void customEnumSetWithMultipleValues() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setPropertyValue("customEnumSet", new String[] {"VALUE_1", "VALUE_2"});
@@ -106,7 +95,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testCustomEnumSetWithMultipleValuesAsCsv() {
+	void customEnumSetWithMultipleValuesAsCsv() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setPropertyValue("customEnumSet", "VALUE_1,VALUE_2");
@@ -116,7 +105,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testCustomEnumSetWithGetterSetterMismatch() {
+	void customEnumSetWithGetterSetterMismatch() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setPropertyValue("customEnumSetMismatch", new String[] {"VALUE_1", "VALUE_2"});
@@ -126,7 +115,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testStandardEnumSetWithMultipleValues() {
+	void standardEnumSetWithMultipleValues() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setConversionService(new DefaultConversionService());
@@ -138,7 +127,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testStandardEnumSetWithAutoGrowing() {
+	void standardEnumSetWithAutoGrowing() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setAutoGrowNestedPaths(true);
@@ -148,7 +137,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testStandardEnumMapWithMultipleValues() {
+	void standardEnumMapWithMultipleValues() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setConversionService(new DefaultConversionService());
@@ -163,7 +152,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testStandardEnumMapWithAutoGrowing() {
+	void standardEnumMapWithAutoGrowing() {
 		GenericBean<?> gb = new GenericBean<>();
 		BeanWrapper bw = new BeanWrapperImpl(gb);
 		bw.setAutoGrowNestedPaths(true);
@@ -174,7 +163,7 @@ class BeanWrapperEnumTests {
 	}
 
 	@Test
-	void testNonPublicEnum() {
+	void nonPublicEnum() {
 		NonPublicEnumHolder holder = new NonPublicEnumHolder();
 		BeanWrapper bw = new BeanWrapperImpl(holder);
 		bw.setPropertyValue("nonPublicEnum", "VALUE_1");

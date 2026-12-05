@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.accept;
@@ -23,9 +12,11 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.http.MediaType;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.context.request.NativeWebRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * A test fixture with a test subclass of AbstractMappingContentNegotiationStrategy.
@@ -36,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MappingContentNegotiationStrategyTests {
 
 	@Test
-	void resolveMediaTypes() throws Exception {
+	void resolveMediaTypesFromRegisteredExtensions() throws Exception {
 		Map<String, MediaType> mapping = Collections.singletonMap("json", MediaType.APPLICATION_JSON);
 		TestMappingContentNegotiationStrategy strategy = new TestMappingContentNegotiationStrategy("json", mapping);
 
@@ -47,27 +38,7 @@ class MappingContentNegotiationStrategyTests {
 	}
 
 	@Test
-	void resolveMediaTypesNoMatch() throws Exception {
-		Map<String, MediaType> mapping = null;
-		TestMappingContentNegotiationStrategy strategy = new TestMappingContentNegotiationStrategy("blah", mapping);
-
-		List<MediaType> mediaTypes = strategy.resolveMediaTypes(null);
-
-		assertThat(mediaTypes).isEqualTo(ContentNegotiationStrategy.MEDIA_TYPE_ALL_LIST);
-	}
-
-	@Test
-	void resolveMediaTypesNoKey() throws Exception {
-		Map<String, MediaType> mapping = Collections.singletonMap("json", MediaType.APPLICATION_JSON);
-		TestMappingContentNegotiationStrategy strategy = new TestMappingContentNegotiationStrategy(null, mapping);
-
-		List<MediaType> mediaTypes = strategy.resolveMediaTypes(null);
-
-		assertThat(mediaTypes).isEqualTo(ContentNegotiationStrategy.MEDIA_TYPE_ALL_LIST);
-	}
-
-	@Test
-	void resolveMediaTypesHandleNoMatch() throws Exception {
+	void resolveMediaTypesViaFactory() throws Exception {
 		Map<String, MediaType> mapping = null;
 		TestMappingContentNegotiationStrategy strategy = new TestMappingContentNegotiationStrategy("xml", mapping);
 
@@ -75,6 +46,45 @@ class MappingContentNegotiationStrategyTests {
 
 		assertThat(mediaTypes).hasSize(1);
 		assertThat(mediaTypes.get(0).toString()).isEqualTo("application/xml");
+	}
+
+	@Test
+	void resolveMediaTypesViaFactoryDoesNotAddMapping() throws Exception {
+		Map<String, MediaType> mapping = Collections.singletonMap("json", MediaType.APPLICATION_JSON);
+		TestMappingContentNegotiationStrategy strategy = new TestMappingContentNegotiationStrategy("xml", mapping);
+
+		assertThat(strategy.resolveMediaTypes(null)).containsExactly(MediaType.APPLICATION_XML);
+		assertThat(strategy.getMediaTypes()).containsOnlyKeys("json");
+		assertThat(strategy.getAllFileExtensions()).containsExactly("json");
+		assertThat(strategy.resolveFileExtensions(MediaType.APPLICATION_XML)).isEmpty();
+	}
+
+	@Test
+	void resolveMediaTypesUnknownKey() {
+		Map<String, MediaType> mapping = null;
+		TestMappingContentNegotiationStrategy strategy = new TestMappingContentNegotiationStrategy("blah", mapping);
+
+		assertThatThrownBy(() -> strategy.resolveMediaTypes(null))
+				.isInstanceOf(HttpMediaTypeNotAcceptableException.class);
+	}
+
+	@Test
+	void resolveMediaTypesInvalidKey() {
+		Map<String, MediaType> mapping = null;
+		TestMappingContentNegotiationStrategy strategy = new TestMappingContentNegotiationStrategy("not.json", mapping);
+
+		assertThatThrownBy(() -> strategy.resolveMediaTypes(null))
+				.isInstanceOf(HttpMediaTypeNotAcceptableException.class);
+	}
+
+	@Test
+	void resolveMediaTypesNullKey() throws Exception {
+		Map<String, MediaType> mapping = Collections.singletonMap("json", MediaType.APPLICATION_JSON);
+		TestMappingContentNegotiationStrategy strategy = new TestMappingContentNegotiationStrategy(null, mapping);
+
+		List<MediaType> mediaTypes = strategy.resolveMediaTypes(null);
+
+		assertThat(mediaTypes).isEqualTo(ContentNegotiationStrategy.MEDIA_TYPE_ALL_LIST);
 	}
 
 
@@ -92,10 +102,6 @@ class MappingContentNegotiationStrategyTests {
 			return this.extension;
 		}
 
-		@Override
-		protected MediaType handleNoMatch(NativeWebRequest request, String mappingKey) {
-			return "xml".equals(mappingKey) ? MediaType.APPLICATION_XML : null;
-		}
 	}
 
 }

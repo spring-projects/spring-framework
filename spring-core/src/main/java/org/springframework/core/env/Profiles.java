@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.env;
@@ -62,6 +51,9 @@ public interface Profiles {
 	 * without using parentheses. For example, {@code "a & b | c"} is not a valid
 	 * expression: it must be expressed as {@code "(a & b) | c"} or
 	 * {@code "a & (b | c)"}.
+	 * <p>Profile names within a profile expression must not contain whitespace.
+	 * For example, {@code "a b"} is not a valid expression: it must be expressed
+	 * as {@code "a & b"} or {@code "a | b"}.
 	 * <p>Two {@code Profiles} instances returned by this method are considered
 	 * equivalent to each other (in terms of {@code equals()} and {@code hashCode()}
 	 * semantics) if they are created with identical <em>profile expressions</em>.

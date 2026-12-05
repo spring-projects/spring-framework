@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.view;
@@ -65,7 +54,7 @@ public abstract class AbstractJacksonView extends AbstractView {
 	private static volatile @Nullable List<JacksonModule> modules;
 
 
-	private final ObjectMapper objectMapper;
+	private final ObjectMapper mapper;
 
 	private JsonEncoding encoding = JsonEncoding.UTF8;
 
@@ -75,13 +64,13 @@ public abstract class AbstractJacksonView extends AbstractView {
 
 
 	protected AbstractJacksonView(MapperBuilder<?, ?> builder, String contentType) {
-		this.objectMapper = builder.addModules(initModules()).build();
+		this.mapper = builder.addModules(initModules()).build();
 		setContentType(contentType);
 		setExposePathVariables(false);
 	}
 
-	protected AbstractJacksonView(ObjectMapper objectMapper, String contentType) {
-		this.objectMapper = objectMapper;
+	protected AbstractJacksonView(ObjectMapper mapper, String contentType) {
+		this.mapper = mapper;
 		setContentType(contentType);
 		setExposePathVariables(false);
 	}
@@ -185,7 +174,7 @@ public abstract class AbstractJacksonView extends AbstractView {
 	 * @throws IOException if writing failed
 	 */
 	protected void writeContent(OutputStream stream, Object object, @Nullable Map<String, Object> hints) throws IOException {
-		try (JsonGenerator generator = this.objectMapper.createGenerator(stream, this.encoding)) {
+		try (JsonGenerator generator = this.mapper.createGenerator(stream, this.encoding)) {
 			writePrefix(generator, object);
 
 			Class<?> serializationView = null;
@@ -196,7 +185,7 @@ public abstract class AbstractJacksonView extends AbstractView {
 			}
 
 			ObjectWriter objectWriter = (serializationView != null ?
-					this.objectMapper.writerWithView(serializationView) : this.objectMapper.writer());
+					this.mapper.writerWithView(serializationView) : this.mapper.writer());
 			if (filters != null) {
 				objectWriter = objectWriter.with(filters);
 			}

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.retry;
@@ -40,6 +29,7 @@ import static org.mockito.Mockito.mock;
  * Unit tests for {@link RetryPolicy} and its builder.
  *
  * @author Sam Brannen
+ * @author Chengang Guan
  * @since 7.0
  * @see RetryTemplateTests
  */
@@ -64,18 +54,15 @@ class RetryPolicyTests {
 		}
 
 		@Test
-		void withMaxAttemptsPreconditions() {
+		void withMaxRetriesPreconditions() {
 			assertThatIllegalArgumentException()
-					.isThrownBy(() -> RetryPolicy.withMaxAttempts(0))
-					.withMessage("Max attempts must be greater than zero");
-			assertThatIllegalArgumentException()
-					.isThrownBy(() -> RetryPolicy.withMaxAttempts(-1))
-					.withMessage("Max attempts must be greater than zero");
+					.isThrownBy(() -> RetryPolicy.withMaxRetries(-1))
+					.withMessageStartingWith("Invalid maxRetries (-1)");
 		}
 
 		@Test
-		void withMaxAttempts() {
-			var policy = RetryPolicy.withMaxAttempts(5);
+		void withMaxRetries() {
+			var policy = RetryPolicy.withMaxRetries(5);
 
 			assertThat(policy.shouldRetry(new AssertionError())).isTrue();
 			assertThat(policy.shouldRetry(new IOException())).isTrue();
@@ -86,29 +73,6 @@ class RetryPolicyTests {
 						assertThat(backOff.getMaxAttempts()).isEqualTo(5);
 						assertThat(backOff.getInterval()).isEqualTo(1000);
 					});
-		}
-
-		@Test
-		void withMaxElapsedTimePreconditions() {
-			assertThatIllegalArgumentException()
-					.isThrownBy(() -> RetryPolicy.withMaxElapsedTime(Duration.ofMillis(0)))
-					.withMessage("Invalid duration (0ms): maxElapsedTime must be positive.");
-			assertThatIllegalArgumentException()
-					.isThrownBy(() -> RetryPolicy.withMaxElapsedTime(Duration.ofMillis(-1)))
-					.withMessage("Invalid duration (-1ms): maxElapsedTime must be positive.");
-		}
-
-		@Test
-		void withMaxElapsedTime() {
-			var policy = RetryPolicy.withMaxElapsedTime(Duration.ofMillis(42));
-
-			assertThat(policy.shouldRetry(new AssertionError())).isTrue();
-			assertThat(policy.shouldRetry(new IOException())).isTrue();
-
-			assertThat(policy.getBackOff())
-					.asInstanceOf(type(ExponentialBackOff.class))
-					.satisfies(hasDefaultMaxAttemptsAndDelay())
-					.extracting(ExponentialBackOff::getMaxElapsedTime).isEqualTo(42L);
 		}
 	}
 
@@ -122,7 +86,7 @@ class RetryPolicyTests {
 					.isThrownBy(() -> RetryPolicy.builder().backOff(mock()).delay(Duration.ofMillis(10)).build())
 					.withMessage("""
 							The following configuration options are not supported with a custom BackOff strategy: \
-							maxAttempts, delay, jitter, multiplier, maxDelay, or maxElapsedTime.""");
+							maxRetries, delay, jitter, multiplier, or maxDelay.""");
 		}
 
 		@Test
@@ -137,18 +101,15 @@ class RetryPolicyTests {
 		}
 
 		@Test
-		void maxAttemptsPreconditions() {
+		void maxRetriesPreconditions() {
 			assertThatIllegalArgumentException()
-					.isThrownBy(() -> RetryPolicy.builder().maxAttempts(0))
-					.withMessage("Max attempts must be greater than zero");
-			assertThatIllegalArgumentException()
-					.isThrownBy(() -> RetryPolicy.builder().maxAttempts(-1))
-					.withMessage("Max attempts must be greater than zero");
+					.isThrownBy(() -> RetryPolicy.builder().maxRetries(-1))
+					.withMessageStartingWith("Invalid maxRetries (-1)");
 		}
 
 		@Test
-		void maxAttempts() {
-			var policy = RetryPolicy.builder().maxAttempts(5).build();
+		void maxRetries() {
+			var policy = RetryPolicy.builder().maxRetries(5).build();
 
 			assertThat(policy.getBackOff())
 					.asInstanceOf(type(ExponentialBackOff.class))
@@ -157,17 +118,32 @@ class RetryPolicyTests {
 						assertThat(backOff.getInitialInterval()).isEqualTo(1000);
 					});
 
-			assertToString(policy, 1000, 0, 1, Long.MAX_VALUE, Long.MAX_VALUE, 5);
+			assertToString(policy, 1000, 0, 1.0, Long.MAX_VALUE, 5);
+		}
+
+		@Test
+		void timeoutPreconditions() {
+			assertThatIllegalArgumentException()
+					.isThrownBy(() -> RetryPolicy.builder().timeout(Duration.ofMillis(-1)))
+					.withMessage("Invalid timeout (-1ms): must be greater than or equal to zero.");
+		}
+
+		@Test
+		void timeout() {
+			Duration timeout = Duration.ofMillis(42);
+
+			var policy = RetryPolicy.builder().timeout(timeout).build();
+
+			assertThat(policy.getTimeout()).isSameAs(timeout);
+
+			assertToString(policy, "", timeout, 1000, 0, 1.0, Long.MAX_VALUE, 3);
 		}
 
 		@Test
 		void delayPreconditions() {
 			assertThatIllegalArgumentException()
-					.isThrownBy(() -> RetryPolicy.builder().delay(Duration.ofMillis(0)))
-					.withMessage("Invalid duration (0ms): delay must be positive.");
-			assertThatIllegalArgumentException()
 					.isThrownBy(() -> RetryPolicy.builder().delay(Duration.ofMillis(-1)))
-					.withMessage("Invalid duration (-1ms): delay must be positive.");
+					.withMessage("Invalid delay (-1ms): must be greater than or equal to zero.");
 		}
 
 		@Test
@@ -181,14 +157,14 @@ class RetryPolicyTests {
 						assertThat(backOff.getMaxAttempts()).isEqualTo(3);
 					});
 
-			assertToString(policy, 42, 0, 1, Long.MAX_VALUE, Long.MAX_VALUE, 3);
+			assertToString(policy, 42, 0, 1.0, Long.MAX_VALUE, 3);
 		}
 
 		@Test
 		void jitterPreconditions() {
 			assertThatIllegalArgumentException()
 					.isThrownBy(() -> RetryPolicy.builder().jitter(Duration.ofMillis(-1)))
-					.withMessage("Invalid jitter (-1ms): must be >= 0.");
+					.withMessage("Invalid jitter (-1ms): must be greater than or equal to zero.");
 		}
 
 		@Test
@@ -200,7 +176,7 @@ class RetryPolicyTests {
 					.satisfies(hasDefaultMaxAttemptsAndDelay())
 					.extracting(ExponentialBackOff::getJitter).isEqualTo(42L);
 
-			assertToString(policy, 1000, 42, 1, Long.MAX_VALUE, Long.MAX_VALUE, 3);
+			assertToString(policy, 1000, 42, 1.0, Long.MAX_VALUE, 3);
 		}
 
 		@Test
@@ -229,17 +205,14 @@ class RetryPolicyTests {
 					.satisfies(hasDefaultMaxAttemptsAndDelay())
 					.extracting(ExponentialBackOff::getMultiplier).isEqualTo(1.5);
 
-			assertToString(policy, 1000, 0, 1.5, Long.MAX_VALUE, Long.MAX_VALUE, 3);
+			assertToString(policy, 1000, 0, 1.5, Long.MAX_VALUE, 3);
 		}
 
 		@Test
 		void maxDelayPreconditions() {
 			assertThatIllegalArgumentException()
-					.isThrownBy(() -> RetryPolicy.builder().maxDelay(Duration.ofMillis(0)))
-					.withMessage("Invalid duration (0ms): maxDelay must be positive.");
-			assertThatIllegalArgumentException()
 					.isThrownBy(() -> RetryPolicy.builder().maxDelay(Duration.ofMillis(-1)))
-					.withMessage("Invalid duration (-1ms): maxDelay must be positive.");
+					.withMessage("Invalid maxDelay (-1ms): must be greater than zero.");
 		}
 
 		@Test
@@ -251,29 +224,7 @@ class RetryPolicyTests {
 					.satisfies(hasDefaultMaxAttemptsAndDelay())
 					.extracting(ExponentialBackOff::getMaxInterval).isEqualTo(42L);
 
-			assertToString(policy, 1000, 0, 1, 42, Long.MAX_VALUE, 3);
-		}
-
-		@Test
-		void maxElapsedTimePreconditions() {
-			assertThatIllegalArgumentException()
-					.isThrownBy(() -> RetryPolicy.builder().maxElapsedTime(Duration.ofMillis(0)))
-					.withMessage("Invalid duration (0ms): maxElapsedTime must be positive.");
-			assertThatIllegalArgumentException()
-					.isThrownBy(() -> RetryPolicy.builder().maxElapsedTime(Duration.ofMillis(-1)))
-					.withMessage("Invalid duration (-1ms): maxElapsedTime must be positive.");
-		}
-
-		@Test
-		void maxElapsedTime() {
-			var policy = RetryPolicy.builder().maxElapsedTime(Duration.ofMillis(42)).build();
-
-			assertThat(policy.getBackOff())
-					.asInstanceOf(type(ExponentialBackOff.class))
-					.satisfies(hasDefaultMaxAttemptsAndDelay())
-					.extracting(ExponentialBackOff::getMaxElapsedTime).isEqualTo(42L);
-
-			assertToString(policy, 1000, 0, 1, Long.MAX_VALUE, 42, 3);
+			assertToString(policy, 1000, 0, 1.0, 42, 3);
 		}
 
 		@Test
@@ -297,7 +248,7 @@ class RetryPolicyTests {
 
 			String filters = "includes=" + names(FileNotFoundException.class, IllegalArgumentException.class,
 					NumberFormatException.class, AssertionError.class) + ", ";
-			assertToString(policy, filters, 1000, 0, 1, Long.MAX_VALUE, Long.MAX_VALUE, 3);
+			assertToString(policy, filters, 1000, 0, 1.0, Long.MAX_VALUE, 3);
 		}
 
 		@Test
@@ -314,7 +265,7 @@ class RetryPolicyTests {
 					.asInstanceOf(type(ExponentialBackOff.class))
 					.satisfies(hasDefaultMaxAttemptsAndDelay());
 
-			assertToString(policy, "includes=[java.io.IOException], ", 1000, 0, 1, Long.MAX_VALUE, Long.MAX_VALUE, 3);
+			assertToString(policy, "includes=[java.io.IOException], ", 1000, 0, 1.0, Long.MAX_VALUE, 3);
 		}
 
 		@Test
@@ -338,7 +289,7 @@ class RetryPolicyTests {
 
 			String filters = "excludes=" + names(FileNotFoundException.class, IllegalArgumentException.class,
 					NumberFormatException.class, AssertionError.class) + ", ";
-			assertToString(policy, filters, 1000, 0, 1, Long.MAX_VALUE, Long.MAX_VALUE, 3);
+			assertToString(policy, filters, 1000, 0, 1.0, Long.MAX_VALUE, 3);
 		}
 
 		@Test
@@ -352,7 +303,29 @@ class RetryPolicyTests {
 			assertThat(policy.shouldRetry(new Throwable())).isTrue();
 			assertThat(policy.shouldRetry(new AssertionError())).isTrue();
 
-			assertToString(policy, "excludes=[java.io.IOException], ", 1000, 0, 1, Long.MAX_VALUE, Long.MAX_VALUE, 3);
+			assertToString(policy, "excludes=[java.io.IOException], ", 1000, 0, 1.0, Long.MAX_VALUE, 3);
+		}
+
+		@Test  // gh-37596
+		void includesAndExcludesAreNotChangedByBuilderAfterBuild() {
+			var builder = RetryPolicy.builder().includes(IOException.class);
+			var policy = builder.build();
+
+			builder.includes(IllegalArgumentException.class).excludes(FileNotFoundException.class);
+
+			assertThat(policy.shouldRetry(new IOException())).isTrue();
+			assertThat(policy.shouldRetry(new FileNotFoundException())).isTrue();
+			assertThat(policy.shouldRetry(new IllegalArgumentException())).isFalse();
+			assertToString(policy, "includes=[java.io.IOException], ", 1000, 0, 1.0, Long.MAX_VALUE, 3);
+
+			var newPolicy = builder.build();
+			assertThat(newPolicy.shouldRetry(new IOException())).isTrue();
+			assertThat(newPolicy.shouldRetry(new FileNotFoundException())).isFalse();
+			assertThat(newPolicy.shouldRetry(new IllegalArgumentException())).isTrue();
+			assertToString(newPolicy, """
+					includes=[java.io.IOException, java.lang.IllegalArgumentException], \
+					excludes=[java.io.FileNotFoundException], \
+					""", 1000, 0, 1.0, Long.MAX_VALUE, 3);
 		}
 
 		@Test
@@ -371,8 +344,7 @@ class RetryPolicyTests {
 					.asInstanceOf(type(ExponentialBackOff.class))
 					.satisfies(hasDefaultMaxAttemptsAndDelay());
 
-			assertToString(policy, "predicate=NumberFormatExceptionMatcher, ",
-					1000, 0, 1, Long.MAX_VALUE, Long.MAX_VALUE, 3);
+			assertToString(policy, "predicate=NumberFormatExceptionMatcher, ", 1000, 0, 1.0, Long.MAX_VALUE, 3);
 		}
 
 		@Test
@@ -401,17 +373,28 @@ class RetryPolicyTests {
 
 
 		private static void assertToString(RetryPolicy policy, long initialInterval, long jitter,
-				double multiplier, long maxInterval, long maxElapsedTime, int maxAttempts) {
+				double multiplier, long maxInterval, int maxAttempts) {
 
-			assertToString(policy, "", initialInterval, jitter, multiplier, maxInterval, maxElapsedTime, maxAttempts);
+			assertToString(policy, "", initialInterval, jitter, multiplier, maxInterval, maxAttempts);
 		}
 
 		private static void assertToString(RetryPolicy policy, String filters, long initialInterval, long jitter,
-				double multiplier, long maxInterval, long maxElapsedTime, int maxAttempts) {
+				double multiplier, long maxInterval, int maxAttempts) {
+
+			assertToString(policy, filters, Duration.ZERO, initialInterval, jitter, multiplier, maxInterval, maxAttempts);
+		}
+
+		private static void assertToString(RetryPolicy policy, String filters, Duration timeout,
+				long initialInterval, long jitter, double multiplier, long maxInterval, int maxAttempts) {
+
+			String timeoutText = (!timeout.isZero() ? "timeout=" + timeout + ", " : "");
 
 			assertThat(policy).asString()
 				.isEqualTo("""
-						DefaultRetryPolicy[%sbackOff=ExponentialBackOff[\
+						DefaultRetryPolicy[\
+						%s\
+						%s\
+						backOff=ExponentialBackOff[\
 						initialInterval=%d, \
 						jitter=%d, \
 						multiplier=%s, \
@@ -419,7 +402,7 @@ class RetryPolicyTests {
 						maxElapsedTime=%d, \
 						maxAttempts=%d\
 						]]""",
-						filters, initialInterval, jitter, multiplier, maxInterval, maxElapsedTime, maxAttempts);
+						filters, timeoutText, initialInterval, jitter, multiplier, maxInterval, Long.MAX_VALUE, maxAttempts);
 		}
 
 		@SafeVarargs

@@ -1,22 +1,12 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.accept;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -24,17 +14,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Unit tests for {@link DefaultApiVersionStrategy}.
  * @author Rossen Stoyanchev
  */
-public class DefaultApiVersionStrategiesTests {
+class DefaultApiVersionStrategiesTests {
 
 	private static final SemanticApiVersionParser parser = new SemanticApiVersionParser();
-
-	private final MockHttpServletRequest request = new MockHttpServletRequest();
 
 
 	@Test
@@ -45,16 +34,30 @@ public class DefaultApiVersionStrategiesTests {
 	}
 
 	@Test
+	void missingRequiredVersion() {
+		assertThatThrownBy(() -> testValidate(null, apiVersionStrategy()))
+				.isInstanceOf(MissingApiVersionException.class)
+				.hasMessage("400 BAD_REQUEST \"API version is required.\"");
+	}
+
+	@Test
 	void validateSupportedVersion() {
 		String version = "1.2";
 		DefaultApiVersionStrategy strategy = apiVersionStrategy();
 		strategy.addSupportedVersion(version);
-		validateVersion(version, strategy);
+		testValidate(version, strategy);
 	}
 
 	@Test
-	void rejectUnsupportedVersion() {
-		assertThatThrownBy(() -> validateVersion("1.2", apiVersionStrategy()))
+	void validateSupportedVersionForDefaultVersion() {
+		String defaultVersion = "1.2";
+		DefaultApiVersionStrategy strategy = apiVersionStrategy(defaultVersion);
+		testValidate(defaultVersion, strategy);
+	}
+
+	@Test
+	void validateUnsupportedVersion() {
+		assertThatThrownBy(() -> testValidate("1.2", apiVersionStrategy()))
 				.isInstanceOf(InvalidApiVersionException.class)
 				.hasMessage("400 BAD_REQUEST \"Invalid API version: '1.2.0'.\"");
 	}
@@ -62,9 +65,9 @@ public class DefaultApiVersionStrategiesTests {
 	@Test
 	void validateDetectedVersion() {
 		String version = "1.2";
-		DefaultApiVersionStrategy strategy = apiVersionStrategy(null, true);
+		DefaultApiVersionStrategy strategy = apiVersionStrategy(null, true, null);
 		strategy.addMappedVersion(version);
-		validateVersion(version, strategy);
+		testValidate(version, strategy);
 	}
 
 	@Test
@@ -72,34 +75,54 @@ public class DefaultApiVersionStrategiesTests {
 		String version = "1.2";
 		DefaultApiVersionStrategy strategy = apiVersionStrategy();
 		strategy.addMappedVersion(version);
-		assertThatThrownBy(() -> validateVersion(version, strategy)).isInstanceOf(InvalidApiVersionException.class);
+		assertThatThrownBy(() -> testValidate(version, strategy)).isInstanceOf(InvalidApiVersionException.class);
 	}
 
 	@Test
-	void missingRequiredVersion() {
-		assertThatThrownBy(() -> validateVersion(null, apiVersionStrategy()))
-				.isInstanceOf(MissingApiVersionException.class)
-				.hasMessage("400 BAD_REQUEST \"API version is required.\"");
+	void validateSupportedWithPredicate() {
+		SemanticApiVersionParser.Version parsedVersion = parser.parseVersion("1.2");
+		testValidate("1.2", apiVersionStrategy(null, false, version -> version.equals(parsedVersion)));
+	}
+
+	@Test
+	void validateUnsupportedWithPredicate() {
+		DefaultApiVersionStrategy strategy = apiVersionStrategy(null, false, version -> version.equals("1.2"));
+		assertThatThrownBy(() -> testValidate("1.2", strategy)).isInstanceOf(InvalidApiVersionException.class);
+	}
+
+	@Test
+	void versionRequiredAndDefaultVersionSet() {
+		assertThatIllegalArgumentException()
+				.isThrownBy(() ->
+						new DefaultApiVersionStrategy(
+								List.of(request -> request.getParameter("api-version")), new SemanticApiVersionParser(),
+								true, "1.2", true, version -> true, null))
+				.withMessage("versionRequired cannot be set to true if a defaultVersion is also configured");
 	}
 
 	private static DefaultApiVersionStrategy apiVersionStrategy() {
-		return apiVersionStrategy(null, false);
+		return apiVersionStrategy(null, false, null);
 	}
 
 	private static DefaultApiVersionStrategy apiVersionStrategy(@Nullable String defaultVersion) {
-		return apiVersionStrategy(defaultVersion, false);
+		return apiVersionStrategy(defaultVersion, false, null);
 	}
 
 	private static DefaultApiVersionStrategy apiVersionStrategy(
-			@Nullable String defaultVersion, boolean detectSupportedVersions) {
+			@Nullable String defaultVersion, boolean detectSupportedVersions,
+			@Nullable Predicate<Comparable<?>> supportedVersionPredicate) {
 
 		return new DefaultApiVersionStrategy(
-				List.of(request -> request.getParameter("api-version")),
-				new SemanticApiVersionParser(), true, defaultVersion, detectSupportedVersions, null);
+				List.of(request -> request.getParameter("api-version")), new SemanticApiVersionParser(),
+				null, defaultVersion, detectSupportedVersions, supportedVersionPredicate, null);
 	}
 
-	private void validateVersion(@Nullable String version, DefaultApiVersionStrategy strategy) {
-		strategy.validateVersion(version != null ? parser.parseVersion(version) : null, request);
+	private void testValidate(@Nullable String version, DefaultApiVersionStrategy strategy) {
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		if (version != null) {
+			request.setParameter("api-version", version);
+		}
+		strategy.resolveParseAndValidateVersion(request);
 	}
 
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.messaging.simp;
@@ -87,7 +76,7 @@ class SimpMessagingTemplateTests {
 	}
 
 	@Test // gh-23836
-	public void convertAndSendToUserWithInvalidSequence() {
+	void convertAndSendToUserWithInvalidSequence() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				this.messagingTemplate.convertAndSendToUser("joe%2F", "/queue/foo", "data"));
 	}
@@ -163,8 +152,7 @@ class SimpMessagingTemplateTests {
 	void processHeadersToSend() {
 		Map<String, Object> map = this.messagingTemplate.processHeadersToSend(null);
 
-		assertThat(map).isNotNull();
-		assertThat(MessageHeaders.class.isAssignableFrom(map.getClass())).as("Actual: " + map.getClass()).isTrue();
+		assertThat(map).isInstanceOf(MessageHeaders.class);
 
 		SimpMessageHeaderAccessor headerAccessor =
 				MessageHeaderAccessor.getAccessor((MessageHeaders) map, SimpMessageHeaderAccessor.class);

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.transaction.annotation;
@@ -60,14 +49,14 @@ import org.springframework.util.CollectionUtils;
 public class AnnotationTransactionAttributeSource extends AbstractFallbackTransactionAttributeSource
 		implements Serializable {
 
-	private static final boolean jtaPresent;
+	private static final boolean JTA_PRESENT;
 
-	private static final boolean ejb3Present;
+	private static final boolean EJB_3_PRESENT;
 
 	static {
 		ClassLoader classLoader = AnnotationTransactionAttributeSource.class.getClassLoader();
-		jtaPresent = ClassUtils.isPresent("jakarta.transaction.Transactional", classLoader);
-		ejb3Present = ClassUtils.isPresent("jakarta.ejb.TransactionAttribute", classLoader);
+		JTA_PRESENT = ClassUtils.isPresent("jakarta.transaction.Transactional", classLoader);
+		EJB_3_PRESENT = ClassUtils.isPresent("jakarta.ejb.TransactionAttribute", classLoader);
 	}
 
 	private final Set<TransactionAnnotationParser> annotationParsers;
@@ -83,13 +72,13 @@ public class AnnotationTransactionAttributeSource extends AbstractFallbackTransa
 	 * or the EJB3 {@link jakarta.ejb.TransactionAttribute} annotation.
 	 */
 	public AnnotationTransactionAttributeSource() {
-		if (jtaPresent || ejb3Present) {
+		if (JTA_PRESENT || EJB_3_PRESENT) {
 			this.annotationParsers = CollectionUtils.newLinkedHashSet(3);
 			this.annotationParsers.add(new SpringTransactionAnnotationParser());
-			if (jtaPresent) {
+			if (JTA_PRESENT) {
 				this.annotationParsers.add(new JtaTransactionAnnotationParser());
 			}
-			if (ejb3Present) {
+			if (EJB_3_PRESENT) {
 				this.annotationParsers.add(new Ejb3TransactionAnnotationParser());
 			}
 		}

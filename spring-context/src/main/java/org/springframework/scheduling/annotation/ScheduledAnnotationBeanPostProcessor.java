@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.scheduling.annotation;
@@ -25,12 +14,14 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import io.micrometer.observation.ObservationRegistry;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
@@ -102,6 +93,7 @@ import org.springframework.util.StringValueResolver;
  * @author Victor Brown
  * @author Sam Brannen
  * @author Simon Baslé
+ * @author Yanming Zhou
  * @since 3.0
  * @see Scheduled
  * @see EnableScheduling
@@ -127,7 +119,7 @@ public class ScheduledAnnotationBeanPostProcessor
 	/**
 	 * Reactive Streams API present on the classpath?
 	 */
-	private static final boolean reactiveStreamsPresent = ClassUtils.isPresent(
+	private static final boolean REACTIVE_STREAMS_PRESENT = ClassUtils.isPresent(
 			"org.reactivestreams.Publisher", ScheduledAnnotationBeanPostProcessor.class.getClassLoader());
 
 	protected final Log logger = LogFactory.getLog(getClass());
@@ -317,24 +309,21 @@ public class ScheduledAnnotationBeanPostProcessor
 	}
 
 	/**
-	 * Process the given {@code @Scheduled} method declaration on the given bean,
-	 * attempting to distinguish {@linkplain #processScheduledAsync(Scheduled, Method, Object)
-	 * reactive} methods from {@linkplain #processScheduledSync(Scheduled, Method, Object)
-	 * synchronous} methods.
+	 * Process the given {@code @Scheduled} method declaration on the given bean.
 	 * @param scheduled the {@code @Scheduled} annotation
 	 * @param method the method that the annotation has been declared on
 	 * @param bean the target bean instance
-	 * @see #processScheduledSync(Scheduled, Method, Object)
-	 * @see #processScheduledAsync(Scheduled, Method, Object)
 	 */
 	protected void processScheduled(Scheduled scheduled, Method method, Object bean) {
+		Object key = AopProxyUtils.ultimateSingletonTarget(bean);
+
 		// Is the method a Kotlin suspending function? Throws if true and the reactor bridge isn't on the classpath.
 		// Does the method return a reactive type? Throws if true and it isn't a deferred Publisher type.
-		if (reactiveStreamsPresent && ScheduledAnnotationReactiveSupport.isReactive(method)) {
-			processScheduledAsync(scheduled, method, bean);
+		if (REACTIVE_STREAMS_PRESENT && ScheduledAnnotationReactiveSupport.isReactive(method)) {
+			processScheduledAsync(scheduled, method, bean, key);
 			return;
 		}
-		processScheduledSync(scheduled, method, bean);
+		processScheduledSync(scheduled, method, bean, key);
 	}
 
 	/**
@@ -345,8 +334,9 @@ public class ScheduledAnnotationBeanPostProcessor
 	 * @param scheduled the {@code @Scheduled} annotation
 	 * @param method the method that the annotation has been declared on
 	 * @param bean the target bean instance
+	 * @param key a cache key for the target bean instance
 	 */
-	private void processScheduledSync(Scheduled scheduled, Method method, Object bean) {
+	private void processScheduledSync(Scheduled scheduled, Method method, Object bean, Object key) {
 		Runnable task;
 		try {
 			task = createRunnable(bean, method, scheduled.scheduler());
@@ -355,7 +345,8 @@ public class ScheduledAnnotationBeanPostProcessor
 			throw new IllegalStateException("Could not create recurring task for @Scheduled method '" +
 					method.getName() + "': " + ex.getMessage());
 		}
-		processScheduledTask(scheduled, task, method, bean);
+
+		processScheduledTask(scheduled, task, method, key);
 	}
 
 	/**
@@ -370,33 +361,35 @@ public class ScheduledAnnotationBeanPostProcessor
 	 * @param method the method that the annotation has been declared on, which
 	 * must either return a Publisher-adaptable type or be a Kotlin suspending function
 	 * @param bean the target bean instance
+	 * @param key a cache key for the target bean (potentially the raw singleton target)
 	 * @see ScheduledAnnotationReactiveSupport
 	 */
-	private void processScheduledAsync(Scheduled scheduled, Method method, Object bean) {
+	private void processScheduledAsync(Scheduled scheduled, Method method, Object bean, Object key) {
 		Runnable task;
 		try {
 			task = ScheduledAnnotationReactiveSupport.createSubscriptionRunnable(method, bean, scheduled,
-					this.registrar::getObservationRegistry,
-					this.reactiveSubscriptions.computeIfAbsent(bean, k -> new CopyOnWriteArrayList<>()));
+					this::resolveObservationRegistry,
+					this.reactiveSubscriptions.computeIfAbsent(key, k -> new CopyOnWriteArrayList<>()));
 		}
 		catch (IllegalArgumentException ex) {
 			throw new IllegalStateException("Could not create recurring task for @Scheduled method '" +
 					method.getName() + "': " + ex.getMessage());
 		}
-		processScheduledTask(scheduled, task, method, bean);
+
+		processScheduledTask(scheduled, task, method, key);
 	}
 
 	/**
 	 * Parse the {@code Scheduled} annotation and schedule the provided {@code Runnable}
 	 * accordingly. The Runnable can represent either a synchronous method invocation
-	 * (see {@link #processScheduledSync(Scheduled, Method, Object)}) or an asynchronous
-	 * one (see {@link #processScheduledAsync(Scheduled, Method, Object)}).
+	 * (see {@link #processScheduledSync}) or an asynchronous one (see
+	 * {@link #processScheduledAsync}).
 	 * @param scheduled the {@code @Scheduled} annotation
 	 * @param runnable the runnable to be scheduled
 	 * @param method the method that the annotation has been declared on
-	 * @param bean the target bean instance
+	 * @param key a cache key for the target bean (potentially the raw singleton target)
 	 */
-	private void processScheduledTask(Scheduled scheduled, Runnable runnable, Method method, Object bean) {
+	private void processScheduledTask(Scheduled scheduled, Runnable runnable, Method method, Object key) {
 		try {
 			boolean processedSchedule = false;
 			String errorMessage = "Exactly one of the 'cron', 'fixedDelay' or 'fixedRate' attributes is required";
@@ -441,7 +434,8 @@ public class ScheduledAnnotationBeanPostProcessor
 						else {
 							trigger = new CronTrigger(cron);
 						}
-						tasks.add(this.registrar.scheduleCronTask(new CronTask(runnable, trigger)));
+						tasks.add(Objects.requireNonNull(
+								this.registrar.scheduleCronTask(new CronTask(runnable, trigger))));
 					}
 				}
 			}
@@ -454,7 +448,8 @@ public class ScheduledAnnotationBeanPostProcessor
 			if (!fixedDelay.isNegative()) {
 				Assert.isTrue(!processedSchedule, errorMessage);
 				processedSchedule = true;
-				tasks.add(this.registrar.scheduleFixedDelayTask(new FixedDelayTask(runnable, fixedDelay, delayToUse)));
+				tasks.add(Objects.requireNonNull(
+						this.registrar.scheduleFixedDelayTask(new FixedDelayTask(runnable, fixedDelay, delayToUse))));
 			}
 			String fixedDelayString = scheduled.fixedDelayString();
 			if (StringUtils.hasText(fixedDelayString)) {
@@ -471,7 +466,8 @@ public class ScheduledAnnotationBeanPostProcessor
 						throw new IllegalArgumentException(
 								"Invalid fixedDelayString value \"" + fixedDelayString + "\"; " + ex);
 					}
-					tasks.add(this.registrar.scheduleFixedDelayTask(new FixedDelayTask(runnable, fixedDelay, delayToUse)));
+					tasks.add(Objects.requireNonNull(
+							this.registrar.scheduleFixedDelayTask(new FixedDelayTask(runnable, fixedDelay, delayToUse))));
 				}
 			}
 
@@ -480,7 +476,8 @@ public class ScheduledAnnotationBeanPostProcessor
 			if (!fixedRate.isNegative()) {
 				Assert.isTrue(!processedSchedule, errorMessage);
 				processedSchedule = true;
-				tasks.add(this.registrar.scheduleFixedRateTask(new FixedRateTask(runnable, fixedRate, delayToUse)));
+				tasks.add(Objects.requireNonNull(
+						this.registrar.scheduleFixedRateTask(new FixedRateTask(runnable, fixedRate, delayToUse))));
 			}
 			String fixedRateString = scheduled.fixedRateString();
 			if (StringUtils.hasText(fixedRateString)) {
@@ -497,7 +494,8 @@ public class ScheduledAnnotationBeanPostProcessor
 						throw new IllegalArgumentException(
 								"Invalid fixedRateString value \"" + fixedRateString + "\"; " + ex);
 					}
-					tasks.add(this.registrar.scheduleFixedRateTask(new FixedRateTask(runnable, fixedRate, delayToUse)));
+					tasks.add(Objects.requireNonNull(
+							this.registrar.scheduleFixedRateTask(new FixedRateTask(runnable, fixedRate, delayToUse))));
 				}
 			}
 
@@ -505,12 +503,13 @@ public class ScheduledAnnotationBeanPostProcessor
 				if (initialDelay.isNegative()) {
 					throw new IllegalArgumentException("One-time task only supported with specified initial delay");
 				}
-				tasks.add(this.registrar.scheduleOneTimeTask(new OneTimeTask(runnable, delayToUse)));
+				tasks.add(Objects.requireNonNull(
+						this.registrar.scheduleOneTimeTask(new OneTimeTask(runnable, delayToUse))));
 			}
 
 			// Finally register the scheduled tasks
 			synchronized (this.scheduledTasks) {
-				Set<ScheduledTask> regTasks = this.scheduledTasks.computeIfAbsent(bean, key -> new LinkedHashSet<>(4));
+				Set<ScheduledTask> regTasks = this.scheduledTasks.computeIfAbsent(key, k -> new LinkedHashSet<>(4));
 				regTasks.addAll(tasks);
 			}
 		}
@@ -536,7 +535,7 @@ public class ScheduledAnnotationBeanPostProcessor
 		}
 		Assert.isTrue(method.getParameterCount() == 0, "Only no-arg methods may be annotated with @Scheduled");
 		Method invocableMethod = AopUtils.selectInvocableMethod(method, target.getClass());
-		return new ScheduledMethodRunnable(target, invocableMethod, qualifier, this.registrar::getObservationRegistry);
+		return new ScheduledMethodRunnable(target, invocableMethod, qualifier, this::resolveObservationRegistry);
 	}
 
 	/**
@@ -550,21 +549,6 @@ public class ScheduledAnnotationBeanPostProcessor
 	@Deprecated(since = "6.1")
 	protected @Nullable Runnable createRunnable(Object target, Method method) {
 		return null;
-	}
-
-	private static Duration toDuration(long value, TimeUnit timeUnit) {
-		try {
-			return Duration.of(value, timeUnit.toChronoUnit());
-		}
-		catch (Exception ex) {
-			throw new IllegalArgumentException(
-					"Unsupported unit " + timeUnit + " for value \"" + value + "\": " + ex.getMessage());
-		}
-	}
-
-	private static Duration toDuration(String value, TimeUnit timeUnit) {
-		DurationFormat.Unit unit = DurationFormat.Unit.fromChronoUnit(timeUnit.toChronoUnit());
-		return DurationFormatterUtils.detectAndParse(value, unit); // interpreting as long as fallback already
 	}
 
 	/**
@@ -598,6 +582,10 @@ public class ScheduledAnnotationBeanPostProcessor
 		synchronized (this.scheduledTasks) {
 			return (this.scheduledTasks.containsKey(bean) || this.reactiveSubscriptions.containsKey(bean));
 		}
+	}
+
+	private ObservationRegistry resolveObservationRegistry() {
+		return Objects.requireNonNullElse(this.registrar.getObservationRegistry(), ObservationRegistry.NOOP);
 	}
 
 	private void cancelScheduledTasks(Object bean) {
@@ -667,6 +655,16 @@ public class ScheduledAnnotationBeanPostProcessor
 				this.manualCancellationOnContextClose.clear();
 			}
 		}
+	}
+
+
+	private static Duration toDuration(long value, TimeUnit timeUnit) {
+		return Duration.of(value, timeUnit.toChronoUnit());
+	}
+
+	private static Duration toDuration(String value, TimeUnit timeUnit) {
+		DurationFormat.Unit unit = DurationFormat.Unit.fromChronoUnit(timeUnit.toChronoUnit());
+		return DurationFormatterUtils.detectAndParse(value, unit);
 	}
 
 }

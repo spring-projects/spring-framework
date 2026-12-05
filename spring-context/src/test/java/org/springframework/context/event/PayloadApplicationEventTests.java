@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.context.event;
@@ -71,7 +60,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testEventClassWithPayloadType() {
+	void eventClassWithPayloadType() {
 		ConfigurableApplicationContext ac = new AnnotationConfigApplicationContext(NumberHolderListener.class);
 
 		PayloadApplicationEvent<NumberHolder<Integer>> event = new PayloadApplicationEvent<>(this,
@@ -83,7 +72,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testEventClassWithPayloadTypeOnParentContext() {
+	void eventClassWithPayloadTypeOnParentContext() {
 		ConfigurableApplicationContext parent = new AnnotationConfigApplicationContext(NumberHolderListener.class);
 		ConfigurableApplicationContext ac = new GenericApplicationContext(parent);
 		ac.refresh();
@@ -98,7 +87,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testPayloadObjectWithPayloadType() {
+	void payloadObjectWithPayloadType() {
 		final NumberHolder<Integer> payload = new NumberHolder<>(42);
 
 		AnnotationConfigApplicationContext ac = new AnnotationConfigApplicationContext(NumberHolderListener.class) {
@@ -116,7 +105,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testPayloadObjectWithPayloadTypeOnParentContext() {
+	void payloadObjectWithPayloadTypeOnParentContext() {
 		final NumberHolder<Integer> payload = new NumberHolder<>(42);
 
 		ConfigurableApplicationContext parent = new AnnotationConfigApplicationContext(NumberHolderListener.class);
@@ -137,7 +126,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testEventClassWithInterface() {
+	void eventClassWithInterface() {
 		ConfigurableApplicationContext ac = new AnnotationConfigApplicationContext(AuditableListener.class);
 
 		AuditablePayloadEvent<String> event = new AuditablePayloadEvent<>(this, "xyz");
@@ -148,7 +137,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testEventClassWithInterfaceOnParentContext() {
+	void eventClassWithInterfaceOnParentContext() {
 		ConfigurableApplicationContext parent = new AnnotationConfigApplicationContext(AuditableListener.class);
 		ConfigurableApplicationContext ac = new GenericApplicationContext(parent);
 		ac.refresh();
@@ -162,7 +151,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testProgrammaticEventListener() {
+	void programmaticEventListener() {
 		List<Auditable> events = new ArrayList<>();
 		ApplicationListener<AuditablePayloadEvent<String>> listener = events::add;
 		ApplicationListener<AuditablePayloadEvent<Integer>> mismatch = (PayloadApplicationEvent::getPayload);
@@ -180,7 +169,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testProgrammaticEventListenerOnParentContext() {
+	void programmaticEventListenerOnParentContext() {
 		List<Auditable> events = new ArrayList<>();
 		ApplicationListener<AuditablePayloadEvent<String>> listener = events::add;
 		ApplicationListener<AuditablePayloadEvent<Integer>> mismatch = (PayloadApplicationEvent::getPayload);
@@ -201,7 +190,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testProgrammaticPayloadListener() {
+	void programmaticPayloadListener() {
 		List<String> events = new ArrayList<>();
 		ApplicationListener<PayloadApplicationEvent<String>> listener = ApplicationListener.forPayload(events::add);
 		ApplicationListener<PayloadApplicationEvent<Integer>> mismatch = ApplicationListener.forPayload(Integer::intValue);
@@ -219,7 +208,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testProgrammaticPayloadListenerOnParentContext() {
+	void programmaticPayloadListenerOnParentContext() {
 		List<String> events = new ArrayList<>();
 		ApplicationListener<PayloadApplicationEvent<String>> listener = ApplicationListener.forPayload(events::add);
 		ApplicationListener<PayloadApplicationEvent<Integer>> mismatch = ApplicationListener.forPayload(Integer::intValue);
@@ -240,7 +229,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testPlainPayloadListener() {
+	void plainPayloadListener() {
 		ConfigurableApplicationContext ac = new AnnotationConfigApplicationContext(PlainPayloadListener.class);
 
 		String payload = "xyz";
@@ -251,7 +240,7 @@ class PayloadApplicationEventTests {
 
 	@Test
 	@SuppressWarnings("resource")
-	void testPlainPayloadListenerOnParentContext() {
+	void plainPayloadListenerOnParentContext() {
 		ConfigurableApplicationContext parent = new AnnotationConfigApplicationContext(PlainPayloadListener.class);
 		ConfigurableApplicationContext ac = new GenericApplicationContext(parent);
 		ac.refresh();

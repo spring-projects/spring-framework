@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.util;
@@ -267,7 +256,31 @@ class UriComponentsBuilderTests {
 	@EnumSource
 	void fromUriStringInvalidIPv6Host(ParserType parserType) {
 		assertThatIllegalArgumentException().isThrownBy(() ->
-				UriComponentsBuilder.fromUriString("http://[1abc:2abc:3abc::5ABC:6abc:8080/resource", parserType));
+				UriComponentsBuilder.fromUriString("https://[1abc:2abc:3abc::5ABC:6abc:8080/resource", parserType));
+
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://[1abc:2abc:3abc::5ABC:6abc]resource", parserType));
+	}
+
+	@ParameterizedTest // gh-36759
+	@EnumSource
+	void fromUriStringRelativeUriWithFragment(ParserType parserType) {
+		UriComponents result = UriComponentsBuilder.fromUriString("path2#foo", parserType).build();
+		assertThat(result.getScheme()).isNull();
+		assertThat(result.getHost()).isNull();
+		assertThat(result.getPath()).isEqualTo("path2");
+		assertThat(result.getFragment()).isEqualTo("foo");
+		assertThat(result.toUriString()).isEqualTo("path2#foo");
+	}
+
+	@ParameterizedTest // gh-36759
+	@EnumSource
+	void fromUriStringRelativeUriWithEmptyFragment(ParserType parserType) {
+		UriComponents result = UriComponentsBuilder.fromUriString("path2#", parserType).build();
+		assertThat(result.getScheme()).isNull();
+		assertThat(result.getHost()).isNull();
+		assertThat(result.getPath()).isEqualTo("path2");
+		assertThat(result.getFragment()).isNull();
 	}
 
 	@ParameterizedTest // see SPR-11970
@@ -475,6 +488,22 @@ class UriComponentsBuilderTests {
 		result = builder.build();
 
 		assertThat(result.toUriString()).isEqualTo("https://www.ietf.org");
+	}
+
+	@ParameterizedTest
+	@EnumSource
+	void query(ParserType parserType) {
+		String url = "https://example.com/foo?foo=bar";
+		UriComponents uric = UriComponentsBuilder.fromUriString(url, parserType).query("baz=qux").build();
+		assertThat(uric.getQueryParams()).isEqualTo(Map.of("foo", List.of("bar"), "baz", List.of("qux")));
+	}
+
+	@ParameterizedTest
+	@EnumSource // gh-35628
+	void queryWithNull(ParserType parserType) {
+		String url = "https://example.com/foo?foo=bar";
+		UriComponents uric = UriComponentsBuilder.fromUriString(url, parserType).query(null).build();
+		assertThat(uric.getQueryParams()).isEqualTo(Map.of("foo", List.of("bar")));
 	}
 
 	@ParameterizedTest
@@ -759,7 +788,7 @@ class UriComponentsBuilderTests {
 	}
 
 	@Test  // gh-25243
-	void testCloneAndMerge() {
+	void cloneAndMerge() {
 		UriComponentsBuilder builder1 = UriComponentsBuilder.newInstance();
 		builder1.scheme("http").host("e1.com").path("/p1").pathSegment("ps1").queryParam("q1", "x").fragment("f1").encode();
 
@@ -784,7 +813,7 @@ class UriComponentsBuilderTests {
 	}
 
 	@Test  // gh-24772
-	void testDeepClone() {
+	void deepClone() {
 		HashMap<String, Object> vars = new HashMap<>();
 		vars.put("ps1", "foo");
 		vars.put("ps2", "bar");
@@ -897,11 +926,17 @@ class UriComponentsBuilderTests {
 	@ParameterizedTest
 	@EnumSource
 	void verifyInvalidPort(ParserType parserType) {
-		String url = "http://localhost:XXX/path";
-		assertThatIllegalArgumentException()
-				.isThrownBy(() -> UriComponentsBuilder.fromUriString(url, parserType).build().toUri());
-		assertThatIllegalArgumentException()
-				.isThrownBy(() -> UriComponentsBuilder.fromUriString(url, parserType).build().toUri());
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("http://localhost:XXX/path", parserType).build().toUri());
+	}
+
+	@ParameterizedTest // gh-37117
+	@EnumSource
+	void verifyEmptyPort(ParserType parserType) {
+		URI uri = UriComponentsBuilder.fromUriString("http://localhost:/path", parserType).build().toUri();
+		assertThat(uri.getHost()).isEqualTo("localhost");
+		assertThat(uri.getPort()).isEqualTo(-1);
+		assertThat(uri.getPath()).isEqualTo("/path");
 	}
 
 	@ParameterizedTest // gh-27039
@@ -912,6 +947,15 @@ class UriComponentsBuilderTests {
 				.buildAndExpand(7777, "test")
 				.toUri();
 		assertThat(uri.toString()).isEqualTo("ws://localhost:7777/test");
+	}
+
+	@ParameterizedTest // gh-36029
+	@EnumSource
+	void singleCharFragment(ParserType parserType) {
+		URI uri = UriComponentsBuilder
+				.fromUriString("https://localhost/resource#a", parserType)
+				.build().toUri();
+		assertThat(uri.toString()).isEqualTo("https://localhost/resource#a");
 	}
 
 }

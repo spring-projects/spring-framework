@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.annotation;
@@ -24,11 +13,14 @@ import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.core.OverridingClassLoader;
+import org.springframework.core.annotation.MergedAnnotation.Adapt;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.ReflectionUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.InstanceOfAssertFactories.throwable;
 
 /**
  * Tests that trigger annotation introspection failures and ensure that they are
@@ -82,6 +74,38 @@ class AnnotationIntrospectionFailureTests {
 		assertThat(annotations.get(metaAnnotationClass).isPresent()).isFalse();
 		assertThat(annotations.isPresent(metaAnnotationClass)).isFalse();
 		assertThat(annotations.isPresent(annotationClass)).isFalse();
+	}
+
+	@Test  // gh-36586
+	void filteredTypeInAnnotationAttributeDoesNotThrowWhenCallingAsAnnotationAttributes() throws Exception {
+		FilteringClassLoader classLoader = new FilteringClassLoader(getClass().getClassLoader());
+		Class<?> withAnnotation = ClassUtils.forName(WithExampleAnnotation.class.getName(), classLoader);
+		Annotation annotation = withAnnotation.getAnnotations()[0];
+		MergedAnnotation<?> mergedAnnotation = MergedAnnotation.from(null, annotation);
+
+		// 0) Sanity check MergedAnnotation.getClass() behavior.
+		assertThatExceptionOfType(TypeNotPresentException.class)
+				.isThrownBy(() -> mergedAnnotation.getClass("value"))
+				.withCauseInstanceOf(ClassNotFoundException.class);
+
+		AnnotationAttributes attributes = mergedAnnotation.asAnnotationAttributes(Adapt.values(false, true));
+
+		// 1) Attribute should be present, even though its value is an exception.
+		assertThat(attributes).containsKey("value");
+		assertThat(attributes.get("value")).asInstanceOf(throwable(TypeNotPresentException.class))
+				.hasMessageContaining(FilteredType.class.getName())
+				.hasCauseInstanceOf(ClassNotFoundException.class);
+
+		// 2) Accessing the attribute via AnnotationAttributes.getClass() should throw an
+		// IllegalArgumentException with the TypeNotPresentException as its cause.
+		assertThatIllegalArgumentException()
+				.isThrownBy(() -> attributes.getClass("value"))
+				.withMessageMatching("""
+						Attribute 'value' for annotation \\[.+?\\] was not resolvable \
+						due to exception \\[.+?TypeNotPresentException.+?\\]""")
+				.havingCause()
+						.isExactlyInstanceOf(TypeNotPresentException.class)
+						.withMessageContaining(FilteredType.class.getName());
 	}
 
 

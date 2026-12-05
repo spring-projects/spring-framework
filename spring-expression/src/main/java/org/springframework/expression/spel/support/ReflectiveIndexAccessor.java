@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel.support;
@@ -45,7 +34,7 @@ import org.springframework.util.ReflectionUtils;
  *
  * <p>{@code ReflectiveIndexAccessor} also implements {@link CompilableIndexAccessor}
  * in order to support compilation to bytecode for read access. Note, however,
- * that the configured read-method must be invokable via a public class or public
+ * that the configured read-method must be invocable via a public class or public
  * interface for compilation to succeed.
  *
  * <h3>Example</h3>
@@ -156,7 +145,8 @@ public class ReflectiveIndexAccessor implements CompilableIndexAccessor {
 		}
 		catch (Exception ex) {
 			throw new IllegalArgumentException("Failed to find public read-method '%s(%s)' in class '%s'."
-					.formatted(readMethodName, getName(indexType), getName(targetType)));
+					.formatted(readMethodName, ClassUtils.getCanonicalName(indexType),
+							ClassUtils.getCanonicalName(targetType)));
 		}
 
 		this.readMethodToInvoke = ClassUtils.getPubliclyAccessibleMethodIfPossible(this.readMethod, targetType);
@@ -170,8 +160,9 @@ public class ReflectiveIndexAccessor implements CompilableIndexAccessor {
 			}
 			catch (Exception ex) {
 				throw new IllegalArgumentException("Failed to find public write-method '%s(%s, %s)' in class '%s'."
-						.formatted(writeMethodName, getName(indexType), getName(indexedValueType),
-								getName(targetType)));
+						.formatted(writeMethodName, ClassUtils.getCanonicalName(indexType),
+								ClassUtils.getCanonicalName(indexedValueType),
+								ClassUtils.getCanonicalName(targetType)));
 			}
 			this.writeMethodToInvoke = ClassUtils.getPubliclyAccessibleMethodIfPossible(writeMethod, targetType);
 			ReflectionUtils.makeAccessible(this.writeMethodToInvoke);
@@ -269,12 +260,6 @@ public class ReflectiveIndexAccessor implements CompilableIndexAccessor {
 		boolean isInterface = publicDeclaringClass.isInterface();
 		int opcode = (isInterface ? INVOKEINTERFACE : INVOKEVIRTUAL);
 		mv.visitMethodInsn(opcode, classDesc, methodName, methodDescr, isInterface);
-	}
-
-
-	private static String getName(Class<?> clazz) {
-		String canonicalName = clazz.getCanonicalName();
-		return (canonicalName != null ? canonicalName : clazz.getName());
 	}
 
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.bean.override;
@@ -34,8 +23,10 @@ import org.springframework.aot.hint.annotation.Reflective;
  * fields, it is expected that the composed annotation is meta-annotated with
  * {@link Target @Target(ElementType.FIELD)}. However, certain bean override
  * annotations may be declared with an additional {@code ElementType.TYPE} target
- * for use at the type level, as is the case for {@code @MockitoBean} which can
- * be declared on a field, test class, or test interface.
+ * for use at the type level. Similarly, as of Spring Framework 7.1, certain bean
+ * override annotations may be declared with an additional {@code ElementType.PARAMETER}
+ * target for use on constructor parameters. For example, {@code @MockitoBean} can
+ * be declared on a field, constructor parameter, test class, or test interface.
  *
  * <p>For concrete examples of such composed annotations, see
  * {@link org.springframework.test.context.bean.override.convention.TestBean @TestBean},

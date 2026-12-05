@@ -1,23 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.io.buffer;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.util.ConcurrentModificationException;
 import java.util.Objects;
 import java.util.Queue;
@@ -72,7 +62,7 @@ final class SubscriberInputStream extends InputStream implements Subscriber<Data
 
 	private final Queue<DataBuffer> queue;
 
-	private final AtomicReference<Object> parkedThread = new AtomicReference<>();
+	private final AtomicReference<@Nullable Object> parkedThread = new AtomicReference<>();
 
 	private final AtomicInteger workAmount = new AtomicInteger();
 
@@ -169,7 +159,7 @@ final class SubscriberInputStream extends InputStream implements Subscriber<Data
 	}
 
 	int addWork() {
-		for (;;) {
+		while (true) {
 			int produced = this.workAmount.getPlain();
 
 			if (produced == Integer.MIN_VALUE) {
@@ -185,7 +175,7 @@ final class SubscriberInputStream extends InputStream implements Subscriber<Data
 	}
 
 	private void resume() {
-		if (this.parkedThread != READY) {
+		if (this.parkedThread.get() != READY) {
 			Object old = this.parkedThread.getAndSet(READY);
 			if (old != READY) {
 				LockSupport.unpark((Thread)old);
@@ -228,6 +218,9 @@ final class SubscriberInputStream extends InputStream implements Subscriber<Data
 			this.closed = true;
 			requiredSubscriber().cancel();
 			cleanAndFinalize();
+			if (ex instanceof IOException ioEx) {
+				throw ioEx;
+			}
 			throw Exceptions.propagate(ex);
 		}
 		finally {
@@ -251,7 +244,17 @@ final class SubscriberInputStream extends InputStream implements Subscriber<Data
 
 		try {
 			for (int j = 0; j < len;) {
-				DataBuffer next = getNextOrAwait();
+				DataBuffer next;
+				try {
+					next = getNextOrAwait();
+				}
+				catch (InterruptedIOException ex) {
+					if (j == 0) {
+						throw ex;
+					}
+					// return the bytes read so far, the interruption surfaces on the next call
+					return j;
+				}
 
 				if (next == DONE) {
 					cleanAndFinalize();
@@ -284,6 +287,9 @@ final class SubscriberInputStream extends InputStream implements Subscriber<Data
 			this.closed = true;
 			requiredSubscriber().cancel();
 			cleanAndFinalize();
+			if (ex instanceof IOException ioEx) {
+				throw ioEx;
+			}
 			throw Exceptions.propagate(ex);
 		}
 		finally {
@@ -291,13 +297,13 @@ final class SubscriberInputStream extends InputStream implements Subscriber<Data
 		}
 	}
 
-	private DataBuffer getNextOrAwait() {
+	private DataBuffer getNextOrAwait() throws InterruptedIOException {
 		if (this.available == null || this.available.readableByteCount() == 0) {
 			discard(this.available);
 			this.available = null;
 
 			int actualWorkAmount = this.workAmount.getAcquire();
-			for (;;) {
+			while (true) {
 				if (this.closed) {
 					return CLOSED;
 				}
@@ -332,7 +338,7 @@ final class SubscriberInputStream extends InputStream implements Subscriber<Data
 		discard(this.available);
 		this.available = null;
 
-		for (;;) {
+		while (true) {
 			int workAmount = this.workAmount.getPlain();
 			DataBuffer value;
 			while ((value = this.queue.poll()) != null) {
@@ -378,7 +384,7 @@ final class SubscriberInputStream extends InputStream implements Subscriber<Data
 		DataBufferUtils.release(buffer);
 	}
 
-	private void await() {
+	private void await() throws InterruptedIOException {
 		Thread toUnpark = Thread.currentThread();
 
 		while (true) {
@@ -391,10 +397,20 @@ final class SubscriberInputStream extends InputStream implements Subscriber<Data
 				throw new IllegalStateException("Only one (Virtual)Thread can await!");
 			}
 
-			if (this.parkedThread.compareAndSet( null, toUnpark)) {
+			if (this.parkedThread.compareAndSet(null, toUnpark) || this.parkedThread.get() == toUnpark) {
 				LockSupport.park();
 				// we don't just break here because park() can wake up spuriously
 				// if we got a proper resume, get() == READY and the loop will quit above
+				// otherwise, the reference is still ours and we park again
+			}
+
+			// on interruption, release the reference and throw, unless a concurrent
+			// resume() set READY: then the data is delivered first
+			if (Thread.interrupted()) {
+				Thread.currentThread().interrupt();
+				if (this.parkedThread.compareAndSet(toUnpark, null)) {
+					throw new InterruptedIOException("Interrupted while awaiting data");
+				}
 			}
 		}
 		// clear the resume indicator so that the next await call will park without a resume()

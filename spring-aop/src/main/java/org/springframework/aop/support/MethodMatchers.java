@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aop.support;
@@ -113,12 +102,42 @@ public abstract class MethodMatchers {
 				mm.matches(method, targetClass));
 	}
 
+	/**
+	 * Specialize the given {@link MethodMatcher} for a fixed {@code targetClass}
+	 * by evaluating any embedded {@link ClassFilter} instances once up front.
+	 * @param mm the MethodMatcher to specialize
+	 * @param targetClass the target class
+	 * @return a specialized MethodMatcher, {@link MethodMatcher#TRUE} if every
+	 * method on the target class matches, or {@code null} if no method can match
+	 * @since 7.1.1
+	 */
+	static @Nullable MethodMatcher forTargetClass(MethodMatcher mm, Class<?> targetClass) {
+		return (mm instanceof FilterableMethodMatcher fmm ? fmm.forTargetClass(targetClass) : mm);
+	}
+
+
+	/**
+	 * Extended interface for pre-filtering of union/intersection arrangements.
+	 * @since 7.1.1
+	 */
+	private interface FilterableMethodMatcher extends MethodMatcher {
+
+		/**
+		 * Return a filtered variant of this MethodMatcher for the
+		 * given target class, if applicable.
+		 * @param targetClass the target class to filter for
+		 * @return a filtered MethodMatcher (can be this MethodMatcher as-is),
+		 * or {@code null} if no applicable MethodMatcher remains
+		 */
+		@Nullable MethodMatcher forTargetClass(Class<?> targetClass);
+	}
+
 
 	/**
 	 * MethodMatcher implementation for a union of two given MethodMatchers.
 	 */
 	@SuppressWarnings("serial")
-	private static class UnionMethodMatcher implements MethodMatcher, Serializable {
+	private static class UnionMethodMatcher implements FilterableMethodMatcher, Serializable {
 
 		protected final MethodMatcher mm1;
 
@@ -153,6 +172,31 @@ public abstract class MethodMatchers {
 		@Override
 		public boolean matches(Method method, Class<?> targetClass, @Nullable Object... args) {
 			return this.mm1.matches(method, targetClass, args) || this.mm2.matches(method, targetClass, args);
+		}
+
+		@Override
+		public @Nullable MethodMatcher forTargetClass(Class<?> targetClass) {
+			MethodMatcher mm1 = (matchesClass1(targetClass) ?
+					(this.mm1 instanceof FilterableMethodMatcher fmm ? fmm.forTargetClass(targetClass) : this.mm1) : null);
+			if (mm1 == MethodMatcher.TRUE) {
+				return MethodMatcher.TRUE;
+			}
+			MethodMatcher mm2 = (matchesClass2(targetClass) ?
+					(this.mm2 instanceof FilterableMethodMatcher fmm ? fmm.forTargetClass(targetClass) : this.mm2) : null);
+			if (mm2 == MethodMatcher.TRUE) {
+				return MethodMatcher.TRUE;
+			}
+			if (mm1 == null) {
+				return mm2;
+			}
+			if (mm2 == null) {
+				return mm1;
+			}
+			return (mm1 == this.mm1 && mm2 == this.mm2 ? filtered() : union(mm1, mm2));
+		}
+
+		protected MethodMatcher filtered() {
+			return this;
 		}
 
 		@Override
@@ -222,6 +266,11 @@ public abstract class MethodMatchers {
 		}
 
 		@Override
+		protected MethodMatcher filtered() {
+			return union(this.mm1, this.mm2);
+		}
+
+		@Override
 		public boolean equals(@Nullable Object other) {
 			if (this == other) {
 				return true;
@@ -279,7 +328,7 @@ public abstract class MethodMatchers {
 	 * MethodMatcher implementation for an intersection of two given MethodMatchers.
 	 */
 	@SuppressWarnings("serial")
-	private static class IntersectionMethodMatcher implements MethodMatcher, Serializable {
+	private static class IntersectionMethodMatcher implements FilterableMethodMatcher, Serializable {
 
 		protected final MethodMatcher mm1;
 
@@ -312,6 +361,27 @@ public abstract class MethodMatchers {
 			boolean bMatches = (this.mm2.isRuntime() ?
 					this.mm2.matches(method, targetClass, args) : this.mm2.matches(method, targetClass));
 			return aMatches && bMatches;
+		}
+
+		@Override
+		public @Nullable MethodMatcher forTargetClass(Class<?> targetClass) {
+			MethodMatcher mm1 = (this.mm1 instanceof FilterableMethodMatcher fmm ?
+					fmm.forTargetClass(targetClass) : this.mm1);
+			if (mm1 == null) {
+				return null;
+			}
+			MethodMatcher mm2 = (this.mm2 instanceof FilterableMethodMatcher fmm ?
+					fmm.forTargetClass(targetClass) : this.mm2);
+			if (mm2 == null) {
+				return null;
+			}
+			if (mm1 == MethodMatcher.TRUE) {
+				return mm2;
+			}
+			if (mm2 == MethodMatcher.TRUE) {
+				return mm1;
+			}
+			return (mm1 == this.mm1 && mm2 == this.mm2 ? this : intersection(mm1, mm2));
 		}
 
 		@Override
@@ -354,7 +424,7 @@ public abstract class MethodMatchers {
 
 
 	@SuppressWarnings("serial")
-	private static class NegateMethodMatcher implements MethodMatcher, Serializable {
+	private static class NegateMethodMatcher implements FilterableMethodMatcher, Serializable {
 
 		private final MethodMatcher original;
 
@@ -378,7 +448,20 @@ public abstract class MethodMatchers {
 		}
 
 		@Override
-		public boolean equals(Object other) {
+		public @Nullable MethodMatcher forTargetClass(Class<?> targetClass) {
+			MethodMatcher mm = (this.original instanceof FilterableMethodMatcher fmm ?
+					fmm.forTargetClass(targetClass) : this.original);
+			if (mm == null) {
+				return MethodMatcher.TRUE;
+			}
+			if (mm == MethodMatcher.TRUE) {
+				return null;
+			}
+			return (mm == this.original ? this : negate(mm));
+		}
+
+		@Override
+		public boolean equals(@Nullable Object other) {
 			return (this == other || (other instanceof NegateMethodMatcher that &&
 					this.original.equals(that.original)));
 		}

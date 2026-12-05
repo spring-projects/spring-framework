@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.support;
@@ -69,58 +58,9 @@ public abstract class TestConstructorUtils {
 	private TestConstructorUtils() {
 	}
 
-	/**
-	 * Determine if the supplied executable for the given test class is an
-	 * autowirable constructor.
-	 * <p>This method delegates to {@link #isAutowirableConstructor(Executable, Class, PropertyProvider)}
-	 * will a value of {@code null} for the fallback {@link PropertyProvider}.
-	 * @param executable an executable for the test class
-	 * @param testClass the test class
-	 * @return {@code true} if the executable is an autowirable constructor
-	 * @see #isAutowirableConstructor(Executable, Class, PropertyProvider)
-	 */
-	public static boolean isAutowirableConstructor(Executable executable, Class<?> testClass) {
-		return isAutowirableConstructor(executable, testClass, null);
-	}
 
 	/**
-	 * Determine if the supplied constructor for the given test class is
-	 * autowirable.
-	 * <p>This method delegates to {@link #isAutowirableConstructor(Constructor, Class, PropertyProvider)}
-	 * will a value of {@code null} for the fallback {@link PropertyProvider}.
-	 * @param constructor a constructor for the test class
-	 * @param testClass the test class
-	 * @return {@code true} if the constructor is autowirable
-	 * @see #isAutowirableConstructor(Constructor, Class, PropertyProvider)
-	 */
-	public static boolean isAutowirableConstructor(Constructor<?> constructor, Class<?> testClass) {
-		return isAutowirableConstructor(constructor, testClass, null);
-	}
-
-	/**
-	 * Determine if the supplied executable for the given test class is an
-	 * autowirable constructor.
-	 * <p>This method delegates to {@link #isAutowirableConstructor(Constructor, Class, PropertyProvider)}
-	 * if the supplied executable is a constructor and otherwise returns {@code false}.
-	 * @param executable an executable for the test class
-	 * @param testClass the test class
-	 * @param fallbackPropertyProvider fallback property provider used to look up
-	 * the value for {@link TestConstructor#TEST_CONSTRUCTOR_AUTOWIRE_MODE_PROPERTY_NAME}
-	 * if no such value is found in {@link SpringProperties}
-	 * @return {@code true} if the executable is an autowirable constructor
-	 * @since 5.3
-	 * @see #isAutowirableConstructor(Constructor, Class, PropertyProvider)
-	 */
-	public static boolean isAutowirableConstructor(Executable executable, Class<?> testClass,
-			@Nullable PropertyProvider fallbackPropertyProvider) {
-
-		return (executable instanceof Constructor<?> constructor &&
-				isAutowirableConstructor(constructor, testClass, fallbackPropertyProvider));
-	}
-
-	/**
-	 * Determine if the supplied constructor for the given test class is
-	 * autowirable.
+	 * Determine if the supplied {@link Executable} is an autowirable {@link Constructor}.
 	 *
 	 * <p>A constructor is considered to be autowirable if one of the following
 	 * conditions is {@code true}.
@@ -134,19 +74,23 @@ public abstract class TestConstructorUtils {
 	 * {@link AutowireMode#ALL ALL}.</li>
 	 * <li>The default <em>test constructor autowire mode</em> has been set to
 	 * {@code ALL} in {@link SpringProperties} or in the supplied fallback
-	 * {@link PropertyProvider} (see
-	 * {@link TestConstructor#TEST_CONSTRUCTOR_AUTOWIRE_MODE_PROPERTY_NAME}).</li>
+	 * {@link PropertyProvider}.</li>
 	 * </ol>
-	 * @param constructor a constructor for the test class
-	 * @param testClass the test class
+	 * @param executable an {@code Executable} for a test class
 	 * @param fallbackPropertyProvider fallback property provider used to look up
-	 * the value for the default <em>test constructor autowire mode</em> if no
-	 * such value is found in {@link SpringProperties}
-	 * @return {@code true} if the constructor is autowirable
-	 * @since 5.3
+	 * the value for {@value TestConstructor#TEST_CONSTRUCTOR_AUTOWIRE_MODE_PROPERTY_NAME}
+	 * if no such value is found in {@link SpringProperties}; may be {@code null}
+	 * if there is no fallback support
+	 * @return {@code true} if the executable is an autowirable constructor
+	 * @since 6.2.13
+	 * @see TestConstructor#TEST_CONSTRUCTOR_AUTOWIRE_MODE_PROPERTY_NAME
 	 */
-	public static boolean isAutowirableConstructor(Constructor<?> constructor, Class<?> testClass,
+	public static boolean isAutowirableConstructor(Executable executable,
 			@Nullable PropertyProvider fallbackPropertyProvider) {
+
+		if (!(executable instanceof Constructor<?> constructor)) {
+			return false;
+		}
 
 		// Is the constructor annotated with @Autowired/@Inject?
 		if (isAnnotatedWithAutowiredOrInject(constructor)) {
@@ -156,6 +100,7 @@ public abstract class TestConstructorUtils {
 		AutowireMode autowireMode;
 
 		// Is the test class annotated with @TestConstructor?
+		Class<?> testClass = constructor.getDeclaringClass();
 		TestConstructor testConstructor = TestContextAnnotationUtils.findMergedAnnotation(testClass, TestConstructor.class);
 		if (testConstructor != null) {
 			autowireMode = testConstructor.autowireMode();

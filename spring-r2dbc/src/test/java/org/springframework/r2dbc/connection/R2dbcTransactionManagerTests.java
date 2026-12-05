@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.r2dbc.connection;
@@ -82,7 +71,7 @@ class R2dbcTransactionManagerTests {
 
 
 	@Test
-	void testSimpleTransaction() {
+	void simpleTransaction() {
 		when(connectionMock.isAutoCommit()).thenReturn(false);
 		AtomicInteger commits = new AtomicInteger();
 		when(connectionMock.commitTransaction()).thenReturn(
@@ -114,7 +103,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testBeginFails() {
+	void beginFails() {
 		reset(connectionFactoryMock);
 		when(connectionFactoryMock.create()).thenReturn(
 				Mono.error(new R2dbcBadGrammarException("fail")));
@@ -222,7 +211,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testCommitFails() {
+	void commitFails() {
 		when(connectionMock.isAutoCommit()).thenReturn(false);
 		when(connectionMock.commitTransaction()).thenReturn(Mono.defer(() ->
 				Mono.error(new R2dbcBadGrammarException("Commit should fail"))));
@@ -246,7 +235,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testRollback() {
+	void rollback() {
 		when(connectionMock.isAutoCommit()).thenReturn(false);
 		AtomicInteger commits = new AtomicInteger();
 		when(connectionMock.commitTransaction()).thenReturn(
@@ -274,7 +263,7 @@ class R2dbcTransactionManagerTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	void testRollbackFails() {
+	void rollbackFails() {
 		when(connectionMock.rollbackTransaction()).thenReturn(Mono.defer(() ->
 				Mono.error(new R2dbcBadGrammarException("Commit should fail"))), Mono.empty());
 
@@ -296,7 +285,7 @@ class R2dbcTransactionManagerTests {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	void testConnectionReleasedWhenRollbackFails() {
+	void connectionReleasedWhenRollbackFails() {
 		when(connectionMock.rollbackTransaction()).thenReturn(Mono.defer(() ->
 				Mono.error(new R2dbcBadGrammarException("Rollback should fail"))), Mono.empty());
 		when(connectionMock.setTransactionIsolationLevel(any())).thenReturn(Mono.empty());
@@ -318,7 +307,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testCommitAndRollbackFails() {
+	void commitAndRollbackFails() {
 		when(connectionMock.isAutoCommit()).thenReturn(false);
 		when(connectionMock.commitTransaction()).thenReturn(Mono.defer(() ->
 				Mono.error(new R2dbcBadGrammarException("Commit should fail"))));
@@ -343,7 +332,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testTransactionSetRollbackOnly() {
+	void transactionSetRollbackOnly() {
 		when(connectionMock.isAutoCommit()).thenReturn(false);
 		when(connectionMock.rollbackTransaction()).thenReturn(Mono.empty());
 		TestTransactionSynchronization sync = new TestTransactionSynchronization(
@@ -380,7 +369,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testPropagationNeverWithExistingTransaction() {
+	void propagationNeverWithExistingTransaction() {
 		when(connectionMock.rollbackTransaction()).thenReturn(Mono.empty());
 
 		DefaultTransactionDefinition definition = new DefaultTransactionDefinition();
@@ -407,7 +396,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testPropagationNestedWithExistingTransaction() {
+	void propagationNestedWithExistingTransaction() {
 		when(connectionMock.createSavepoint(anyString())).thenReturn(Mono.empty());
 		when(connectionMock.rollbackTransactionToSavepoint(anyString())).thenReturn(Mono.empty());
 		when(connectionMock.releaseSavepoint(anyString())).thenReturn(Mono.empty());
@@ -535,7 +524,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testPropagationSupportsAndNested() {
+	void propagationSupportsAndNested() {
 		when(connectionMock.commitTransaction()).thenReturn(Mono.empty());
 
 		DefaultTransactionDefinition definition = new DefaultTransactionDefinition();
@@ -562,7 +551,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testPropagationSupportsAndNestedWithRollback() {
+	void propagationSupportsAndNestedWithRollback() {
 		when(connectionMock.rollbackTransaction()).thenReturn(Mono.empty());
 
 		DefaultTransactionDefinition definition = new DefaultTransactionDefinition();
@@ -592,7 +581,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testPropagationSupportsAndRequiresNew() {
+	void propagationSupportsAndRequiresNew() {
 		when(connectionMock.commitTransaction()).thenReturn(Mono.empty());
 
 		DefaultTransactionDefinition definition = new DefaultTransactionDefinition();
@@ -619,7 +608,7 @@ class R2dbcTransactionManagerTests {
 	}
 
 	@Test
-	void testPropagationSupportsAndRequiresNewWithRollback() {
+	void propagationSupportsAndRequiresNewWithRollback() {
 		when(connectionMock.rollbackTransaction()).thenReturn(Mono.empty());
 
 		DefaultTransactionDefinition definition = new DefaultTransactionDefinition();

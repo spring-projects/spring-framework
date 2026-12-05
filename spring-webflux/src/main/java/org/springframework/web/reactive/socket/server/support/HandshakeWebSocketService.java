@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.socket.server.support;
@@ -48,7 +37,6 @@ import org.springframework.web.reactive.socket.server.upgrade.JettyCoreRequestUp
 import org.springframework.web.reactive.socket.server.upgrade.JettyRequestUpgradeStrategy;
 import org.springframework.web.reactive.socket.server.upgrade.ReactorNettyRequestUpgradeStrategy;
 import org.springframework.web.reactive.socket.server.upgrade.StandardWebSocketUpgradeStrategy;
-import org.springframework.web.reactive.socket.server.upgrade.UndertowRequestUpgradeStrategy;
 import org.springframework.web.server.MethodNotAllowedException;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.ServerWebInputException;
@@ -75,23 +63,19 @@ public class HandshakeWebSocketService implements WebSocketService, Lifecycle {
 	private static final Mono<Map<String, Object>> EMPTY_ATTRIBUTES = Mono.just(Collections.emptyMap());
 
 
-	private static final boolean jettyWsPresent;
+	private static final boolean JETTY_WS_PRESENT;
 
-	private static final boolean jettyCoreWsPresent;
+	private static final boolean JETTY_CORE_WS_PRESENT;
 
-	private static final boolean undertowWsPresent;
-
-	private static final boolean reactorNettyPresent;
+	private static final boolean REACTOR_NETTY_PRESENT;
 
 	static {
 		ClassLoader classLoader = HandshakeWebSocketService.class.getClassLoader();
-		jettyWsPresent = ClassUtils.isPresent(
+		JETTY_WS_PRESENT = ClassUtils.isPresent(
 				"org.eclipse.jetty.ee11.websocket.server.JettyWebSocketServerContainer", classLoader);
-		jettyCoreWsPresent = ClassUtils.isPresent(
+		JETTY_CORE_WS_PRESENT = ClassUtils.isPresent(
 				"org.eclipse.jetty.websocket.server.ServerWebSocketContainer", classLoader);
-		undertowWsPresent = ClassUtils.isPresent(
-				"io.undertow.websockets.WebSocketProtocolHandshakeHandler", classLoader);
-		reactorNettyPresent = ClassUtils.isPresent(
+		REACTOR_NETTY_PRESENT = ClassUtils.isPresent(
 				"reactor.netty.http.server.HttpServerResponse", classLoader);
 	}
 
@@ -200,12 +184,12 @@ public class HandshakeWebSocketService implements WebSocketService, Lifecycle {
 
 		if (HttpMethod.GET == method) {
 			if (!"WebSocket".equalsIgnoreCase(headers.getUpgrade())) {
-				return handleBadRequest(exchange, "Invalid 'Upgrade' header: " + headers);
+				return handleBadRequest(exchange, "Can \"Upgrade\" only to \"WebSocket\".");
 			}
 
 			List<String> connectionValue = headers.getConnection();
 			if (!connectionValue.contains("Upgrade") && !connectionValue.contains("upgrade")) {
-				return handleBadRequest(exchange, "Invalid 'Connection' header: " + headers);
+				return handleBadRequest(exchange, "\"Connection\" must be \"upgrade\".");
 			}
 
 			String key = headers.getFirst(SEC_WEBSOCKET_KEY);
@@ -259,8 +243,7 @@ public class HandshakeWebSocketService implements WebSocketService, Lifecycle {
 		URI uri = request.getURI();
 		// Copy request headers, as they might be pooled and recycled by
 		// the server implementation once the handshake HTTP exchange is done.
-		HttpHeaders headers = new HttpHeaders();
-		headers.addAll(request.getHeaders());
+		HttpHeaders headers = HttpHeaders.copyOf(request.getHeaders());
 		MultiValueMap<String, HttpCookie> cookies = request.getCookies();
 		Mono<Principal> principal = exchange.getPrincipal();
 		String logPrefix = exchange.getLogPrefix();
@@ -270,16 +253,13 @@ public class HandshakeWebSocketService implements WebSocketService, Lifecycle {
 
 
 	static RequestUpgradeStrategy initUpgradeStrategy() {
-		if (jettyWsPresent) {
+		if (JETTY_WS_PRESENT) {
 			return new JettyRequestUpgradeStrategy();
 		}
-		else if (jettyCoreWsPresent) {
+		else if (JETTY_CORE_WS_PRESENT) {
 			return new JettyCoreRequestUpgradeStrategy();
 		}
-		else if (undertowWsPresent) {
-			return new UndertowRequestUpgradeStrategy();
-		}
-		else if (reactorNettyPresent) {
+		else if (REACTOR_NETTY_PRESENT) {
 			return new ReactorNettyRequestUpgradeStrategy();
 		}
 		else {

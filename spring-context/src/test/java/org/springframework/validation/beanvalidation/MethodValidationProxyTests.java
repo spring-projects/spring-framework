@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.validation.beanvalidation;
@@ -66,7 +55,7 @@ class MethodValidationProxyTests {
 	@ParameterizedTest
 	@ValueSource(booleans = {true, false})
 	@SuppressWarnings("unchecked")
-	void testMethodValidationInterceptor(boolean adaptViolations) {
+	void methodValidationInterceptor(boolean adaptViolations) {
 		MyValidBean bean = new MyValidBean();
 		ProxyFactory factory = new ProxyFactory(bean);
 		factory.addAdvice(adaptViolations ?
@@ -80,7 +69,7 @@ class MethodValidationProxyTests {
 	@ParameterizedTest
 	@ValueSource(booleans = {true, false})
 	@SuppressWarnings("unchecked")
-	void testMethodValidationPostProcessor(boolean adaptViolations) {
+	void methodValidationPostProcessor(boolean adaptViolations) {
 		StaticApplicationContext context = new StaticApplicationContext();
 		context.registerBean(MethodValidationPostProcessor.class, adaptViolations ?
 				() -> {
@@ -101,7 +90,7 @@ class MethodValidationProxyTests {
 
 	@Test  // gh-29782
 	@SuppressWarnings("unchecked")
-	public void testMethodValidationPostProcessorForInterfaceOnlyProxy() {
+	void methodValidationPostProcessorForInterfaceOnlyProxy() {
 		AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
 		context.register(MethodValidationPostProcessor.class);
 		context.registerBean(MyValidInterface.class, () ->
@@ -125,17 +114,17 @@ class MethodValidationProxyTests {
 	}
 
 	@Test
-	void testLazyValidatorForMethodValidation() {
+	void lazyValidatorForMethodValidation() {
 		doTestLazyValidatorForMethodValidation(LazyMethodValidationConfig.class);
 	}
 
 	@Test
-	void testLazyValidatorForMethodValidationWithProxyTargetClass() {
+	void lazyValidatorForMethodValidationWithProxyTargetClass() {
 		doTestLazyValidatorForMethodValidation(LazyMethodValidationConfigWithProxyTargetClass.class);
 	}
 
 	@Test
-	void testLazyValidatorForMethodValidationWithValidatorProvider() {
+	void lazyValidatorForMethodValidationWithValidatorProvider() {
 		doTestLazyValidatorForMethodValidation(LazyMethodValidationConfigWithValidatorProvider.class);
 	}
 

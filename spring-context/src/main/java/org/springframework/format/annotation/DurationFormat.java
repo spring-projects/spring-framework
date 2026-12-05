@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.format.annotation;
@@ -53,10 +42,18 @@ public @interface DurationFormat {
 	 */
 	Unit defaultUnit() default Unit.MILLIS;
 
+
 	/**
 	 * {@link Duration} format styles.
 	 */
 	enum Style {
+
+		/**
+		 * ISO-8601 formatting.
+		 * <p>This is what the JDK uses in {@link Duration#parse(CharSequence)}
+		 * and {@link Duration#toString()}.
+		 */
+		ISO8601,
 
 		/**
 		 * Simple formatting based on a short suffix, for example '1s'.
@@ -73,13 +70,6 @@ public @interface DurationFormat {
 		SIMPLE,
 
 		/**
-		 * ISO-8601 formatting.
-		 * <p>This is what the JDK uses in {@link Duration#parse(CharSequence)}
-		 * and {@link Duration#toString()}.
-		 */
-		ISO8601,
-
-		/**
 		 * Like {@link #SIMPLE}, but allows multiple segments ordered from
 		 * largest-to-smallest units of time, like {@code 1h12m27s}.
 		 * <p>A single minus sign ({@code -}) is allowed to indicate the whole
@@ -89,6 +79,7 @@ public @interface DurationFormat {
 		 */
 		COMPOSITE
 	}
+
 
 	/**
 	 * {@link Duration} format unit, which mirrors a subset of {@link ChronoUnit} and
@@ -227,7 +218,6 @@ public @interface DurationFormat {
 			}
 			throw new IllegalArgumentException("'" + suffix + "' is not a valid simple duration Unit");
 		}
-
 	}
 
 }

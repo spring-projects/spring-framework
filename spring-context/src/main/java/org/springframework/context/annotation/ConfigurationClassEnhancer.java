@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.context.annotation;
@@ -52,6 +41,7 @@ import org.springframework.cglib.proxy.MethodProxy;
 import org.springframework.cglib.proxy.NoOp;
 import org.springframework.cglib.transform.ClassEmitterTransformer;
 import org.springframework.cglib.transform.TransformingClassGenerator;
+import org.springframework.core.KotlinDetector;
 import org.springframework.core.SmartClassLoader;
 import org.springframework.objenesis.ObjenesisException;
 import org.springframework.objenesis.SpringObjenesis;
@@ -88,6 +78,9 @@ class ConfigurationClassEnhancer {
 
 	private static final String BEAN_FACTORY_FIELD = "$$beanFactory";
 
+	private static final String KOTLIN_DEFAULT_CONSTRUCTOR_MARKER =
+			"kotlin.jvm.internal.DefaultConstructorMarker";
+
 
 	private static final Log logger = LogFactory.getLog(ConfigurationClassEnhancer.class);
 
@@ -110,6 +103,14 @@ class ConfigurationClassEnhancer {
 						configClass.getName()));
 			}
 			return configClass;
+		}
+
+		if (KotlinDetector.isKotlinType(configClass) && hasKotlinConstructorDefaultValues(configClass)) {
+			throw new BeanDefinitionStoreException("Kotlin configuration class [" + configClass.getName() +
+					"] declares constructor parameters with default values, which are not supported " +
+					"with CGLIB enhancement. Remove the default values or declare " +
+					"@Configuration(proxyBeanMethods=false) without inter-bean references between " +
+					"@Bean methods on the configuration class.");
 		}
 
 		try {
@@ -136,6 +137,38 @@ class ConfigurationClassEnhancer {
 			throw new BeanDefinitionStoreException("Could not enhance configuration class [" + configClass.getName() +
 					"]. Consider declaring @Configuration(proxyBeanMethods=false) without inter-bean references " +
 					"between @Bean methods on the configuration class, avoiding the need for CGLIB enhancement.", ex);
+		}
+	}
+
+	/**
+	 * Check whether the given Kotlin config class declares constructor parameters
+	 * with default values.
+	 * <p>For each constructor with default values, the Kotlin compiler generates
+	 * a synthetic constructor with the same parameters followed by an {@code int}
+	 * bit mask and a {@code DefaultConstructorMarker}. The original constructor
+	 * is required to exist, which excludes the synthetic accessor constructors
+	 * generated for private constructors, since those only append the marker.
+	 */
+	private static boolean hasKotlinConstructorDefaultValues(Class<?> configClass) {
+		for (Constructor<?> ctor : configClass.getDeclaredConstructors()) {
+			Class<?>[] parameterTypes = ctor.getParameterTypes();
+			int count = parameterTypes.length;
+			if (count >= 3 && parameterTypes[count - 2] == int.class &&
+					parameterTypes[count - 1].getName().equals(KOTLIN_DEFAULT_CONSTRUCTOR_MARKER) &&
+					hasDeclaredConstructor(configClass, Arrays.copyOf(parameterTypes, count - 2))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean hasDeclaredConstructor(Class<?> configClass, Class<?>[] parameterTypes) {
+		try {
+			configClass.getDeclaredConstructor(parameterTypes);
+			return true;
+		}
+		catch (NoSuchMethodException ex) {
+			return false;
 		}
 	}
 
@@ -352,7 +385,7 @@ class ConfigurationClassEnhancer {
 					MethodProxy cglibMethodProxy) throws Throwable {
 
 			ConfigurableBeanFactory beanFactory = getBeanFactory(enhancedConfigInstance);
-			String beanName = BeanAnnotationHelper.determineBeanNameFor(beanMethod);
+			String beanName = BeanAnnotationHelper.determineBeanNameFor(beanMethod, beanFactory);
 
 			// Determine whether this bean is a scoped-proxy
 			if (BeanAnnotationHelper.isScopedProxy(beanMethod)) {
@@ -387,13 +420,13 @@ class ConfigurationClassEnhancer {
 				// create the bean instance.
 				if (logger.isInfoEnabled() &&
 						BeanFactoryPostProcessor.class.isAssignableFrom(beanMethod.getReturnType())) {
-					logger.info(String.format("@Bean method %s.%s is non-static and returns an object " +
-									"assignable to Spring's BeanFactoryPostProcessor interface. This will " +
-									"result in a failure to process annotations such as @Autowired, " +
-									"@Resource and @PostConstruct within the method's declaring " +
-									"@Configuration class. Add the 'static' modifier to this method to avoid " +
-									"these container lifecycle issues; see @Bean javadoc for complete details.",
-							beanMethod.getDeclaringClass().getSimpleName(), beanMethod.getName()));
+					logger.info("""
+							@Bean method %s.%s is non-static and returns an object assignable to Spring's \
+							BeanFactoryPostProcessor interface. This will result in a failure to process \
+							annotations such as @Autowired, @Resource, and @PostConstruct within the method's \
+							declaring @Configuration class. Add the 'static' modifier to this method to avoid \
+							these container lifecycle issues; see @Bean javadoc for complete details."""
+								.formatted(beanMethod.getDeclaringClass().getSimpleName(), beanMethod.getName()));
 				}
 				return cglibMethodProxy.invokeSuper(enhancedConfigInstance, beanMethodArgs);
 			}
@@ -455,7 +488,7 @@ class ConfigurationClassEnhancer {
 				}
 				Method currentlyInvoked = SimpleInstantiationStrategy.getCurrentlyInvokedFactoryMethod();
 				if (currentlyInvoked != null) {
-					String outerBeanName = BeanAnnotationHelper.determineBeanNameFor(currentlyInvoked);
+					String outerBeanName = BeanAnnotationHelper.determineBeanNameFor(currentlyInvoked, beanFactory);
 					beanFactory.registerDependentBean(beanName, outerBeanName);
 				}
 				return beanInstance;

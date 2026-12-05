@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.socket.config;
@@ -28,14 +17,14 @@ import org.springframework.util.ClassUtils;
  */
 public class WebSocketNamespaceHandler extends NamespaceHandlerSupport {
 
-	private static final boolean isSpringMessagingPresent = ClassUtils.isPresent(
+	private static final boolean SPRING_MESSAGING_PRESENT = ClassUtils.isPresent(
 			"org.springframework.messaging.Message", WebSocketNamespaceHandler.class.getClassLoader());
 
 
 	@Override
 	public void init() {
 		registerBeanDefinitionParser("handlers", new HandlersBeanDefinitionParser());
-		if (isSpringMessagingPresent) {
+		if (SPRING_MESSAGING_PRESENT) {
 			registerBeanDefinitionParser("message-broker", new MessageBrokerBeanDefinitionParser());
 		}
 	}

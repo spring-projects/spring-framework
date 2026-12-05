@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.function;
@@ -116,6 +105,53 @@ class ResourceHandlerFunctionTests {
 		assertThat(servletResponse.getContentType()).isEqualTo(MediaType.TEXT_PLAIN_VALUE);
 		assertThat(servletResponse.getContentLength()).isEqualTo(6);
 		assertThat(servletResponse.getHeader(HttpHeaders.ACCEPT_RANGES)).isEqualTo("bytes");
+	}
+
+	@Test
+	void ignoreRangeWhenIfRangeETagDoesNotMatch() throws IOException, ServletException {
+		ResourceHandlerFunction handlerFunction = new ResourceHandlerFunction(
+				this.resource, (resource, headers) -> headers.setETag("\"current\""));
+		MockHttpServletRequest servletRequest = PathPatternsTestUtils.initRequest("GET", "/", true);
+		servletRequest.addHeader(HttpHeaders.RANGE, "bytes=0-5");
+		servletRequest.addHeader(HttpHeaders.IF_RANGE, "\"stale\"");
+		ServerRequest request = new DefaultServerRequest(
+				servletRequest, Collections.singletonList(this.messageConverter));
+
+		ServerResponse response = handlerFunction.handle(request);
+		MockHttpServletResponse servletResponse = new MockHttpServletResponse();
+		ModelAndView mav = response.writeTo(servletRequest, servletResponse, this.context);
+
+		assertThat(mav).isNull();
+		assertThat(servletResponse.getStatus()).isEqualTo(200);
+		assertThat(servletResponse.getHeader(HttpHeaders.ETAG)).isEqualTo("\"current\"");
+		assertThat(servletResponse.getHeader(HttpHeaders.CONTENT_RANGE)).isNull();
+		assertThat(servletResponse.getContentAsByteArray())
+				.isEqualTo(Files.readAllBytes(this.resource.getFile().toPath()));
+	}
+
+	@Test
+	void getRangeWhenIfRangeETagMatches() throws IOException, ServletException {
+		ResourceHandlerFunction handlerFunction = new ResourceHandlerFunction(
+				this.resource, (resource, headers) -> headers.setETag("\"current\""));
+		MockHttpServletRequest servletRequest = PathPatternsTestUtils.initRequest("GET", "/", true);
+		servletRequest.addHeader(HttpHeaders.RANGE, "bytes=0-5");
+		servletRequest.addHeader(HttpHeaders.IF_RANGE, "\"current\"");
+		ServerRequest request = new DefaultServerRequest(
+				servletRequest, Collections.singletonList(this.messageConverter));
+
+		ServerResponse response = handlerFunction.handle(request);
+		MockHttpServletResponse servletResponse = new MockHttpServletResponse();
+		ModelAndView mav = response.writeTo(servletRequest, servletResponse, this.context);
+
+		assertThat(mav).isNull();
+		assertThat(servletResponse.getStatus()).isEqualTo(206);
+		assertThat(servletResponse.getHeader(HttpHeaders.CONTENT_RANGE))
+				.isEqualTo("bytes 0-5/" + this.resource.contentLength());
+		byte[] expectedBytes = new byte[6];
+		try (InputStream inputStream = this.resource.getInputStream()) {
+			inputStream.read(expectedBytes);
+		}
+		assertThat(servletResponse.getContentAsByteArray()).isEqualTo(expectedBytes);
 	}
 
 	@Test

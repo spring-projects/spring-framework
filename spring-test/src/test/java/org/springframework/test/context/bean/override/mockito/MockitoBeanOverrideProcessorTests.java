@@ -1,23 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.bean.override.mockito;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
+import java.lang.reflect.Parameter;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -52,17 +42,17 @@ class MockitoBeanOverrideProcessorTests {
 		@Test
 		void mockAnnotationCreatesMockitoBeanOverrideHandler() {
 			MockitoBean annotation = AnnotationUtils.synthesizeAnnotation(MockitoBean.class);
-			BeanOverrideHandler object = processor.createHandler(annotation, TestCase.class, field);
+			BeanOverrideHandler handler = processor.createHandler(annotation, TestCase.class, field);
 
-			assertThat(object).isExactlyInstanceOf(MockitoBeanOverrideHandler.class);
+			assertThat(handler).isExactlyInstanceOf(MockitoBeanOverrideHandler.class);
 		}
 
 		@Test
 		void spyAnnotationCreatesMockitoSpyBeanOverrideHandler() {
 			MockitoSpyBean annotation = AnnotationUtils.synthesizeAnnotation(MockitoSpyBean.class);
-			BeanOverrideHandler object = processor.createHandler(annotation, TestCase.class, field);
+			BeanOverrideHandler handler = processor.createHandler(annotation, TestCase.class, field);
 
-			assertThat(object).isExactlyInstanceOf(MockitoSpyBeanOverrideHandler.class);
+			assertThat(handler).isExactlyInstanceOf(MockitoSpyBeanOverrideHandler.class);
 		}
 
 		@Test
@@ -99,6 +89,81 @@ class MockitoBeanOverrideProcessorTests {
 
 		@MockitoBean(name = "bogus", types = Integer.class)
 		static class NameNotSupportedTestCase {
+		}
+	}
+
+	@Nested  // gh-36096
+	class CreateHandlerForParameterTests {
+
+		private final Parameter parameter = TestCase.class.getDeclaredConstructors()[0].getParameters()[0];
+
+
+		@Test
+		void mockAnnotationCreatesMockitoBeanOverrideHandler() {
+			MockitoBean annotation = AnnotationUtils.synthesizeAnnotation(MockitoBean.class);
+			BeanOverrideHandler handler = processor.createHandler(annotation, TestCase.class, parameter);
+
+			assertThat(handler).isExactlyInstanceOf(MockitoBeanOverrideHandler.class);
+		}
+
+		@Test
+		void spyAnnotationCreatesMockitoSpyBeanOverrideHandler() {
+			MockitoSpyBean annotation = AnnotationUtils.synthesizeAnnotation(MockitoSpyBean.class);
+			BeanOverrideHandler handler = processor.createHandler(annotation, TestCase.class, parameter);
+
+			assertThat(handler).isExactlyInstanceOf(MockitoSpyBeanOverrideHandler.class);
+		}
+
+		@Test
+		void otherAnnotationThrows() {
+			Annotation annotation = parameter.getAnnotation(Nullable.class);
+
+			assertThatIllegalStateException()
+					.isThrownBy(() -> processor.createHandler(annotation, TestCase.class, parameter))
+					.withMessage("Invalid annotation passed to MockitoBeanOverrideProcessor: expected either " +
+							"@MockitoBean or @MockitoSpyBean on parameter '%s' in constructor %s",
+							parameter.getName(), parameter.getDeclaringExecutable().getName());
+		}
+
+		@Test
+		void typesAttributeNotSupportedForMockitoBean() {
+			Parameter parameter = TypesNotSupportedForMockitoBeanTestCase.class
+					.getDeclaredConstructors()[0].getParameters()[0];
+			MockitoBean annotation = parameter.getAnnotation(MockitoBean.class);
+
+			assertThatIllegalStateException()
+					.isThrownBy(() -> processor.createHandler(annotation, TypesNotSupportedForMockitoBeanTestCase.class, parameter))
+					.withMessage("The @MockitoBean 'types' attribute must be omitted when declared on a parameter");
+		}
+
+		@Test
+		void typesAttributeNotSupportedForMockitoSpyBean() {
+			Parameter parameter = TypesNotSupportedForMockitoSpyBeanTestCase.class
+					.getDeclaredConstructors()[0].getParameters()[0];
+			MockitoSpyBean annotation = parameter.getAnnotation(MockitoSpyBean.class);
+
+			assertThatIllegalStateException()
+					.isThrownBy(() -> processor.createHandler(annotation, TypesNotSupportedForMockitoSpyBeanTestCase.class, parameter))
+					.withMessage("The @MockitoSpyBean 'types' attribute must be omitted when declared on a parameter");
+		}
+
+
+		static class TestCase {
+
+			TestCase(@MockitoBean @MockitoSpyBean @Nullable Integer number) {
+			}
+		}
+
+		static class TypesNotSupportedForMockitoBeanTestCase {
+
+			TypesNotSupportedForMockitoBeanTestCase(@MockitoBean(types = Integer.class) String param) {
+			}
+		}
+
+		static class TypesNotSupportedForMockitoSpyBeanTestCase {
+
+			TypesNotSupportedForMockitoSpyBeanTestCase(@MockitoSpyBean(types = Integer.class) String param) {
+			}
 		}
 	}
 

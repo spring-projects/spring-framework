@@ -1,27 +1,18 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.bean.override;
 
-import java.lang.reflect.Field;
+import java.lang.reflect.AnnotatedElement;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.aop.scope.ScopedProxyUtils;
@@ -52,7 +43,9 @@ import org.springframework.util.Assert;
  * {@linkplain BeanOverrideStrategy override strategy}. The bean override instance
  * is created, if necessary, and the related infrastructure is updated to allow
  * the bean override instance to be injected into the corresponding
- * {@linkplain BeanOverrideHandler#getField() field} of the test class.
+ * {@linkplain BeanOverrideHandler#getField() field} of the test class or
+ * {@linkplain BeanOverrideHandler#getParameter() parameter} of the test class
+ * constructor.
  *
  * <p>This processor does not work against a particular test class but rather
  * only prepares the bean factory for the identified, unique set of bean overrides.
@@ -66,6 +59,8 @@ import org.springframework.util.Assert;
 class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, Ordered {
 
 	private static final String PSEUDO_BEAN_NAME_PLACEHOLDER = "<<< PSEUDO BEAN NAME PLACEHOLDER >>>";
+
+	private static final Log logger = LogFactory.getLog(BeanOverrideBeanFactoryPostProcessor.class);
 
 	private static final BeanNameGenerator beanNameGenerator = DefaultBeanNameGenerator.INSTANCE;
 
@@ -109,7 +104,7 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 		Assert.state(!BeanFactoryUtils.isFactoryDereference(beanName), () -> """
 				Unable to override bean '%s'%s: a FactoryBean cannot be overridden. \
 				To override the bean created by the FactoryBean, remove the '&' prefix."""
-					.formatted(beanName, forField(handler.getField())));
+					.formatted(beanName, forDescription(handler)));
 
 		switch (handler.getStrategy()) {
 			case REPLACE -> replaceOrCreateBean(beanFactory, handler, generatedBeanNames, true);
@@ -171,21 +166,20 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 				setQualifiedElement(existingBeanDefinition, handler);
 			}
 			else if (requireExistingBean) {
-				Field field = handler.getField();
 				throw new IllegalStateException("""
 						Unable to replace bean: there is no bean with name '%s' and type %s%s. \
 						If the bean is defined in a @Bean method, make sure the return type is the \
 						most specific type possible (for example, the concrete implementation type)."""
-							.formatted(beanName, handler.getBeanType(), requiredByField(field)));
+							.formatted(beanName, handler.getBeanType(), requiredByDescription(handler)));
 			}
 			// 4) We are creating a bean by-name with the provided beanName.
 		}
 
 		if (existingBeanDefinition != null) {
-			// Validate the existing bean definition.
+			// Process the existing bean definition.
 			//
 			// Applies during "JVM runtime", "AOT processing", and "AOT runtime".
-			validateBeanDefinition(beanFactory, beanName);
+			convertToSingletonIfNecessary(existingBeanDefinition, beanName);
 		}
 		else if (Boolean.getBoolean(AbstractAotProcessor.AOT_PROCESSING)) {
 			// There was no existing bean definition, but during "AOT processing" we
@@ -249,13 +243,12 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 	 */
 	private void wrapBean(ConfigurableListableBeanFactory beanFactory, BeanOverrideHandler handler) {
 		String beanName = handler.getBeanName();
-		Field field = handler.getField();
 		ResolvableType beanType = handler.getBeanType();
 
 		if (beanName == null) {
 			// We are wrapping an existing bean by-type.
 			Set<String> candidateNames = getExistingBeanNamesByType(beanFactory, handler, true);
-			String uniqueCandidate = determineUniqueCandidate(beanFactory, candidateNames, beanType, field);
+			String uniqueCandidate = determineUniqueCandidate(beanFactory, candidateNames, beanType, handler);
 			if (uniqueCandidate != null) {
 				beanName = uniqueCandidate;
 			}
@@ -267,11 +260,11 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 							there are no beans of type %s%s. \
 							If the bean is defined in a @Bean method, make sure the return type is the \
 							most specific type possible (for example, the concrete implementation type)."""
-								.formatted(beanType, requiredByField(field));
+								.formatted(beanType, requiredByDescription(handler));
 				}
 				else {
 					message += "found %d beans of type %s%s: %s"
-							.formatted(candidateCount, beanType, requiredByField(field), candidateNames);
+							.formatted(candidateCount, beanType, requiredByDescription(handler), candidateNames);
 				}
 				throw new IllegalStateException(message);
 			}
@@ -285,22 +278,22 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 						Unable to wrap bean: there is no bean with name '%s' and type %s%s. \
 						If the bean is defined in a @Bean method, make sure the return type is the \
 						most specific type possible (for example, the concrete implementation type)."""
-							.formatted(beanName, beanType, requiredByField(field)));
+							.formatted(beanName, beanType, requiredByDescription(handler)));
 			}
 		}
 
-		validateBeanDefinition(beanFactory, beanName);
+		BeanDefinition beanDefinition = beanFactory.getBeanDefinition(beanName);
+		convertToSingletonIfNecessary(beanDefinition, beanName);
 		this.beanOverrideRegistry.registerBeanOverrideHandler(handler, beanName);
 	}
 
 	private static @Nullable String getBeanNameForType(ConfigurableListableBeanFactory beanFactory, BeanOverrideHandler handler,
 			boolean requireExistingBean) {
 
-		Field field = handler.getField();
 		ResolvableType beanType = handler.getBeanType();
 
 		Set<String> candidateNames = getExistingBeanNamesByType(beanFactory, handler, true);
-		String uniqueCandidate = determineUniqueCandidate(beanFactory, candidateNames, beanType, field);
+		String uniqueCandidate = determineUniqueCandidate(beanFactory, candidateNames, beanType, handler);
 		if (uniqueCandidate != null) {
 			return uniqueCandidate;
 		}
@@ -312,20 +305,19 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 						Unable to override bean: there are no beans of type %s%s. \
 						If the bean is defined in a @Bean method, make sure the return type is the \
 						most specific type possible (for example, the concrete implementation type)."""
-							.formatted(beanType, requiredByField(field)));
+							.formatted(beanType, requiredByDescription(handler)));
 			}
 			return null;
 		}
 
 		throw new IllegalStateException(
 				"Unable to select a bean to override: found %d beans of type %s%s: %s"
-					.formatted(candidateCount, beanType, requiredByField(field), candidateNames));
+					.formatted(candidateCount, beanType, requiredByDescription(handler), candidateNames));
 	}
 
 	private static Set<String> getExistingBeanNamesByType(ConfigurableListableBeanFactory beanFactory,
 			BeanOverrideHandler handler, boolean checkAutowiredCandidate) {
 
-		Field field = handler.getField();
 		ResolvableType resolvableType = handler.getBeanType();
 		Class<?> type = resolvableType.toClass();
 
@@ -343,9 +335,11 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 		}
 
 		// Filter out non-matching autowire candidates.
-		if (field != null && checkAutowiredCandidate) {
-			DependencyDescriptor descriptor = new DependencyDescriptor(field, true);
-			beanNames.removeIf(beanName -> !beanFactory.isAutowireCandidate(beanName, descriptor));
+		if (checkAutowiredCandidate) {
+			DependencyDescriptor descriptor = handler.fieldOrParameterDependencyDescriptor();
+			if (descriptor != null) {
+				beanNames.removeIf(beanName -> !beanFactory.isAutowireCandidate(beanName, descriptor));
+			}
 		}
 		// Filter out scoped proxy targets.
 		beanNames.removeIf(ScopedProxyUtils::isScopedTarget);
@@ -356,13 +350,14 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 	/**
 	 * Determine the unique candidate in the given set of bean names.
 	 * <p>Honors both <em>primary</em> and <em>fallback</em> semantics, and
-	 * otherwise matches against the field name as a <em>fallback qualifier</em>.
+	 * otherwise matches against the field name or parameter name as a <em>fallback
+	 * qualifier</em>.
 	 * @return the name of the unique candidate, or {@code null} if none found
 	 * @since 6.2.3
 	 * @see org.springframework.beans.factory.support.DefaultListableBeanFactory#determineAutowireCandidate
 	 */
 	private static @Nullable String determineUniqueCandidate(ConfigurableListableBeanFactory beanFactory,
-			Set<String> candidateNames, ResolvableType beanType, @Nullable Field field) {
+			Set<String> candidateNames, ResolvableType beanType, BeanOverrideHandler handler) {
 
 		// Step 0: none or only one
 		int candidateCount = candidateNames.size();
@@ -379,12 +374,10 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 			return primaryCandidate;
 		}
 
-		// Step 2: use the field name as a fallback qualifier
-		if (field != null) {
-			String fieldName = field.getName();
-			if (candidateNames.contains(fieldName)) {
-				return fieldName;
-			}
+		// Step 2: use the field name or parameter name as a fallback qualifier
+		String fieldOrPropertyName = handler.fieldOrParameterName();
+		if (fieldOrPropertyName != null && candidateNames.contains(fieldOrPropertyName)) {
+			return fieldOrPropertyName;
 		}
 
 		return null;
@@ -440,8 +433,9 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 	 * whose {@linkplain RootBeanDefinition#getTargetType() target type} and
 	 * {@linkplain RootBeanDefinition#getQualifiedElement() qualified element} are
 	 * the {@linkplain BeanOverrideHandler#getBeanType() bean type} and
-	 * the {@linkplain BeanOverrideHandler#getField() field} of the {@code BeanOverrideHandler},
-	 * respectively.
+	 * the {@linkplain BeanOverrideHandler#getField() field} or
+	 * {@linkplain BeanOverrideHandler#getParameter() parameter} of the
+	 * {@code BeanOverrideHandler}, respectively.
 	 * <p>The returned bean definition should <strong>not</strong> be used to create
 	 * a bean instance but rather only for the purpose of having suitable bean
 	 * definition metadata available in the {@code BeanFactory} &mdash; for example,
@@ -457,32 +451,34 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 	/**
 	 * Set the {@linkplain RootBeanDefinition#setQualifiedElement(java.lang.reflect.AnnotatedElement)
 	 * qualified element} in the supplied {@link BeanDefinition} to the
-	 * {@linkplain BeanOverrideHandler#getField() field} of the supplied
+	 * {@linkplain BeanOverrideHandler#getField() field} or
+	 * {@linkplain BeanOverrideHandler#getParameter() parameter} of the supplied
 	 * {@code BeanOverrideHandler}.
 	 * <p>This is necessary for proper autowiring candidate resolution.
 	 * @since 6.2.6
 	 */
 	private static void setQualifiedElement(BeanDefinition beanDefinition, BeanOverrideHandler handler) {
-		Field field = handler.getField();
-		if (field != null && beanDefinition instanceof RootBeanDefinition rbd) {
-			rbd.setQualifiedElement(field);
+		AnnotatedElement fieldOrParameter = handler.fieldOrParameter();
+		if (fieldOrParameter != null && beanDefinition instanceof RootBeanDefinition rbd) {
+			rbd.setQualifiedElement(fieldOrParameter);
 		}
 	}
 
 	/**
-	 * Validate that the {@link BeanDefinition} for the supplied bean name is suitable
-	 * for being replaced by a bean override.
-	 * <p>If there is no registered {@code BeanDefinition} for the supplied bean name,
-	 * no validation is performed.
+	 * Convert the supplied {@link BeanDefinition} for the supplied bean name to
+	 * a singleton, if necessary.
+	 * @since 7.0
 	 */
-	private static void validateBeanDefinition(ConfigurableListableBeanFactory beanFactory, String beanName) {
+	private static void convertToSingletonIfNecessary(BeanDefinition beanDefinition, String beanName) {
 		// Due to https://github.com/spring-projects/spring-framework/issues/33800, we do NOT invoke
 		// beanFactory.isSingleton(beanName), since doing so can result in a BeanCreationException for
 		// certain beans -- for example, a Spring Data FactoryBean for a JpaRepository.
-		if (beanFactory.containsBeanDefinition(beanName)) {
-			BeanDefinition beanDefinition = beanFactory.getBeanDefinition(beanName);
-			Assert.state(beanDefinition.isSingleton(),
-					() -> "Unable to override bean '" + beanName + "': only singleton beans can be overridden.");
+		if (!beanDefinition.isSingleton()) {
+			if (logger.isWarnEnabled()) {
+				logger.warn("Converting '%s' scoped bean definition '%s' to a singleton."
+						.formatted(beanDefinition.getScope(), beanName));
+			}
+			beanDefinition.setScope(BeanDefinition.SCOPE_SINGLETON);
 		}
 	}
 
@@ -494,19 +490,14 @@ class BeanOverrideBeanFactoryPostProcessor implements BeanFactoryPostProcessor, 
 		dlbf.destroySingleton(beanName);
 	}
 
-	private static String forField(@Nullable Field field) {
-		if (field == null) {
-			return "";
-		}
-		return " for field '%s.%s'".formatted(field.getDeclaringClass().getSimpleName(), field.getName());
+	private static String forDescription(BeanOverrideHandler handler) {
+		String description = handler.fieldOrParameterDescription();
+		return (description != null ? " for " + description : "");
 	}
 
-	private static String requiredByField(@Nullable Field field) {
-		if (field == null) {
-			return "";
-		}
-		return " (as required by field '%s.%s')".formatted(
-				field.getDeclaringClass().getSimpleName(), field.getName());
+	private static String requiredByDescription(BeanOverrideHandler handler) {
+		String description = handler.fieldOrParameterDescription();
+		return (description != null ? " (as required by %s)".formatted(description) : "");
 	}
 
 }

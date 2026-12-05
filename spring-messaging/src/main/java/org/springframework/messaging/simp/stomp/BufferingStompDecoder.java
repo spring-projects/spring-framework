@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.messaging.simp.stomp;
@@ -21,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.Nullable;
 
@@ -52,6 +42,8 @@ public class BufferingStompDecoder {
 	private final int bufferSizeLimit;
 
 	private final Queue<ByteBuffer> chunks = new LinkedBlockingQueue<>();
+
+	private final AtomicInteger bufferSize = new AtomicInteger();
 
 	private volatile @Nullable Integer expectedContentLength;
 
@@ -94,12 +86,18 @@ public class BufferingStompDecoder {
 	 * is "content-length" header, every subsequent call to decode attempts to
 	 * parse again with all available data. Therefore the presence of a "content-length"
 	 * header helps to optimize the decoding of large messages.
+	 * <p>A buffer without any remaining content is ignored.
 	 * @param newBuffer a buffer containing new data to decode
 	 * @return decoded messages or an empty list
 	 * @throws StompConversionException raised in case of decoding issues
 	 */
 	public List<Message<byte[]>> decode(ByteBuffer newBuffer) {
+		if (!newBuffer.hasRemaining()) {
+			return Collections.emptyList();
+		}
+
 		this.chunks.add(newBuffer);
+		this.bufferSize.addAndGet(newBuffer.remaining());
 		checkBufferLimits();
 
 		Integer contentLength = this.expectedContentLength;
@@ -113,6 +111,7 @@ public class BufferingStompDecoder {
 
 		if (bufferToDecode.hasRemaining()) {
 			this.chunks.add(bufferToDecode);
+			this.bufferSize.addAndGet(bufferToDecode.remaining());
 			this.expectedContentLength = StompHeaderAccessor.getContentLength(headers);
 		}
 
@@ -132,6 +131,7 @@ public class BufferingStompDecoder {
 			result.flip();
 		}
 		this.chunks.clear();
+		this.bufferSize.set(0);
 		this.expectedContentLength = null;
 		return result;
 	}
@@ -141,7 +141,7 @@ public class BufferingStompDecoder {
 		if (contentLength != null && contentLength > this.bufferSizeLimit) {
 			throw new StompConversionException(
 					"STOMP 'content-length' header value " + this.expectedContentLength +
-					"  exceeds configured buffer size limit " + this.bufferSizeLimit);
+					" exceeds configured buffer size limit " + this.bufferSizeLimit);
 		}
 		if (getBufferSize() > this.bufferSizeLimit) {
 			throw new StompConversionException("The configured STOMP buffer size limit of " +
@@ -150,14 +150,10 @@ public class BufferingStompDecoder {
 	}
 
 	/**
-	 * Calculate the current buffer size.
+	 * Return the current buffer size.
 	 */
 	public int getBufferSize() {
-		int size = 0;
-		for (ByteBuffer buffer : this.chunks) {
-			size = size + buffer.remaining();
-		}
-		return size;
+		return this.bufferSize.get();
 	}
 
 	/**

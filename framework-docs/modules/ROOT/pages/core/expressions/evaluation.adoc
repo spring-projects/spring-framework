@@ -104,7 +104,8 @@ SpEL also supports nested properties by using the standard dot notation (such as
 `prop1.prop2.prop3`) as well as the corresponding setting of property values.
 Public fields may also be accessed.
 
-The following example shows how to use dot notation to get the length of a string literal.
+The following example shows how to use dot notation to get the number of bytes in the
+platform-encoded form of a string literal.
 
 [tabs]
 ======
@@ -118,7 +119,7 @@ Java::
 	Expression exp = parser.parseExpression("'Hello World'.bytes.length"); // <1>
 	int length = (Integer) exp.getValue();
 ----
-<1> `'Hello World'.bytes.length` gives the length of the literal.
+<1> `'Hello World'.bytes.length` gives the number of bytes in the literal's byte array.
 
 Kotlin::
 +
@@ -130,7 +131,7 @@ Kotlin::
 	val exp = parser.parseExpression("'Hello World'.bytes.length") // <1>
 	val length = exp.value as Int
 ----
-<1> `'Hello World'.bytes.length` gives the length of the literal.
+<1> `'Hello World'.bytes.length` gives the number of bytes in the literal's byte array.
 ======
 
 The String's constructor can be called instead of using a string literal, as the following
@@ -217,8 +218,6 @@ Kotlin::
 ======
 
 
-
-
 [[expressions-evaluation-context]]
 == Understanding `EvaluationContext`
 
@@ -239,6 +238,8 @@ implementations.
 
 `SimpleEvaluationContext` is designed to support only a subset of the SpEL language
 syntax. For example, it excludes Java type references, constructors, and bean references.
+By default, it also excludes type conversions that reflectively invoke a constructor or
+method (see <<expressions-evaluation-context-security,Security Considerations>>).
 It also requires you to explicitly choose the level of support for properties and methods
 in expressions. When creating a `SimpleEvaluationContext` you need to choose the level of
 support that you need for data binding in SpEL expressions:
@@ -255,6 +256,201 @@ properties. Alternatively, configure custom accessors via
 `SimpleEvaluationContext.forPropertyAccessors(...)`, potentially disable assignment, and
 optionally activate method resolution and/or a type converter through the builder.
 
+[[expressions-evaluation-context-security]]
+=== Security Considerations
+
+SpEL is a powerful expression language that can invoke constructors and methods, read and
+write properties and fields, and reference beans – all backed by reflection. Because of
+this power, evaluating a SpEL expression obtained from an untrusted source is inherently
+dangerous and should generally be avoided, since doing so can effectively grant that
+source the ability to execute arbitrary code within the application, regardless of which
+`EvaluationContext` implementation is used.
+
+Throughout this section, a source of a SpEL expression is considered "trusted" only if it
+is a developer of the application or an administrator responsible for configuring or
+operating the application. Any other source of a SpEL expression must be treated as
+untrusted – for example, an expression supplied by an end user of the application or
+received from an external system.
+
+[WARNING]
+====
+`StandardEvaluationContext` exposes the complete SpEL language and must *never* be used
+to evaluate an expression obtained from an untrusted source.
+====
+
+Although `SimpleEvaluationContext` restricts the SpEL language to a subset of its
+features, that restriction is provided on a best-effort basis and does not guarantee that
+expression evaluation is safe. Since an expression can potentially invoke any property,
+method, or function reachable via the configured root object, property accessors, method
+resolvers, variables, and functions, care must be taken if you choose to evaluate
+expressions from an untrusted source. It is therefore the responsibility of the code that
+configures an `EvaluationContext` – for example, by supplying a root object or by
+registering property accessors, resolvers, variables, or functions – to ensure that none
+of the objects reachable via the context expose operations that would be dangerous if
+invoked by an expression from an untrusted source.
+
+Furthermore, a property "getter" reachable from an expression is not necessarily a pure,
+side-effect-free read operation. A JavaBean-style accessor (such as `getName()` or
+`isActive()`) and a plain accessor method used to support data classes such as Java
+records and Kotlin data classes (such as `name()`) are indistinguishable from a method
+that performs an action and happens to return a value (that is, a method which is
+*accessor-shaped*). For example, the `public boolean delete()` method in `java.io.File`
+looks like a plain accessor method to SpEL. Specifically, neither
+`ReflectivePropertyAccessor` nor `DataBindingPropertyAccessor` can determine whether such
+a method is free of side effects. Moreover, restricting a `SimpleEvaluationContext` to
+read-only data binding governs only whether *assignment* to a property is permitted: it
+does not verify that reading a property is side-effect-free. When exposing a root object
+or other reachable object to an untrusted expression, you must ensure that none of its
+accessor-shaped methods perform an action that would be unsafe if triggered by that
+expression.
+
+[NOTE]
+.What makes a method "accessor-shaped"?
+====
+A method is accessor-shaped if it is `public`, takes no arguments, and returns a value –
+the same shape that `ReflectivePropertyAccessor` and `DataBindingPropertyAccessor` look
+for when resolving a property "getter" by name. That shape says nothing about whether
+invoking the method is actually free of side effects. For example, the following methods
+are all accessor-shaped, but only some of them are safe to invoke as a property read.
+
+Side-effect-free (safe to expose as properties):
+
+* `getName()` and `isActive()`: conventional JavaBean-style accessors.
+* `name()` and `active()`: plain accessor methods used by data classes such as Java
+  records and Kotlin data classes.
+
+Side-effecting (unsafe to expose as properties, despite the identical shape):
+
+* `java.io.File#delete()`: deletes the underlying file and returns whether the deletion
+  succeeded.
+* `java.util.Queue#poll()`: removes and returns the head element, mutating the queue.
+* `java.util.concurrent.atomic.AtomicInteger#incrementAndGet()`: increments and returns
+  a counter, mutating it.
+
+If an untrusted expression can reference `someFile.delete`, `someQueue.poll`, or
+`someCounter.incrementAndGet` as a property, SpEL invokes the corresponding method just
+as readily as it would invoke a genuine getter.
+====
+
+By default, `SimpleEvaluationContext` uses a restricted conversion service for type
+conversion: a `DefaultConversionService` without the converters that convert a value by
+reflectively invoking a constructor or method of an arbitrary type. Conversions for
+common types – such as numbers, booleans, characters, enums, `Locale`, `Charset`,
+`Currency`, `UUID`, collections, and arrays – remain supported. To support an additional
+conversion, register a dedicated converter via the `withConverter(...)` method of the
+`SimpleEvaluationContext` builder – for example,
+`withConverter(String.class, ZoneId.class, ZoneId::of)`.
+
+To restore reflective type conversion for every `SimpleEvaluationContext` which is not
+configured with a custom `TypeConverter` or `ConversionService` – for example, a
+`SimpleEvaluationContext` created by a library – you can set the
+`spring.expression.reflectiveConversion` property to `true` via a JVM system property or
+the xref:appendix.adoc#appendix-spring-properties[`SpringProperties`] mechanism. Doing so
+has the same implications as registering a `DefaultConversionService` (see the following
+warning), and registering dedicated converters is therefore preferable.
+
+[WARNING]
+====
+A `TypeConverter` or `ConversionService` registered via the `SimpleEvaluationContext`
+builder is used as-is. If it converts values by reflectively invoking constructors or
+methods – as a `DefaultConversionService` and a `StandardTypeConverter` created via its
+no-arg constructor do – every type to which a value may be converted during evaluation
+must meet the same <<expressions-evaluation-context-object-design,object design>>
+requirements as any other object reachable from the expression.
+====
+
+[[expressions-evaluation-context-object-design]]
+=== Object Design
+
+Similar to the design guidance for
+xref:web/webmvc/mvc-data-binding.adoc#mvc-data-binding-design[web data binding], you
+should carefully design any object that may be reached from a SpEL expression evaluated
+against untrusted input. This applies not only to the root object supplied to an
+`EvaluationContext` but also to every object that such an expression can navigate to from
+that root object – for example, an object returned by a property, a method, an index
+operation, a variable, or a function.
+
+When exposing an object to expressions from an untrusted source, consider the following
+recommendations.
+
+Use a dedicated type::
+  Prefer a dedicated type, designed specifically to be evaluated against untrusted
+  expressions, over passing an existing domain or infrastructure type "as is". A
+  dedicated type lets you control exactly which properties and methods are reachable from
+  an expression, rather than exposing the full surface area of a class such as a JPA
+  entity, `java.io.File`, or a JDBC `Connection` – most of which were never designed with
+  SpEL evaluation in mind.
+
+Prefer immutability::
+  An immutable type – for example, a Java record or a Kotlin data class exposing only
+  `val` properties – rules out property writes and eliminates any concern that a "getter"
+  might mutate state as a side effect, since there is no mutable state to affect.
+  Immutability does not, on its own, rule out an accessor-shaped method with an external
+  side effect (such as a network call or a file system operation), but it removes an
+  entire class of risk.
+
+Limit scope::
+  Expose only the properties and methods that the expression is expected to use, and
+  nothing more. Because a `PropertyAccessor` cannot restrict access to specific
+  properties or methods on a per-expression basis, every accessor-shaped method reachable
+  on an exposed object is reachable by any expression that can reach that object –
+  regardless of which property or method the application intended the expression to use.
+
+Audit accessor-shaped methods::
+  Review every accessor-shaped method exposed by a type before making it reachable from
+  an untrusted expression, keeping the <<expressions-evaluation-context-security,
+  security considerations>> discussed above in mind. None of the reachable methods should
+  perform an action that would be unsafe if triggered by that expression.
+
+[WARNING]
+====
+These recommendations apply transitively. If the root object exposes a property or method
+that returns another object, and an untrusted expression can navigate to it (for example,
+`rootObject.child.grandchild`), the nested object is just as reachable as the root object
+itself and must meet the same design requirements. The same is true for an object reached
+via indexing (for example, `rootObject.items[0]` or `rootObject.items['key']`): whatever
+is returned by the index operation is just as reachable as any other nested object.
+====
+
+[[expressions-evaluation-context-lifecycle]]
+=== Lifecycle and Reuse
+
+For performance, the AST nodes that make up a parsed `Expression` may cache the specific
+`PropertyAccessor`, `IndexAccessor`, `MethodExecutor`, or `ConstructorExecutor` that
+satisfied a previous evaluation, so that later evaluations of the same node can avoid
+asking every registered accessor or resolver in turn. Understanding this caching behavior
+is essential to using `Expression` and `EvaluationContext` correctly, in addition to the
+<<expressions-evaluation-context-security,security considerations>> discussed previously.
+
+A parsed `Expression` is designed to be created once and evaluated repeatedly, and doing
+so is both supported and encouraged. In particular:
+
+* A parsed `Expression` may be evaluated against different root objects, and against
+  different `EvaluationContext` instances of the *same type and with equivalent
+  configuration* – for example, several `StandardEvaluationContext` instances each
+  registering the same kind of custom `PropertyAccessor`. Changing the accessors or
+  resolvers registered with a context between evaluations of the same expression is
+  atypical and generally not advised, but is expected to work correctly: the registered
+  state of the *current* context is what is consulted, not a snapshot taken during an
+  earlier evaluation.
+* A parsed `Expression` must *not* be evaluated first against a context with one set of
+  security implications and later against a context with different, typically more
+  restrictive, security implications – for example, first against a
+  `StandardEvaluationContext` and later against a `SimpleEvaluationContext`. Doing so is
+  analogous to executing a database query on behalf of an administrator, caching the
+  resulting administrator-privileged execution plan, and then reusing that cached plan for
+  a lower-privileged user while expecting the lower-privileged user's restrictions to
+  apply: cached state from the first, more permissive evaluation may be reused during the
+  second, and the second context's restrictions cannot be reliably enforced as a result.
+  If the same expression string must be evaluated under contexts with different security
+  implications, parse it into *distinct* `Expression` instances, one per context.
+
+[WARNING]
+====
+Reusing a single parsed `Expression` across `EvaluationContext` instances with different
+security implications is not a supported usage pattern and must be avoided, regardless of
+which `EvaluationContext` implementations are involved.
+====
 
 [[expressions-type-conversion]]
 === Type Conversion
@@ -265,6 +461,11 @@ with many built-in converters for common conversions, but is also fully extensib
 that you can add custom conversions between types. Additionally, it is generics-aware.
 This means that, when you work with generic types in expressions, SpEL attempts
 conversions to maintain type correctness for any objects it encounters.
+
+NOTE: By default, `SimpleEvaluationContext` uses a restricted conversion service that
+does not convert a value by reflectively invoking a constructor or method. Additional
+converters can be registered via the `withConverter(...)` method of its builder. See
+<<expressions-evaluation-context-security,Security Considerations>> for details.
 
 What does this mean in practice? Suppose assignment, using `setValue()`, is being used
 to set a `List` property. The type of the property is actually `List<Boolean>`. SpEL
@@ -322,17 +523,23 @@ Kotlin::
 
 It is possible to configure the SpEL expression parser by using a parser configuration
 object (`org.springframework.expression.spel.SpelParserConfiguration`). The configuration
-object controls the behavior of some of the expression components. For example, if you
-index into a collection and the element at the specified index is `null`, SpEL can
-automatically create the element. This is useful when using expressions made up of a
-chain of property references. Similarly, if you index into a collection and specify an
-index that is greater than the current size of the collection, SpEL can automatically
-grow the collection to accommodate that index. In order to add an element at the
-specified index, SpEL will try to create the element using the element type's default
-constructor before setting the specified value. If the element type does not have a
-default constructor, `null` will be added to the collection. If there is no built-in
-converter or custom converter that knows how to set the value, `null` will remain in the
-collection at the specified index. The following example demonstrates how to
+object controls the behavior of some of the expression components. To create a
+`SpelParserConfiguration` instance, favor `SpelParserConfiguration.builder()` over the
+numerous constructors in `SpelParserConfiguration`, since the builder only requires
+configuration of the properties that need to deviate from their sensible defaults --
+or use `SpelParserConfiguration.withDefaults()` if none of those defaults need to be
+overridden.
+
+For example, if you index into a collection and the element at the specified index is
+`null`, SpEL can automatically create the element. This is useful when using expressions
+made up of a chain of property references. Similarly, if you index into a collection and
+specify an index that is greater than the current size of the collection, SpEL can
+automatically grow the collection to accommodate that index. In order to add an element
+at the specified index, SpEL will try to create the element using the element type's
+default constructor before setting the specified value. If the element type does not
+have a default constructor, `null` will be added to the collection. If there is no
+built-in converter or custom converter that knows how to set the value, `null` will
+remain in the collection at the specified index. The following example demonstrates how to
 automatically grow a `List`.
 
 [tabs]
@@ -345,10 +552,10 @@ Java::
 		public List<String> list;
 	}
 
-	// Turn on:
-	// - auto null reference initialization
-	// - auto collection growing
-	SpelParserConfiguration config = new SpelParserConfiguration(true, true);
+	SpelParserConfiguration config = SpelParserConfiguration.builder()
+			.autoGrowNullReferences()
+			.autoGrowCollections()
+			.build();
 
 	ExpressionParser parser = new SpelExpressionParser(config);
 
@@ -370,10 +577,10 @@ Kotlin::
 		var list: List<String>? = null
 	}
 
-	// Turn on:
-	// - auto null reference initialization
-	// - auto collection growing
-	val config = SpelParserConfiguration(true, true)
+	val config = SpelParserConfiguration.builder()
+			.autoGrowNullReferences()
+			.autoGrowCollections()
+			.build()
 
 	val parser = SpelExpressionParser(config)
 
@@ -388,9 +595,19 @@ Kotlin::
 ----
 ======
 
+When collection auto-growing is enabled, a collection cannot automatically grow beyond
+256 elements by default; however, the `maximumAutoGrowSize` value is configurable. This
+default is aligned with `DataBinder.DEFAULT_AUTO_GROW_COLLECTION_LIMIT`, for consistency
+with the xref:core/validation/data-binding.adoc#data-binding-auto-grow[auto-grow limit]
+used for data binding in Spring MVC and Spring WebFlux. If you
+create a `SpelExpressionParser` programmatically, you can specify a custom
+`maximumAutoGrowSize` when creating the `SpelParserConfiguration` that you provide to the
+`SpelExpressionParser`.
+
 By default, a SpEL expression cannot contain more than 10,000 characters; however, the
 `maxExpressionLength` is configurable. If you create a `SpelExpressionParser`
-programmatically, you can specify a custom `maxExpressionLength` when creating the
+programmatically, you can specify a custom `maxExpressionLength` via
+`SpelParserConfiguration.builder().maximumExpressionLength(...)` when creating the
 `SpelParserConfiguration` that you provide to the `SpelExpressionParser`. If you wish to
 set the `maxExpressionLength` used for parsing SpEL expressions within an
 `ApplicationContext` -- for example, in XML bean definitions, `@Value`, etc. -- you can
@@ -398,6 +615,63 @@ set a JVM system property or Spring property named `spring.context.expression.ma
 to the maximum expression length needed by your application (see
 xref:appendix.adoc#appendix-spring-properties[Supported Spring Properties]).
 
+Similarly, the number of operations performed during the evaluation of a SpEL expression
+cannot exceed 10,000 by default; however, the `maxOperations` value is configurable. If
+you create a `SpelExpressionParser` programmatically (the recommend approach), you can
+specify a custom `maxOperations` value via
+`SpelParserConfiguration.builder().maximumOperations(...)` when creating the
+`SpelParserConfiguration` that you provide to the `SpelExpressionParser`. If you are not
+able to configure an explicit value for `maxOperations` via `SpelParserConfiguration`,
+you can set a JVM system property or Spring property named
+`spring.expression.maxOperations` to the maximum number of operations required by your
+application (see xref:appendix.adoc#appendix-spring-properties[Supported Spring
+Properties]).
+
+Note that the `maxOperations` limit applies to the number of operations performed during
+the evaluation of an expression -- for example, operator evaluations, property accesses,
+method invocations, and each element processed by the selection and projection
+operators. It does not take into account the cost of an individual operation.
+
+In addition, the result of a `BigDecimal` or `BigInteger` power operation within a SpEL
+expression cannot exceed 1,000,000 bits by default – approximately equivalent to a
+decimal number with 300,000 digits. Power operations involving large base values or large
+exponents can be computationally expensive, and this limit ensures that evaluations
+remain bounded; however, the `maximumBigPowerBits` value is configurable. If you create a
+`SpelExpressionParser` programmatically (the recommended approach), you can specify a
+custom `maximumBigPowerBits` value via
+`SpelParserConfiguration.builder().maximumBigPowerBits(...)` when creating the
+`SpelParserConfiguration` that you provide to the `SpelExpressionParser`. To remove this
+limit entirely, pass `Integer.MAX_VALUE` as the `maximumBigPowerBits` value. If you are
+not able to configure an explicit value for `maximumBigPowerBits` via
+`SpelParserConfiguration`, you can set a JVM system property or Spring property named
+`spring.expression.maxBigPowerBits` to the maximum result size in bits (see
+xref:appendix.adoc#appendix-spring-properties[Supported Spring Properties]).
+
+Likewise, the structural nesting depth of a SpEL expression -- for example, the depth of
+nested inline lists or maps, parenthesized expressions, ternary or Elvis expressions, or
+chained unary operators -- cannot exceed 200 by default; however, the
+`maximumNestingDepth` value is configurable. If you create a `SpelExpressionParser`
+programmatically, you can specify a custom `maximumNestingDepth` value via
+`SpelParserConfiguration.builder().maximumNestingDepth(...)` when creating the
+`SpelParserConfiguration` that you provide to the `SpelExpressionParser`. Unlike
+`maxExpressionLength` and `maxOperations`, there is currently no JVM system property or
+Spring property available for configuring `maximumNestingDepth` globally.
+
+[NOTE]
+====
+Without such a limit, a sufficiently deeply nested expression can drive SpEL's
+recursive-descent parser to exhaust the current thread's call stack, resulting in a
+`StackOverflowError` instead of a descriptive exception.
+
+The `maximumNestingDepth` limit improves diagnostics for that common case by converting
+it into a clear `SpelParseException`; however, it is not a guaranteed defense against
+`StackOverflowError` under every possible JVM thread stack size configuration, since the
+amount of stack space consumed per level of nesting depends on the JVM, its JIT
+compilation state, and the platform. Applications and frameworks that evaluate SpEL
+expressions from an untrusted source should not rely on `maximumNestingDepth` alone and
+should instead heed the <<expressions-evaluation-context-security,security
+considerations>> discussed previously in this chapter.
+====
 
 [[expressions-spel-compilation]]
 == SpEL Compilation
@@ -431,15 +705,23 @@ numeric operations, the performance gain can be very noticeable. In an example m
 benchmark run of 50,000 iterations, it took 75ms to evaluate by using the interpreter and
 only 3ms using the compiled version of the expression.
 
+[WARNING]
+====
+The safety guards supported in interpreted mode are not enforced when a compiled
+expression is evaluated. Compilation should therefore not be enabled for expressions
+obtained from an untrusted source (see <<expressions-evaluation-context-security>>).
+Note that `SimpleEvaluationContext` does not support compilation unless it is explicitly
+enabled via `SimpleEvaluationContext.Builder.withCompilationSupported()`.
+====
 
 [[expressions-compiler-configuration]]
 === Compiler Configuration
 
 The compiler is not turned on by default, but you can turn it on in either of two
 different ways. You can turn it on by using the parser configuration process
-(xref:core/expressions/evaluation.adoc#expressions-parser-configuration[discussed
-earlier]) or by using a Spring property when SpEL usage is embedded inside another
-component. This section discusses both of these options.
+(<<expressions-parser-configuration,discussed earlier>>) or by using a Spring property
+when SpEL usage is embedded inside another component. This section discusses both of
+these options.
 
 The compiler can operate in one of three modes, which are captured in the
 `org.springframework.expression.spel.SpelCompilerMode` enum. The modes are as follows.
@@ -481,8 +763,10 @@ Java::
 +
 [source,java,indent=0,subs="verbatim,quotes"]
 ----
-	SpelParserConfiguration config = new SpelParserConfiguration(SpelCompilerMode.IMMEDIATE,
-			this.getClass().getClassLoader());
+	SpelParserConfiguration config = SpelParserConfiguration.builder()
+			.compilerMode(SpelCompilerMode.IMMEDIATE)
+			.compilerClassLoader(getClass().getClassLoader())
+			.build();
 
 	SpelExpressionParser parser = new SpelExpressionParser(config);
 
@@ -497,8 +781,10 @@ Kotlin::
 +
 [source,kotlin,indent=0,subs="verbatim,quotes"]
 ----
-	val config = SpelParserConfiguration(SpelCompilerMode.IMMEDIATE,
-			this.javaClass.classLoader)
+	val config = SpelParserConfiguration.builder()
+			.compilerMode(SpelCompilerMode.IMMEDIATE)
+			.compilerClassLoader(javaClass.classLoader)
+			.build()
 
 	val parser = SpelExpressionParser(config)
 
@@ -524,7 +810,6 @@ property via a JVM system property (or via the
 xref:appendix.adoc#appendix-spring-properties[`SpringProperties`] mechanism) to one of the
 `SpelCompilerMode` enum values (`off`, `immediate`, or `mixed`).
 
-
 [[expressions-compiler-limitations]]
 === Compiler Limitations
 
@@ -533,7 +818,8 @@ common expressions that are likely to be used in performance-critical contexts. 
 following kinds of expressions cannot be compiled.
 
 * Expressions involving assignment
-* Expressions relying on the conversion service
+* Expressions relying on the conversion service (with the exception of String
+  concatenation, as described below)
 * Expressions using custom resolvers
 * Expressions using overloaded operators
 * Expressions using array construction syntax
@@ -542,3 +828,23 @@ following kinds of expressions cannot be compiled.
 
 Compilation of additional kinds of expressions may be supported in the future.
 
+[NOTE]
+====
+String concatenation with a non-String operand (for example, `'Total: ' + order.total`)
+converts that operand to a `String` by using the `TypeConverter` configured in the
+`EvaluationContext`. Such an expression can be compiled once the `TypeConverter` has
+converted a non-null value of that operand to the same `String` as `String.valueOf()`
+during interpreted evaluation. However, such an expression is never compiled if the
+operand carries any annotations (for example, a field or getter annotated with
+`@NumberFormat`, `@Column`, or `@JsonProperty`), since the `TypeConverter` may apply
+annotation-driven formatting which typically depends on the value being formatted.
+Similarly, an expression cannot be compiled as long as the operand evaluates to `null`,
+and the compiler may eventually stop attempting to compile the expression if the
+operand repeatedly evaluates to `null`.
+
+Once compiled, the expression converts the operand by using `String.valueOf()` instead
+of the `TypeConverter`, which typically produces the same result for other values of
+the same type. If the operand later evaluates to a value of a different type,
+evaluation of the compiled expression fails, which is handled according to the
+configured compiler mode (see <<expressions-compiler-configuration>>).
+====

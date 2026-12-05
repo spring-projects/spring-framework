@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.client;
@@ -88,7 +77,7 @@ public interface MockMvcWebTestClient {
 	 * to initialize {@link MockMvc}.
 	 */
 	static ControllerSpec bindToController(Object... controllers) {
-		return new StandaloneMockMvcSpec(controllers);
+		return new MockMvcWebTestClientSpecs.StandaloneMockMvcSpec(controllers);
 	}
 
 	/**
@@ -100,7 +89,7 @@ public interface MockMvcWebTestClient {
 	 * @since 6.2
 	 */
 	static RouterFunctionSpec bindToRouterFunction(RouterFunction<?>... routerFunctions) {
-		return new RouterFunctionMockMvcSpec(routerFunctions);
+		return new MockMvcWebTestClientSpecs.RouterFunctionMockMvcSpec(routerFunctions);
 	}
 
 	/**
@@ -112,7 +101,7 @@ public interface MockMvcWebTestClient {
 	 * to initialize {@code MockMvc}.
 	 */
 	static MockMvcServerSpec<?> bindToApplicationContext(WebApplicationContext context) {
-		return new ApplicationContextMockMvcSpec(context);
+		return new MockMvcWebTestClientSpecs.ApplicationContextMockMvcSpec(context);
 	}
 
 	/**

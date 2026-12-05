@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory.config;
@@ -37,7 +26,7 @@ import static org.springframework.core.testfixture.io.ResourceTestUtils.qualifie
 class FieldRetrievingFactoryBeanTests {
 
 	@Test
-	void testStaticField() throws Exception {
+	void staticField() throws Exception {
 		FieldRetrievingFactoryBean fr = new FieldRetrievingFactoryBean();
 		fr.setStaticField("java.sql.Connection.TRANSACTION_SERIALIZABLE");
 		fr.afterPropertiesSet();
@@ -45,7 +34,7 @@ class FieldRetrievingFactoryBeanTests {
 	}
 
 	@Test
-	void testStaticFieldWithWhitespace() throws Exception {
+	void staticFieldWithWhitespace() throws Exception {
 		FieldRetrievingFactoryBean fr = new FieldRetrievingFactoryBean();
 		fr.setStaticField("  java.sql.Connection.TRANSACTION_SERIALIZABLE  ");
 		fr.afterPropertiesSet();
@@ -53,7 +42,7 @@ class FieldRetrievingFactoryBeanTests {
 	}
 
 	@Test
-	void testStaticFieldViaClassAndFieldName() throws Exception {
+	void staticFieldViaClassAndFieldName() throws Exception {
 		FieldRetrievingFactoryBean fr = new FieldRetrievingFactoryBean();
 		fr.setTargetClass(Connection.class);
 		fr.setTargetField("TRANSACTION_SERIALIZABLE");
@@ -62,7 +51,7 @@ class FieldRetrievingFactoryBeanTests {
 	}
 
 	@Test
-	void testNonStaticField() throws Exception {
+	void nonStaticField() throws Exception {
 		FieldRetrievingFactoryBean fr = new FieldRetrievingFactoryBean();
 		PublicFieldHolder target = new PublicFieldHolder();
 		fr.setTargetObject(target);
@@ -72,7 +61,7 @@ class FieldRetrievingFactoryBeanTests {
 	}
 
 	@Test
-	void testNothingButBeanName() throws Exception {
+	void nothingButBeanName() throws Exception {
 		FieldRetrievingFactoryBean fr = new FieldRetrievingFactoryBean();
 		fr.setBeanName("java.sql.Connection.TRANSACTION_SERIALIZABLE");
 		fr.afterPropertiesSet();
@@ -80,7 +69,7 @@ class FieldRetrievingFactoryBeanTests {
 	}
 
 	@Test
-	void testJustTargetField() throws Exception {
+	void justTargetField() throws Exception {
 		FieldRetrievingFactoryBean fr = new FieldRetrievingFactoryBean();
 		fr.setTargetField("TRANSACTION_SERIALIZABLE");
 		try {
@@ -91,7 +80,7 @@ class FieldRetrievingFactoryBeanTests {
 	}
 
 	@Test
-	void testJustTargetClass() throws Exception {
+	void justTargetClass() throws Exception {
 		FieldRetrievingFactoryBean fr = new FieldRetrievingFactoryBean();
 		fr.setTargetClass(Connection.class);
 		try {
@@ -102,7 +91,7 @@ class FieldRetrievingFactoryBeanTests {
 	}
 
 	@Test
-	void testJustTargetObject() throws Exception {
+	void justTargetObject() throws Exception {
 		FieldRetrievingFactoryBean fr = new FieldRetrievingFactoryBean();
 		fr.setTargetObject(new PublicFieldHolder());
 		try {
@@ -113,7 +102,7 @@ class FieldRetrievingFactoryBeanTests {
 	}
 
 	@Test
-	void testWithConstantOnClassWithPackageLevelVisibility() throws Exception {
+	void withConstantOnClassWithPackageLevelVisibility() throws Exception {
 		FieldRetrievingFactoryBean fr = new FieldRetrievingFactoryBean();
 		fr.setBeanName("org.springframework.beans.testfixture.beans.PackageLevelVisibleBean.CONSTANT");
 		fr.afterPropertiesSet();
@@ -121,7 +110,7 @@ class FieldRetrievingFactoryBeanTests {
 	}
 
 	@Test
-	void testBeanNameSyntaxWithBeanFactory() {
+	void beanNameSyntaxWithBeanFactory() {
 		DefaultListableBeanFactory bf = new DefaultListableBeanFactory();
 		new XmlBeanDefinitionReader(bf).loadBeanDefinitions(
 				qualifiedResource(FieldRetrievingFactoryBeanTests.class, "context.xml"));

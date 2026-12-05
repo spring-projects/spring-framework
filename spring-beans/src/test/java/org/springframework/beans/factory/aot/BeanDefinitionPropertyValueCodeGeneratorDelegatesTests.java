@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory.aot;
@@ -40,6 +29,7 @@ import org.springframework.aot.generate.GeneratedClass;
 import org.springframework.aot.generate.ValueCodeGenerator;
 import org.springframework.aot.generate.ValueCodeGeneratorDelegates;
 import org.springframework.aot.test.generate.TestGenerationContext;
+import org.springframework.beans.factory.config.AutowiredPropertyMarker;
 import org.springframework.beans.factory.config.BeanReference;
 import org.springframework.beans.factory.config.RuntimeBeanNameReference;
 import org.springframework.beans.factory.config.RuntimeBeanReference;
@@ -457,31 +447,55 @@ class BeanDefinitionPropertyValueCodeGeneratorDelegatesTests {
 	class BeanReferenceTests {
 
 		@Test
-		void generatedWhenBeanNameReference() {
-			RuntimeBeanNameReference beanReference = new RuntimeBeanNameReference("test");
+		void generatedWhenRuntimeBeanNameReference() {
+			BeanReference beanReference = new RuntimeBeanNameReference("test");
 			compile(beanReference, (instance, compiler) -> {
 				RuntimeBeanReference actual = (RuntimeBeanReference) instance;
-				assertThat(actual.getBeanName()).isEqualTo(beanReference.getBeanName());
+				assertThat(actual.getBeanName()).as("name").isEqualTo("test");
+				assertThat(actual.getBeanType()).as("type").isNull();
 			});
 		}
 
 		@Test
-		void generatedWhenBeanReferenceByName() {
-			RuntimeBeanReference beanReference = new RuntimeBeanReference("test");
+		void generatedWhenRuntimeBeanReferenceByName() {
+			BeanReference beanReference = new RuntimeBeanReference("test");
 			compile(beanReference, (instance, compiler) -> {
 				RuntimeBeanReference actual = (RuntimeBeanReference) instance;
-				assertThat(actual.getBeanName()).isEqualTo(beanReference.getBeanName());
-				assertThat(actual.getBeanType()).isEqualTo(beanReference.getBeanType());
+				assertThat(actual.getBeanName()).as("name").isEqualTo("test");
+				assertThat(actual.getBeanType()).as("type").isNull();
 			});
 		}
 
 		@Test
-		void generatedWhenBeanReferenceByType() {
+		void generatedWhenRuntimeBeanReferenceByType() {
 			BeanReference beanReference = new RuntimeBeanReference(String.class);
 			compile(beanReference, (instance, compiler) -> {
 				RuntimeBeanReference actual = (RuntimeBeanReference) instance;
-				assertThat(actual.getBeanType()).isEqualTo(String.class);
+				assertThat(actual.getBeanName()).as("name").isEqualTo(String.class.getName());
+				assertThat(actual.getBeanType()).as("type").isEqualTo(String.class);
 			});
+		}
+
+		@Test  // gh-35913
+		void generatedWhenRuntimeBeanReferenceByNameAndType() {
+			BeanReference beanReference = new RuntimeBeanReference("test", String.class);
+			compile(beanReference, (instance, compiler) -> {
+				RuntimeBeanReference actual = (RuntimeBeanReference) instance;
+				assertThat(actual.getBeanName()).as("name").isEqualTo("test");
+				assertThat(actual.getBeanType()).as("type").isEqualTo(String.class);
+			});
+		}
+
+	}
+
+	@Nested
+	class AutowiredPropertyMarkerTests {
+
+		@Test
+		void generateWhenAutowiredPropertyMarker() {
+			compile(AutowiredPropertyMarker.INSTANCE, (instance, compiler) ->
+					assertThat(instance).isInstanceOf(AutowiredPropertyMarker.class)
+							.isSameAs(AutowiredPropertyMarker.INSTANCE));
 		}
 
 	}

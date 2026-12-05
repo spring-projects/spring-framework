@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -28,12 +17,15 @@ import io.micrometer.context.ContextSnapshot;
 import io.micrometer.context.ContextSnapshot.Scope;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 import reactor.core.scheduler.Schedulers;
 
 import org.springframework.core.MethodParameter;
 import org.springframework.core.ResolvableType;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.context.request.NativeWebRequest;
@@ -215,8 +207,8 @@ class ResponseBodyEmitterReturnValueHandlerTests {
 				event:update
 				id:1
 				retry:5000
-				data:{"id":1,"name":"Joe"}
-				data:{"id":2,"name":"John"}
+				data: {"id":1,"name":"Joe"}
+				data: {"id":2,"name":"John"}
 
 				"""));
 	}
@@ -232,7 +224,7 @@ class ResponseBodyEmitterReturnValueHandlerTests {
 		assertThat(this.response.getStatus()).isEqualTo(200);
 
 		assertThat(this.response.getContentType()).isEqualTo("text/event-stream");
-		assertThat(this.response.getContentAsString()).isEqualTo("data:foo\n\ndata:bar\n\ndata:baz\n\n");
+		assertThat(this.response.getContentAsString()).isEqualTo("data: foo\n\ndata: bar\n\ndata: baz\n\n");
 	}
 
 	@Test
@@ -271,7 +263,7 @@ class ResponseBodyEmitterReturnValueHandlerTests {
 		assertThat(this.response.getStatus()).isEqualTo(200);
 
 		assertThat(this.response.getContentType()).isEqualTo("text/event-stream");
-		assertThat(this.response.getContentAsString()).isEqualTo("data:foo123\n\ndata:bar123\n\ndata:baz123\n\n");
+		assertThat(this.response.getContentAsString()).isEqualTo("data: foo123\n\ndata: bar123\n\ndata: baz123\n\n");
 	}
 
 	@Test // gh-21972
@@ -286,7 +278,7 @@ class ResponseBodyEmitterReturnValueHandlerTests {
 
 		WebAsyncManager asyncManager = WebAsyncUtils.getAsyncManager(this.webRequest);
 		assertThat(asyncManager.getConcurrentResult()).isSameAs(ex);
-		assertThat(this.response.getContentType()).isNull();
+		assertThat(this.response.getContentType()).isEqualTo(MediaType.TEXT_EVENT_STREAM_VALUE);
 	}
 
 	@Test
@@ -342,6 +334,42 @@ class ResponseBodyEmitterReturnValueHandlerTests {
 		assertThat(this.response.isCommitted()).isFalse();
 	}
 
+	@Test // gh-35130
+	void responseEntityFluxSseWithPresetContentType() throws Exception {
+
+		ResponseEntity<Publisher<?>> entity =
+				ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM).body(Flux.just("foo", "bar"));
+
+		MethodParameter type = on(TestController.class).resolveReturnType(ResponseEntity.class, Publisher.class);
+		this.handler.handleReturnValue(entity, type, this.mavContainer, this.webRequest);
+
+		assertThat(this.request.isAsyncStarted()).isTrue();
+		assertThat(this.response.getStatus()).isEqualTo(200);
+		assertThat(this.response.getContentType()).isEqualTo("text/event-stream");
+		assertThat(this.response.getContentAsString()).isEqualTo("data: foo\n\ndata: bar\n\n");
+	}
+
+	@Test // gh-36357
+	void responseEntityMono() throws Exception {
+
+		ResponseEntity<Publisher<?>> entity = ResponseEntity.ok()
+				.contentType(MediaType.TEXT_PLAIN)
+				.header("X-Custom", "value")
+				.body(Mono.just("foo"));
+
+		ResolvableType bodyType = forClassWithGenerics(Mono.class, String.class);
+		MethodParameter type = on(TestController.class).resolveReturnType(ResponseEntity.class, bodyType);
+		this.handler.handleReturnValue(entity, type, this.mavContainer, this.webRequest);
+
+		assertThat(this.response.getStatus()).isEqualTo(200);
+		assertThat(this.response.getHeaders("Content-Type")).containsExactly("text/plain");
+		assertThat(this.response.getHeaders("X-Custom")).containsExactly("value");
+
+		WebAsyncManager manager = WebAsyncUtils.getAsyncManager(request);
+		assertThat(manager.isConcurrentHandlingStarted()).isTrue();
+		assertThat(manager.getConcurrentResult()).isEqualTo("foo");
+	}
+
 
 	@SuppressWarnings({"unused", "ConstantConditions"})
 	private static class TestController {
@@ -365,6 +393,11 @@ class ResponseBodyEmitterReturnValueHandlerTests {
 		private ResponseEntity<Flux<String>> h9() { return null; }
 
 		private ResponseEntity<Flux<SimpleBean>> h10() { return null; }
+
+		private ResponseEntity<Publisher<?>> h11() { return null; }
+
+		private ResponseEntity<Mono<String>> h12() { return null; }
+
 	}
 
 

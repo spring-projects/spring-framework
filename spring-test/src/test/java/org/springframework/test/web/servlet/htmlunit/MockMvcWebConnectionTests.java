@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.htmlunit;
@@ -37,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
  * @author Rob Winch
  * @since 4.2
  */
-public class MockMvcWebConnectionTests {
+class MockMvcWebConnectionTests {
 
 	private final WebClient webClient = new WebClient();
 
@@ -46,21 +35,21 @@ public class MockMvcWebConnectionTests {
 
 
 	@Test
-	public void contextPathNull() throws IOException {
+	void contextPathNull() throws IOException {
 		this.webClient.setWebConnection(new MockMvcWebConnection(this.mockMvc, this.webClient, null));
 		Page page = this.webClient.getPage("http://localhost/context/a");
 		assertThat(page.getWebResponse().getStatusCode()).isEqualTo(200);
 	}
 
 	@Test
-	public void contextPathExplicit() throws IOException {
+	void contextPathExplicit() throws IOException {
 		this.webClient.setWebConnection(new MockMvcWebConnection(this.mockMvc, this.webClient, "/context"));
 		Page page = this.webClient.getPage("http://localhost/context/a");
 		assertThat(page.getWebResponse().getStatusCode()).isEqualTo(200);
 	}
 
 	@Test
-	public void contextPathEmpty() {
+	void contextPathEmpty() {
 		this.webClient.setWebConnection(new MockMvcWebConnection(this.mockMvc, this.webClient, ""));
 		// Empty context path (root context) should not match to a URL with a context path
 		assertThatExceptionOfType(FailingHttpStatusCodeException.class)
@@ -75,14 +64,14 @@ public class MockMvcWebConnectionTests {
 	}
 
 	@Test
-	public void forward() throws IOException {
+	void forward() throws IOException {
 		this.webClient.setWebConnection(new MockMvcWebConnection(this.mockMvc, this.webClient, ""));
 		Page page = this.webClient.getPage("http://localhost/forward");
 		assertThat(page.getWebResponse().getContentAsString()).isEqualTo("hello");
 	}
 
 	@Test
-	public void infiniteForward() {
+	void infiniteForward() {
 		this.webClient.setWebConnection(new MockMvcWebConnection(this.mockMvc, this.webClient, ""));
 		assertThatIllegalStateException()
 				.isThrownBy(() -> this.webClient.getPage("http://localhost/infiniteForward"))
@@ -90,13 +79,13 @@ public class MockMvcWebConnectionTests {
 	}
 
 	@Test
-	public void contextPathDoesNotStartWithSlash() {
+	void contextPathDoesNotStartWithSlash() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				new MockMvcWebConnection(this.mockMvc, this.webClient, "context"));
 	}
 
 	@Test
-	public void contextPathEndsWithSlash() {
+	void contextPathEndsWithSlash() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				new MockMvcWebConnection(this.mockMvc, this.webClient, "/context/"));
 	}

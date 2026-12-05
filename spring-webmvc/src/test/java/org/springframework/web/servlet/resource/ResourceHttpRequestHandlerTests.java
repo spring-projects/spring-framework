@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.resource;
@@ -37,6 +26,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.context.support.StaticWebApplicationContext;
 import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.resource.GzipSupport.GzippedFiles;
 import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
 import org.springframework.web.testfixture.servlet.MockHttpServletResponse;
 import org.springframework.web.testfixture.servlet.MockServletContext;
@@ -189,7 +179,7 @@ class ResourceHttpRequestHandlerTests {
 		}
 
 		@Test
-		void testResourceNotFound() {
+		void resourceNotFound() {
 			for (HttpMethod method : HttpMethod.values()) {
 				this.request = new MockHttpServletRequest("GET", "");
 				this.request.setAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE, "not-there.css");
@@ -251,6 +241,35 @@ class ResourceHttpRequestHandlerTests {
 			assertThat(this.response.getContentAsString()).isEqualTo("So");
 			assertThat(this.response.getHeader("Accept-Ranges")).isEqualTo("bytes");
 			assertThat(this.response.getHeaders("Accept-Ranges")).hasSize(1);
+		}
+
+		@Test
+		void ignoreRangeWhenIfRangeETagDoesNotMatch() throws Exception {
+			this.handler.setEtagGenerator(resource -> "\"current\"");
+			this.request.addHeader(HttpHeaders.RANGE, "bytes=0-1");
+			this.request.addHeader(HttpHeaders.IF_RANGE, "\"stale\"");
+			this.request.setAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE, "foo.txt");
+			this.handler.handleRequest(this.request, this.response);
+
+			assertThat(this.response.getStatus()).isEqualTo(200);
+			assertThat(this.response.getHeader(HttpHeaders.ETAG)).isEqualTo("\"current\"");
+			assertThat(this.response.getHeader(HttpHeaders.CONTENT_RANGE)).isNull();
+			assertThat(this.response.getContentLength()).isEqualTo(10);
+			assertThat(this.response.getContentAsString()).isEqualTo("Some text.");
+		}
+
+		@Test
+		void partialContentByteRangeWhenIfRangeETagMatches() throws Exception {
+			this.handler.setEtagGenerator(resource -> "\"current\"");
+			this.request.addHeader(HttpHeaders.RANGE, "bytes=0-1");
+			this.request.addHeader(HttpHeaders.IF_RANGE, "\"current\"");
+			this.request.setAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE, "foo.txt");
+			this.handler.handleRequest(this.request, this.response);
+
+			assertThat(this.response.getStatus()).isEqualTo(206);
+			assertThat(this.response.getHeader(HttpHeaders.ETAG)).isEqualTo("\"current\"");
+			assertThat(this.response.getHeader(HttpHeaders.CONTENT_RANGE)).isEqualTo("bytes 0-1/10");
+			assertThat(this.response.getContentAsString()).isEqualTo("So");
 		}
 
 		@Test
@@ -357,7 +376,7 @@ class ResourceHttpRequestHandlerTests {
 		}
 
 		@Test  // gh-25976
-		void partialContentByteRangeWithEncodedResource(GzipSupport.GzippedFiles gzippedFiles) throws Exception {
+		void partialContentByteRangeWithEncodedResource(GzippedFiles gzippedFiles) throws Exception {
 			String path = "js/foo.js";
 			gzippedFiles.create(path);
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec;
@@ -85,7 +74,7 @@ class ServerSentEventHttpMessageWriterTests extends AbstractDataBufferAllocating
 
 		StepVerifier.create(outputMessage.getBody())
 				.consumeNextWith(stringConsumer(
-						"id:c42\nevent:foo\nretry:123\n:bla\n:bla bla\n:bla bla bla\ndata:bar\n\n"))
+						"id:c42\nevent:foo\nretry:123\n:bla\n:bla bla\n:bla bla bla\ndata: bar\n\n"))
 				.expectComplete()
 				.verify();
 	}
@@ -99,8 +88,8 @@ class ServerSentEventHttpMessageWriterTests extends AbstractDataBufferAllocating
 		testWrite(source, outputMessage, String.class);
 
 		StepVerifier.create(outputMessage.getBody())
-				.consumeNextWith(stringConsumer("data:foo\n\n"))
-				.consumeNextWith(stringConsumer("data:bar\n\n"))
+				.consumeNextWith(stringConsumer("data: foo\n\n"))
+				.consumeNextWith(stringConsumer("data: bar\n\n"))
 				.expectComplete()
 				.verify();
 	}
@@ -110,12 +99,13 @@ class ServerSentEventHttpMessageWriterTests extends AbstractDataBufferAllocating
 		super.bufferFactory = bufferFactory;
 
 		MockServerHttpResponse outputMessage = new MockServerHttpResponse(super.bufferFactory);
-		Flux<String> source = Flux.just("foo\nbar", "foo\nbaz");
+		Flux<String> source = Flux.just("first\nsecond", "first\rsecond", "first\r\nsecond");
 		testWrite(source, outputMessage, String.class);
 
 		StepVerifier.create(outputMessage.getBody())
-				.consumeNextWith(stringConsumer("data:foo\ndata:bar\n\n"))
-				.consumeNextWith(stringConsumer("data:foo\ndata:baz\n\n"))
+				.consumeNextWith(stringConsumer("data: first\ndata: second\n\n"))
+				.consumeNextWith(stringConsumer("data: first\ndata: second\n\n"))
+				.consumeNextWith(stringConsumer("data: first\ndata: second\n\n"))
 				.expectComplete()
 				.verify();
 	}
@@ -135,7 +125,7 @@ class ServerSentEventHttpMessageWriterTests extends AbstractDataBufferAllocating
 				.consumeNextWith(dataBuffer -> {
 					String value = dataBuffer.toString(charset);
 					DataBufferUtils.release(dataBuffer);
-					assertThat(value).isEqualTo("data:\u00A3\n\n");
+					assertThat(value).isEqualTo("data: \u00A3\n\n");
 				})
 				.expectComplete()
 				.verify();
@@ -150,11 +140,11 @@ class ServerSentEventHttpMessageWriterTests extends AbstractDataBufferAllocating
 		testWrite(source, outputMessage, Pojo.class);
 
 		StepVerifier.create(outputMessage.getBody())
-				.consumeNextWith(stringConsumer("data:"))
-				.consumeNextWith(stringConsumer("{\"bar\":\"barbar\",\"foo\":\"foofoo\"}"))
+				.consumeNextWith(stringConsumer("data: "))
+				.consumeNextWith(stringConsumer("{\"foo\":\"foofoo\",\"bar\":\"barbar\"}"))
 				.consumeNextWith(stringConsumer("\n\n"))
-				.consumeNextWith(stringConsumer("data:"))
-				.consumeNextWith(stringConsumer("{\"bar\":\"barbarbar\",\"foo\":\"foofoofoo\"}"))
+				.consumeNextWith(stringConsumer("data: "))
+				.consumeNextWith(stringConsumer("{\"foo\":\"foofoofoo\",\"bar\":\"barbarbar\"}"))
 				.consumeNextWith(stringConsumer("\n\n"))
 				.expectComplete()
 				.verify();
@@ -172,19 +162,19 @@ class ServerSentEventHttpMessageWriterTests extends AbstractDataBufferAllocating
 		testWrite(source, outputMessage, Pojo.class);
 
 		StepVerifier.create(outputMessage.getBody())
-				.consumeNextWith(stringConsumer("data:"))
+				.consumeNextWith(stringConsumer("data: "))
 				.consumeNextWith(stringConsumer("""
 						{
-						data:  "bar" : "barbar",
-						data:  "foo" : "foofoo"
-						data:}"""))
+						data:   "foo" : "foofoo",
+						data:   "bar" : "barbar"
+						data: }"""))
 				.consumeNextWith(stringConsumer("\n\n"))
-				.consumeNextWith(stringConsumer("data:"))
+				.consumeNextWith(stringConsumer("data: "))
 				.consumeNextWith(stringConsumer("""
 						{
-						data:  "bar" : "barbarbar",
-						data:  "foo" : "foofoofoo"
-						data:}"""))
+						data:   "foo" : "foofoofoo",
+						data:   "bar" : "barbarbar"
+						data: }"""))
 				.consumeNextWith(stringConsumer("\n\n"))
 				.expectComplete()
 				.verify();
@@ -202,8 +192,8 @@ class ServerSentEventHttpMessageWriterTests extends AbstractDataBufferAllocating
 
 		assertThat(outputMessage.getHeaders().getContentType()).isEqualTo(mediaType);
 		StepVerifier.create(outputMessage.getBody())
-				.consumeNextWith(stringConsumer("data:", charset))
-				.consumeNextWith(stringConsumer("{\"bar\":\"bar\uD834\uDD1E\",\"foo\":\"foo\uD834\uDD1E\"}", charset))
+				.consumeNextWith(stringConsumer("data: ", charset))
+				.consumeNextWith(stringConsumer("{\"foo\":\"foo\uD834\uDD1E\",\"bar\":\"bar\uD834\uDD1E\"}", charset))
 				.consumeNextWith(stringConsumer("\n\n", charset))
 				.expectComplete()
 				.verify();

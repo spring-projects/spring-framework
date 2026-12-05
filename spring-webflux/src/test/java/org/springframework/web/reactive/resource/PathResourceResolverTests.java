@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.resource;
@@ -64,7 +53,7 @@ class PathResourceResolverTests {
 	}
 
 	@Test  // gh-22272
-	public void resolveWithEncodedPath() throws IOException {
+	void resolveWithEncodedPath() throws IOException {
 		Resource classpathLocation = new ClassPathResource("test/", PathResourceResolver.class);
 		testWithEncodedPath(classpathLocation);
 		testWithEncodedPath(new FileUrlResource(classpathLocation.getURL()));
@@ -105,7 +94,7 @@ class PathResourceResolverTests {
 	}
 
 	@Test  // gh-23463
-	public void ignoreInvalidEscapeSequence() throws IOException {
+	void ignoreInvalidEscapeSequence() throws IOException {
 		UrlResource location = new UrlResource(getClass().getResource("./test/"));
 
 		Resource resource = new UrlResource(location.getURL() + "test%file.txt");
@@ -130,7 +119,7 @@ class PathResourceResolverTests {
 	}
 
 	@Test  // SPR-12624
-	public void checkRelativeLocation() throws Exception {
+	void checkRelativeLocation() throws Exception {
 		String location= new UrlResource(getClass().getResource("./test/")).getURL().toExternalForm();
 		location = location.replace("/test/org/springframework","/test/org/../org/springframework");
 
@@ -141,13 +130,13 @@ class PathResourceResolverTests {
 	}
 
 	@Test  // SPR-12747
-	public void checkFileLocation() throws Exception {
+	void checkFileLocation() throws Exception {
 		Resource resource = getResource("main.css");
 		assertThat(this.resolver.checkResource(resource, resource)).isTrue();
 	}
 
 	@Test  // SPR-13241
-	public void resolvePathRootResource() {
+	void resolvePathRootResource() {
 		Resource webjarsLocation = new ClassPathResource("/META-INF/resources/webjars/", PathResourceResolver.class);
 		String path = this.resolver.resolveUrlPathInternal(
 				"", Collections.singletonList(webjarsLocation), null).block(TIMEOUT);

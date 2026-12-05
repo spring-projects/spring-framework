@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.mail;
@@ -79,7 +68,7 @@ public class SimpleMailMessage implements MailMessage, Serializable {
 		this.to = copyOrNull(original.getTo());
 		this.cc = copyOrNull(original.getCc());
 		this.bcc = copyOrNull(original.getBcc());
-		this.sentDate = original.getSentDate();
+		this.sentDate = copyOrNull(original.sentDate);
 		this.subject = original.getSubject();
 		this.text = original.getText();
 	}
@@ -147,11 +136,11 @@ public class SimpleMailMessage implements MailMessage, Serializable {
 
 	@Override
 	public void setSentDate(@Nullable Date sentDate) {
-		this.sentDate = sentDate;
+		this.sentDate = copyOrNull(sentDate);
 	}
 
 	public @Nullable Date getSentDate() {
-		return this.sentDate;
+		return copyOrNull(this.sentDate);
 	}
 
 	@Override
@@ -194,8 +183,8 @@ public class SimpleMailMessage implements MailMessage, Serializable {
 		if (getBcc() != null) {
 			target.setBcc(copy(getBcc()));
 		}
-		if (getSentDate() != null) {
-			target.setSentDate(getSentDate());
+		if (this.sentDate != null) {
+			target.setSentDate((Date) this.sentDate.clone());
 		}
 		if (getSubject() != null) {
 			target.setSubject(getSubject());
@@ -245,6 +234,10 @@ public class SimpleMailMessage implements MailMessage, Serializable {
 			return null;
 		}
 		return copy(state);
+	}
+
+	private static @Nullable Date copyOrNull(@Nullable Date date) {
+		return (date != null ? (Date) date.clone() : null);
 	}
 
 	private static String[] copy(String[] state) {

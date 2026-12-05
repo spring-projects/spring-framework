@@ -1,21 +1,11 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.core.namedparam;
 
+import java.sql.SQLType;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.StringJoiner;
@@ -50,11 +40,27 @@ public abstract class AbstractSqlParameterSource implements SqlParameterSource {
 	/**
 	 * Register an SQL type for the given parameter.
 	 * @param paramName the name of the parameter
+	 * @param sqlType the SQL type from an enum such as {@link java.sql.JDBCType}
+	 * @since 7.1.1
+	 */
+	public void registerSqlType(String paramName, SQLType sqlType) {
+		Assert.notNull(paramName, "Parameter name must not be null");
+		this.sqlTypes.put(paramName, sqlType.getVendorTypeNumber());
+	}
+
+	/**
+	 * Register an SQL type for the given parameter.
+	 * @param paramName the name of the parameter
 	 * @param sqlType the SQL type of the parameter
 	 */
 	public void registerSqlType(String paramName, int sqlType) {
 		Assert.notNull(paramName, "Parameter name must not be null");
-		this.sqlTypes.put(paramName, sqlType);
+		if (sqlType != TYPE_UNKNOWN) {
+			this.sqlTypes.put(paramName, sqlType);
+		}
+		else {
+			this.sqlTypes.remove(paramName);
+		}
 	}
 
 	/**
@@ -62,9 +68,14 @@ public abstract class AbstractSqlParameterSource implements SqlParameterSource {
 	 * @param paramName the name of the parameter
 	 * @param typeName the type name of the parameter
 	 */
-	public void registerTypeName(String paramName, String typeName) {
+	public void registerTypeName(String paramName, @Nullable String typeName) {
 		Assert.notNull(paramName, "Parameter name must not be null");
-		this.typeNames.put(paramName, typeName);
+		if (typeName != null) {
+			this.typeNames.put(paramName, typeName);
+		}
+		else {
+			this.typeNames.remove(paramName);
+		}
 	}
 
 	/**

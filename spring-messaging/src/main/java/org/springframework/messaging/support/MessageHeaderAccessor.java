@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.messaging.support;
@@ -123,10 +112,6 @@ public class MessageHeaderAccessor {
 
 	private @Nullable IdGenerator idGenerator;
 
-	private MessageHeaderAccessor(@Nullable MessageHeaders headers) {
-		this.headers = new MutableMessageHeaders(headers);
-	}
-
 
 	/**
 	 * A constructor to create new headers.
@@ -143,23 +128,8 @@ public class MessageHeaderAccessor {
 		this(message != null ? message.getHeaders() : null);
 	}
 
-
-	/**
-	 * Create an instance from a plain {@link Map}.
-	 * @param map the raw headers
-	 * @since 6.2
-	 */
-	public static MessageHeaderAccessor fromMap(@Nullable Map<String, Object> map) {
-		return fromMessageHeaders(new MessageHeaders(map));
-	}
-
-	/**
-	 * Create an instance from an existing {@link MessageHeaders} instance.
-	 * @param headers the headers
-	 * @since 6.2
-	 */
-	public static MessageHeaderAccessor fromMessageHeaders(@Nullable MessageHeaders headers) {
-		return new MessageHeaderAccessor(headers);
+	private MessageHeaderAccessor(@Nullable MessageHeaders headers) {
+		this.headers = new MutableMessageHeaders(headers);
 	}
 
 
@@ -187,7 +157,7 @@ public class MessageHeaderAccessor {
 	 * <p>When modifications are complete use {@link #setImmutable()} to prevent
 	 * further changes. The intended use case for this mechanism is initialization
 	 * of a Message within a single thread.
-	 * <p>By default this is set to {@code false}.
+	 * <p>By default, this is set to {@code false}.
 	 * @since 4.1
 	 */
 	public void setLeaveMutable(boolean leaveMutable) {
@@ -499,7 +469,7 @@ public class MessageHeaderAccessor {
 	 * @return the message
 	 */
 	public String getShortLogMessage(Object payload) {
-		return "headers=" + this.headers.toString() + getShortPayloadLogMessage(payload);
+		return "headers=" + this.headers + getShortPayloadLogMessage(payload);
 	}
 
 	/**
@@ -508,7 +478,7 @@ public class MessageHeaderAccessor {
 	 * @return the message
 	 */
 	public String getDetailedLogMessage(@Nullable Object payload) {
-		return "headers=" + this.headers.toString() + getDetailedPayloadLogMessage(payload);
+		return "headers=" + this.headers + getDetailedPayloadLogMessage(payload);
 	}
 
 	protected String getShortPayloadLogMessage(Object payload) {
@@ -571,9 +541,26 @@ public class MessageHeaderAccessor {
 	// Static factory methods
 
 	/**
+	 * Create an instance from a plain {@link Map}.
+	 * @param map the raw headers
+	 * @since 6.2
+	 */
+	public static MessageHeaderAccessor fromMap(@Nullable Map<String, Object> map) {
+		return fromMessageHeaders(new MessageHeaders(map));
+	}
+
+	/**
+	 * Create an instance from an existing {@link MessageHeaders} instance.
+	 * @param headers the headers
+	 * @since 6.2
+	 */
+	public static MessageHeaderAccessor fromMessageHeaders(@Nullable MessageHeaders headers) {
+		return new MessageHeaderAccessor(headers);
+	}
+
+	/**
 	 * Return the original {@code MessageHeaderAccessor} used to create the headers
-	 * of the given {@code Message}, or {@code null} if that's not available or if
-	 * its type does not match the required type.
+	 * of the given {@code Message}, or {@code null} if that's not available.
 	 * <p>This is for cases where the existence of an accessor is strongly expected
 	 * (followed up with an assertion) or where an accessor will be created otherwise.
 	 * @param message the message to get an accessor for

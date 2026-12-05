@@ -1,21 +1,11 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.datasource.embedded;
 
+import java.io.OutputStream;
 import java.sql.SQLException;
 import java.util.Properties;
 
@@ -33,7 +23,9 @@ import org.jspecify.annotations.Nullable;
  * @author Oliver Gierke
  * @author Juergen Hoeller
  * @since 3.0
+ * @deprecated Apache Derby is retired, switch to H2 or HSQLDB
  */
+@Deprecated(forRemoval = true, since = "7.1")
 final class DerbyEmbeddedDatabaseConfigurer implements EmbeddedDatabaseConfigurer {
 
 	private static final String URL_TEMPLATE = "jdbc:derby:memory:%s;%s";
@@ -49,7 +41,7 @@ final class DerbyEmbeddedDatabaseConfigurer implements EmbeddedDatabaseConfigure
 		if (instance == null) {
 			// disable log file
 			System.setProperty("derby.stream.error.method",
-					OutputStreamFactory.class.getName() + ".getNoopOutputStream");
+					OutputStream.class.getName() + ".nullOutputStream");
 			instance = new DerbyEmbeddedDatabaseConfigurer();
 		}
 		return instance;

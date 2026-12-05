@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.type.classreading;
@@ -24,6 +13,7 @@ import java.lang.constant.MethodTypeDesc;
 import java.lang.reflect.AccessFlag;
 import java.util.Collections;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -37,9 +27,11 @@ import org.springframework.util.ClassUtils;
 /**
  * {@link MethodMetadata} extracted from class bytecode using the
  * {@link java.lang.classfile.ClassFile} API.
+ *
  * @author Brian Clozel
+ * @since 7.0
  */
-class ClassFileMethodMetadata implements MethodMetadata {
+final class ClassFileMethodMetadata implements MethodMetadata {
 
 	private final String methodName;
 
@@ -52,16 +44,20 @@ class ClassFileMethodMetadata implements MethodMetadata {
 	// The source implements equals(), hashCode(), and toString() for the underlying method.
 	private final Object source;
 
-	private final MergedAnnotations annotations;
+	private final MergedAnnotations mergedAnnotations;
 
-	ClassFileMethodMetadata(String methodName, AccessFlags accessFlags, @Nullable String declaringClassName, String returnTypeName, Object source, MergedAnnotations annotations) {
+
+	ClassFileMethodMetadata(String methodName, AccessFlags accessFlags, @Nullable String declaringClassName,
+			String returnTypeName, Object source, MergedAnnotations mergedAnnotations) {
+
 		this.methodName = methodName;
 		this.accessFlags = accessFlags;
 		this.declaringClassName = declaringClassName;
 		this.returnTypeName = returnTypeName;
 		this.source = source;
-		this.annotations = annotations;
+		this.mergedAnnotations = mergedAnnotations;
 	}
+
 
 	@Override
 	public String getMethodName() {
@@ -112,7 +108,7 @@ class ClassFileMethodMetadata implements MethodMetadata {
 
 	@Override
 	public MergedAnnotations getAnnotations() {
-		return this.annotations;
+		return this.mergedAnnotations;
 	}
 
 
@@ -131,30 +127,48 @@ class ClassFileMethodMetadata implements MethodMetadata {
 		return this.source.toString();
 	}
 
+
 	static ClassFileMethodMetadata of(MethodModel methodModel, ClassLoader classLoader) {
 		String methodName = methodModel.methodName().stringValue();
 		AccessFlags flags = methodModel.flags();
-		String declaringClassName = methodModel.parent().map(parent -> ClassUtils.convertResourcePathToClassName(parent.thisClass().name().stringValue())).orElse(null);
+		String declaringClassName = methodModel.parent()
+				.map(parent -> ClassUtils.convertResourcePathToClassName(parent.thisClass().name().stringValue()))
+				.orElse(null);
 		ClassDesc returnType = methodModel.methodTypeSymbol().returnType();
-		String returnTypeName = returnType.packageName() + "." + returnType.displayName();
+		String returnTypeName = ClassFileAnnotationMetadata.resolveTypeName(returnType);
 		Source source = new Source(declaringClassName, flags, methodName, methodModel.methodTypeSymbol());
-		MergedAnnotations annotations = methodModel.elementStream()
-				.filter(element -> element instanceof RuntimeVisibleAnnotationsAttribute)
+		MergedAnnotations mergedAnnotations = methodModel.elementStream()
+				.filter(RuntimeVisibleAnnotationsAttribute.class::isInstance)
+				.map(RuntimeVisibleAnnotationsAttribute.class::cast)
 				.findFirst()
-				.map(element -> ClassFileAnnotationMetadata.createMergedAnnotations(methodName, (RuntimeVisibleAnnotationsAttribute) element, classLoader))
-				.orElse(MergedAnnotations.of(Collections.emptyList()));
-		return new ClassFileMethodMetadata(methodName, flags, declaringClassName, returnTypeName, source, annotations);
+				.map(annotations -> ClassFileAnnotationDelegate.createMergedAnnotations(methodName, annotations, classLoader))
+				.orElseGet(() -> MergedAnnotations.of(Collections.emptyList()));
+		return new ClassFileMethodMetadata(methodName, flags, declaringClassName, returnTypeName, source, mergedAnnotations);
 	}
+
 
 	/**
 	 * {@link MergedAnnotation} source.
-	 *
 	 * @param declaringClassName the name of the declaring class
-	 * @param flags              the access flags
-	 * @param methodName         the name of the method
-	 * @param descriptor         the bytecode descriptor for this method
+	 * @param flags the access flags
+	 * @param methodName the name of the method
+	 * @param descriptor the bytecode descriptor for this method
 	 */
 	record Source(@Nullable String declaringClassName, AccessFlags flags, String methodName, MethodTypeDesc descriptor) {
+
+		@Override
+		public boolean equals(Object other) {
+			return (other instanceof Source that &&
+					Objects.equals(this.flags.flagsMask(), that.flags.flagsMask()) &&
+					Objects.equals(this.methodName, that.methodName) &&
+					Objects.equals(this.declaringClassName, that.declaringClassName) &&
+					Objects.equals(this.descriptor.descriptorString(), that.descriptor.descriptorString()));
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(this.declaringClassName, this.flags.flagsMask(), this.methodName, this.descriptor.descriptorString());
+		}
 
 		@Override
 		public String toString() {
@@ -163,16 +177,14 @@ class ClassFileMethodMetadata implements MethodMetadata {
 				builder.append(flag.name().toLowerCase(Locale.ROOT));
 				builder.append(' ');
 			});
-			builder.append(this.descriptor.returnType().packageName());
-			builder.append(".");
-			builder.append(this.descriptor.returnType().displayName());
+			builder.append(ClassFileAnnotationMetadata.resolveTypeName(this.descriptor.returnType()));
 			builder.append(' ');
 			builder.append(this.declaringClassName);
 			builder.append('.');
 			builder.append(this.methodName);
 			builder.append('(');
 			builder.append(Stream.of(this.descriptor.parameterArray())
-					.map(desc -> desc.packageName() + "." + desc.displayName())
+					.map(ClassFileAnnotationMetadata::resolveTypeName)
 					.collect(Collectors.joining(",")));
 			builder.append(')');
 			return builder.toString();

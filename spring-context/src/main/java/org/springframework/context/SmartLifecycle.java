@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.context;
@@ -83,9 +72,24 @@ public interface SmartLifecycle extends Lifecycle, Phased {
 
 
 	/**
+	 * Return the phase that this lifecycle object is supposed to run in.
+	 * <p>The default implementation returns {@link #DEFAULT_PHASE} in order to
+	 * let {@code stop()} callbacks execute before regular {@code Lifecycle}
+	 * implementations.
+	 * @see #isAutoStartup()
+	 * @see #start()
+	 * @see #stop(Runnable)
+	 * @see org.springframework.context.support.DefaultLifecycleProcessor#getPhase(Lifecycle)
+	 */
+	@Override
+	default int getPhase() {
+		return DEFAULT_PHASE;
+	}
+
+	/**
 	 * Returns {@code true} if this {@code Lifecycle} component should get
 	 * started automatically by the container at the time that the containing
-	 * {@link ApplicationContext} gets refreshed.
+	 * {@link ApplicationContext} gets refreshed or restarted.
 	 * <p>A value of {@code false} indicates that the component is intended to
 	 * be started through an explicit {@link #start()} call instead, analogous
 	 * to a plain {@link Lifecycle} implementation.
@@ -93,9 +97,32 @@ public interface SmartLifecycle extends Lifecycle, Phased {
 	 * @see #start()
 	 * @see #getPhase()
 	 * @see LifecycleProcessor#onRefresh()
+	 * @see LifecycleProcessor#onRestart()
 	 * @see ConfigurableApplicationContext#refresh()
+	 * @see ConfigurableApplicationContext#restart()
 	 */
 	default boolean isAutoStartup() {
+		return true;
+	}
+
+	/**
+	 * Returns {@code true} if this {@code Lifecycle} component is able to
+	 * participate in a restart sequence, receiving corresponding {@link #stop()}
+	 * and {@link #start()} calls with a potential pause in-between.
+	 * <p>A value of {@code false} indicates that the component prefers to
+	 * be skipped in a pause scenario, neither receiving a {@link #stop()}
+	 * call nor a subsequent {@link #start()} call, analogous to a plain
+	 * {@link Lifecycle} implementation. It will only receive a {@link #stop()}
+	 * call on close and on explicit context-wide stopping but not on pause.
+	 * <p>The default implementation returns {@code true}.
+	 * @since 7.0
+	 * @see #stop()
+	 * @see LifecycleProcessor#onPause()
+	 * @see LifecycleProcessor#onClose()
+	 * @see ConfigurableApplicationContext#pause()
+	 * @see ConfigurableApplicationContext#close()
+	 */
+	default boolean isPauseable() {
 		return true;
 	}
 
@@ -122,18 +149,31 @@ public interface SmartLifecycle extends Lifecycle, Phased {
 	}
 
 	/**
-	 * Return the phase that this lifecycle object is supposed to run in.
-	 * <p>The default implementation returns {@link #DEFAULT_PHASE} in order to
-	 * let {@code stop()} callbacks execute before regular {@code Lifecycle}
-	 * implementations.
-	 * @see #isAutoStartup()
-	 * @see #start()
+	 * Indicates that a Lifecycle component must pause if it is currently running.
+	 * <p>This is a variant of {@link #stop(Runnable)} with an explicit indication for
+	 * a pause step. The default implementation delegates to {@link #stop(Runnable)};
+	 * implementations may override this to specifically react to the pause indication.
+	 * @since 7.0.11
 	 * @see #stop(Runnable)
-	 * @see org.springframework.context.support.DefaultLifecycleProcessor#getPhase(Lifecycle)
+	 * @see #isPauseable()
+	 * @see ConfigurableApplicationContext#pause()
 	 */
-	@Override
-	default int getPhase() {
-		return DEFAULT_PHASE;
+	default void pause(Runnable callback) {
+		stop(callback);
+	}
+
+	/**
+	 * Indicates that a Lifecycle component must restart if it is currently paused.
+	 * <p>This is a variant of {@link #start()} with an explicit indication for a
+	 * restart after pause. The default implementation delegates to {@link #start()};
+	 * implementations may override this to specifically react to the paused state.
+	 * @since 7.0.11
+	 * @see #start()
+	 * @see #isPauseable()
+	 * @see ConfigurableApplicationContext#restart()
+	 */
+	default void restart() {
+		start();
 	}
 
 }

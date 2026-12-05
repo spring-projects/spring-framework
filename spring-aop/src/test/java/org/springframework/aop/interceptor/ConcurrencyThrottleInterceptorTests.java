@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.aop.interceptor;
@@ -19,6 +8,8 @@ package org.springframework.aop.interceptor;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.aop.framework.Advised;
 import org.springframework.aop.framework.ProxyFactory;
@@ -30,21 +21,23 @@ import org.springframework.core.testfixture.io.SerializationTestUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
+ * Tests for {@link ConcurrencyThrottleInterceptor}.
+ *
  * @author Juergen Hoeller
  * @author Chris Beams
  * @since 06.04.2004
  */
 class ConcurrencyThrottleInterceptorTests {
 
-	protected static final Log logger = LogFactory.getLog(ConcurrencyThrottleInterceptorTests.class);
+	private static final Log logger = LogFactory.getLog(ConcurrencyThrottleInterceptorTests.class);
 
-	public static final int NR_OF_THREADS = 100;
+	private static final int NR_OF_THREADS = 100;
 
-	public static final int NR_OF_ITERATIONS = 1000;
+	private static final int NR_OF_ITERATIONS = 1000;
 
 
 	@Test
-	void testSerializable() throws Exception {
+	void interceptorMustBeSerializable() throws Exception {
 		DerivedTestBean tb = new DerivedTestBean();
 		ProxyFactory proxyFactory = new ProxyFactory();
 		proxyFactory.setInterfaces(ITestBean.class);
@@ -62,17 +55,9 @@ class ConcurrencyThrottleInterceptorTests {
 		serializedProxy.getAge();
 	}
 
-	@Test
-	void testMultipleThreadsWithLimit1() {
-		testMultipleThreads(1);
-	}
-
-	@Test
-	void testMultipleThreadsWithLimit10() {
-		testMultipleThreads(10);
-	}
-
-	private void testMultipleThreads(int concurrencyLimit) {
+	@ParameterizedTest
+	@ValueSource(ints = {1, 10})
+	void multipleThreadsWithLimit(int concurrencyLimit) {
 		TestBean tb = new TestBean();
 		ProxyFactory proxyFactory = new ProxyFactory();
 		proxyFactory.setInterfaces(ITestBean.class);

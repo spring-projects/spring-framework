@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.scheduling.annotation;
@@ -42,6 +31,8 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.core.testfixture.EnabledForTestGroups;
+import org.springframework.resilience.annotation.ConcurrencyLimit;
+import org.springframework.resilience.annotation.EnableResilientMethods;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.concurrent.SimpleAsyncTaskScheduler;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
@@ -318,6 +309,20 @@ class EnableSchedulingTests {
 
 		Thread.sleep(110);
 		assertThat(ctx.getBean(AtomicInteger.class).get()).isGreaterThan(1);
+	}
+
+	@Test
+	void withPlainTaskToDestroy() {
+		ctx = new AnnotationConfigApplicationContext(PlainTaskConfig.class);
+		ctx.getDefaultListableBeanFactory().destroySingleton("config");
+		assertThat(ctx.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks().isEmpty()).isTrue();
+	}
+
+	@Test
+	void withProxiedTaskToDestroy() {
+		ctx = new AnnotationConfigApplicationContext(ProxiedTaskConfig.class);
+		ctx.getDefaultListableBeanFactory().destroySingleton("config");
+		assertThat(ctx.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks().isEmpty()).isTrue();
 	}
 
 
@@ -888,6 +893,30 @@ class EnableSchedulingTests {
 			scheduler.schedule(() -> counter().incrementAndGet(),
 					triggerContext -> Instant.now().plus(10, ChronoUnit.MILLIS));
 			return scheduler;
+		}
+	}
+
+
+	@Configuration("config")
+	@EnableScheduling
+	static class PlainTaskConfig {
+
+		@Scheduled(fixedDelay = 100)
+		public void task() throws InterruptedException {
+			Thread.sleep(100);
+		}
+	}
+
+
+	@Configuration("config")
+	@EnableScheduling
+	@EnableResilientMethods(proxyTargetClass = true)
+	static class ProxiedTaskConfig {
+
+		@Scheduled(fixedDelay = 100)
+		@ConcurrencyLimit(1)
+		public void task() throws InterruptedException {
+			Thread.sleep(100);
 		}
 	}
 

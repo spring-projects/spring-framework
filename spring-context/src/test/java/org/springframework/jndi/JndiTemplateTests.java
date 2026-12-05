@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jndi;
@@ -36,7 +25,7 @@ import static org.mockito.Mockito.verify;
 class JndiTemplateTests {
 
 	@Test
-	void testLookupSucceeds() throws Exception {
+	void lookupSucceeds() throws Exception {
 		Object o = new Object();
 		String name = "foo";
 		final Context context = mock();
@@ -55,7 +44,7 @@ class JndiTemplateTests {
 	}
 
 	@Test
-	void testLookupFails() throws Exception {
+	void lookupFails() throws Exception {
 		NameNotFoundException ne = new NameNotFoundException();
 		String name = "foo";
 		final Context context = mock();
@@ -74,7 +63,7 @@ class JndiTemplateTests {
 	}
 
 	@Test
-	void testLookupReturnsNull() throws Exception {
+	void lookupReturnsNull() throws Exception {
 		String name = "foo";
 		final Context context = mock();
 		given(context.lookup(name)).willReturn(null);
@@ -92,7 +81,7 @@ class JndiTemplateTests {
 	}
 
 	@Test
-	void testLookupFailsWithTypeMismatch() throws Exception {
+	void lookupFailsWithTypeMismatch() throws Exception {
 		Object o = new Object();
 		String name = "foo";
 		final Context context = mock();
@@ -111,7 +100,7 @@ class JndiTemplateTests {
 	}
 
 	@Test
-	void testBind() throws Exception {
+	void bind() throws Exception {
 		Object o = new Object();
 		String name = "foo";
 		final Context context = mock();
@@ -129,7 +118,7 @@ class JndiTemplateTests {
 	}
 
 	@Test
-	void testRebind() throws Exception {
+	void rebind() throws Exception {
 		Object o = new Object();
 		String name = "foo";
 		final Context context = mock();
@@ -147,7 +136,7 @@ class JndiTemplateTests {
 	}
 
 	@Test
-	void testUnbind() throws Exception {
+	void unbind() throws Exception {
 		String name = "something";
 		final Context context = mock();
 

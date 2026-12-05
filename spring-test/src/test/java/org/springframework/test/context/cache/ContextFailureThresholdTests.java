@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.cache;
@@ -31,7 +20,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.test.context.support.DependencyInjectionTestExecutionListener;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
+import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClasses;
 import static org.springframework.test.context.CacheAwareContextLoaderDelegate.CONTEXT_FAILURE_THRESHOLD_PROPERTY_NAME;
 import static org.springframework.test.context.CacheAwareContextLoaderDelegate.DEFAULT_CONTEXT_FAILURE_THRESHOLD;
 import static org.springframework.test.context.cache.ContextCacheTestUtils.assertContextCacheStatistics;
@@ -85,14 +74,14 @@ class ContextFailureThresholdTests {
 	}
 
 	private static void runTests() {
-		EngineTestKit.engine("junit-jupiter")//
-			.selectors(//
-				selectClass(PassingTestCase.class), // 3 passing
-				selectClass(FailingConfigTestCase.class), // 3 failing
-				selectClass(SharedFailingConfigTestCase.class) // 3 failing
-			)//
-			.execute()//
-			.testEvents()//
+		EngineTestKit.engine("junit-jupiter")
+			.selectors(selectClasses(
+				PassingTestCase.class, // 3 passing
+				FailingConfigTestCase.class, // 3 failing
+				SharedFailingConfigTestCase.class // 3 failing
+			))
+			.execute()
+			.testEvents()
 			.assertStatistics(stats -> stats.started(9).succeeded(3).failed(6));
 		assertContextCacheStatistics(1, 2, (1 + 3 + 3));
 	}

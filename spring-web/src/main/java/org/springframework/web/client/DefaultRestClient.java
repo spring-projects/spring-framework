@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.client;
@@ -42,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.ResolvableType;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpRequest;
@@ -62,7 +52,6 @@ import org.springframework.http.client.observation.ClientRequestObservationConve
 import org.springframework.http.client.observation.DefaultClientRequestObservationConvention;
 import org.springframework.http.converter.GenericHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.SmartHttpMessageConverter;
 import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
@@ -212,52 +201,26 @@ final class DefaultRestClient implements RestClient {
 		return new DefaultRestClientBuilder(this.builder);
 	}
 
-	@SuppressWarnings({"rawtypes", "unchecked"})
+	@SuppressWarnings("unchecked")
 	private <T> @Nullable T readWithMessageConverters(
 			ClientHttpResponse clientResponse, Runnable callback, Type bodyType, Class<T> bodyClass,
 			@Nullable Map<String, Object> hints) {
 
-		MediaType contentType = getContentType(clientResponse);
-
 		try {
 			callback.run();
 
-			IntrospectingClientHttpResponse responseWrapper = new IntrospectingClientHttpResponse(clientResponse);
-			if (!responseWrapper.hasMessageBody() || responseWrapper.hasEmptyMessageBody()) {
-				return null;
+			if (bodyClass.equals(InputStream.class)) {
+				IntrospectingClientHttpResponse responseWrapper = new IntrospectingClientHttpResponse(clientResponse);
+				if (!responseWrapper.hasMessageBody() || responseWrapper.hasEmptyMessageBody()) {
+					return null;
+				}
+				return (T) responseWrapper.getBody();
 			}
 
-			for (HttpMessageConverter<?> messageConverter : this.messageConverters) {
-				if (messageConverter instanceof GenericHttpMessageConverter genericMessageConverter) {
-					if (genericMessageConverter.canRead(bodyType, null, contentType)) {
-						if (logger.isDebugEnabled()) {
-							logger.debug("Reading to [" + ResolvableType.forType(bodyType) + "]");
-						}
-						return (T) genericMessageConverter.read(bodyType, null, responseWrapper);
-					}
-				}
-				else if (messageConverter instanceof SmartHttpMessageConverter smartMessageConverter) {
-					ResolvableType resolvableType = ResolvableType.forType(bodyType);
-					if (smartMessageConverter.canRead(resolvableType, contentType)) {
-						if (logger.isDebugEnabled()) {
-							logger.debug("Reading to [" + resolvableType + "]");
-						}
-						return (T) smartMessageConverter.read(resolvableType, responseWrapper, hints);
-					}
-				}
-				else if (messageConverter.canRead(bodyClass, contentType)) {
-					if (logger.isDebugEnabled()) {
-						logger.debug("Reading to [" + bodyClass.getName() + "] as \"" + contentType + "\"");
-					}
-					return (T) messageConverter.read((Class)bodyClass, responseWrapper);
-				}
-			}
-
-			throw new UnknownContentTypeException(bodyType, contentType,
-					responseWrapper.getStatusCode(), responseWrapper.getStatusText(),
-					responseWrapper.getHeaders(), RestClientUtils.getBody(responseWrapper));
+			return RestClientUtils.readWithMessageConverters(
+					clientResponse, this.messageConverters, bodyType, bodyClass, hints);
 		}
-		catch (UncheckedIOException | IOException | HttpMessageNotReadableException exc) {
+		catch (UncheckedIOException | IOException exc) {
 			Throwable cause;
 			if (exc instanceof UncheckedIOException uncheckedIOException) {
 				cause = uncheckedIOException.getCause();
@@ -266,16 +229,8 @@ final class DefaultRestClient implements RestClient {
 				cause = exc;
 			}
 			throw new RestClientException("Error while extracting response for type [" +
-					ResolvableType.forType(bodyType) + "] and content type [" + contentType + "]", cause);
+					ResolvableType.forType(bodyType) + "] and content type [" + RestClientUtils.getContentType(clientResponse) + "]", cause);
 		}
-	}
-
-	private static MediaType getContentType(ClientHttpResponse clientResponse) {
-		MediaType contentType = clientResponse.getHeaders().getContentType();
-		if (contentType == null) {
-			contentType = MediaType.APPLICATION_OCTET_STREAM;
-		}
-		return contentType;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -292,6 +247,8 @@ final class DefaultRestClient implements RestClient {
 
 
 	private class DefaultRequestBodyUriSpec implements RequestBodyUriSpec {
+
+		private static final Object NO_VERSION = new Object();
 
 		private final HttpMethod httpMethod;
 
@@ -430,8 +387,8 @@ final class DefaultRestClient implements RestClient {
 		}
 
 		@Override
-		public RequestBodySpec apiVersion(Object version) {
-			this.apiVersion = version;
+		public RequestBodySpec apiVersion(@Nullable Object version) {
+			this.apiVersion = (version != null ? version : NO_VERSION);
 			return this;
 		}
 
@@ -561,7 +518,7 @@ final class DefaultRestClient implements RestClient {
 		}
 
 		@Override
-		public <T> @Nullable T exchange(ExchangeFunction<T> exchangeFunction, boolean close) {
+		public <T extends @Nullable Object> T exchange(ExchangeFunction<T> exchangeFunction, boolean close) {
 			return exchangeInternal(exchangeFunction, close);
 		}
 
@@ -572,7 +529,7 @@ final class DefaultRestClient implements RestClient {
 			return value;
 		}
 
-		private <T> @Nullable T exchangeInternal(ExchangeFunction<T> exchangeFunction, boolean close) {
+		private <T extends @Nullable Object> T exchangeInternal(ExchangeFunction<T> exchangeFunction, boolean close) {
 			Assert.notNull(exchangeFunction, "ExchangeFunction must not be null");
 
 			ClientHttpResponse clientResponse = null;
@@ -607,7 +564,11 @@ final class DefaultRestClient implements RestClient {
 				clientResponse = clientRequest.execute();
 				observationContext.setResponse(clientResponse);
 				ConvertibleClientHttpResponse convertibleWrapper = new DefaultConvertibleClientHttpResponse(clientResponse, this.hints);
-				return exchangeFunction.exchange(clientRequest, convertibleWrapper);
+				T result = exchangeFunction.exchange(clientRequest, convertibleWrapper);
+				if (close && isStreamingResult(result)) {
+					close = false;
+				}
+				return result;
 			}
 			catch (IOException ex) {
 				ResourceAccessException resourceAccessException = createResourceAccessException(uri, this.httpMethod, ex);
@@ -646,7 +607,15 @@ final class DefaultRestClient implements RestClient {
 		}
 
 		private @Nullable Object getApiVersionOrDefault() {
-			return (this.apiVersion != null ? this.apiVersion : DefaultRestClient.this.defaultApiVersion);
+			if (this.apiVersion == null) {
+				return DefaultRestClient.this.defaultApiVersion;
+			}
+			else if (this.apiVersion == NO_VERSION) {
+				return null;
+			}
+			else {
+				return this.apiVersion;
+			}
 		}
 
 		private @Nullable String serializeCookies() {
@@ -736,6 +705,13 @@ final class DefaultRestClient implements RestClient {
 			return request;
 		}
 
+		private static boolean isStreamingResult(@Nullable Object result) {
+			if (result instanceof ResponseEntity<?> entity) {
+				result = entity.getBody();
+			}
+			return (result instanceof InputStream || result instanceof InputStreamResource);
+		}
+
 		private static ResourceAccessException createResourceAccessException(URI url, HttpMethod method, IOException ex) {
 			StringBuilder msg = new StringBuilder("I/O error on ");
 			msg.append(method.name());
@@ -775,7 +751,7 @@ final class DefaultRestClient implements RestClient {
 		DefaultResponseSpec(RequestHeadersSpec<?> requestHeadersSpec) {
 			this.requestHeadersSpec = requestHeadersSpec;
 			this.statusHandlers.addAll(DefaultRestClient.this.defaultStatusHandlers);
-			this.statusHandlers.add(StatusHandler.defaultHandler(DefaultRestClient.this.messageConverters));
+			this.statusHandlers.add(StatusHandler.createDefaultStatusHandler(DefaultRestClient.this.messageConverters));
 			this.defaultStatusHandlerCount = this.statusHandlers.size();
 		}
 
@@ -788,6 +764,7 @@ final class DefaultRestClient implements RestClient {
 		}
 
 		@Override
+		@SuppressWarnings("removal")
 		public ResponseSpec onStatus(ResponseErrorHandler errorHandler) {
 			Assert.notNull(errorHandler, "ResponseErrorHandler must not be null");
 
@@ -808,10 +785,24 @@ final class DefaultRestClient implements RestClient {
 		}
 
 		@Override
+		public <T> T requiredBody(Class<T> bodyType) {
+			T body = body(bodyType);
+			Assert.state(body != null, "The body must not be null");
+			return body;
+		}
+
+		@Override
 		public <T> @Nullable T body(ParameterizedTypeReference<T> bodyType) {
 			Type type = bodyType.getType();
 			Class<T> bodyClass = bodyClass(type);
 			return executeAndExtract((request, response) -> readBody(request, response, type, bodyClass, this.hints));
+		}
+
+		@Override
+		public <T> T requiredBody(ParameterizedTypeReference<T> bodyType) {
+			T body = body(bodyType);
+			Assert.state(body != null, "The body must not be null");
+			return body;
 		}
 
 		@Override
@@ -880,11 +871,14 @@ final class DefaultRestClient implements RestClient {
 			return hints;
 		}
 
-		public <T> @Nullable T executeAndExtract(RequestHeadersSpec.ExchangeFunction<T> exchangeFunction) {
+		public <T extends @Nullable Object> T executeAndExtract(RequestHeadersSpec.ExchangeFunction<T> exchangeFunction) {
 			return this.requestHeadersSpec.exchange(exchangeFunction);
 		}
 
-		private <T> @Nullable T readBody(HttpRequest request, ClientHttpResponse response, Type bodyType, Class<T> bodyClass, @Nullable Map<String, Object> hints) {
+		private <T> @Nullable T readBody(
+				HttpRequest request, ClientHttpResponse response, Type bodyType, Class<T> bodyClass,
+				@Nullable Map<String, Object> hints) {
+
 			return DefaultRestClient.this.readWithMessageConverters(
 					response, () -> applyStatusHandlers(request, response), bodyType, bodyClass, hints);
 
@@ -921,6 +915,31 @@ final class DefaultRestClient implements RestClient {
 		}
 
 		@Override
+		public HttpStatusCode getStatusCode() throws IOException {
+			return this.delegate.getStatusCode();
+		}
+
+		@Override
+		public String getStatusText() throws IOException {
+			return this.delegate.getStatusText();
+		}
+
+		@Override
+		public HttpHeaders getHeaders() {
+			return this.delegate.getHeaders();
+		}
+
+		@Override
+		public InputStream getBody() throws IOException {
+			return this.delegate.getBody();
+		}
+
+		@Override
+		public void close() {
+			this.delegate.close();
+		}
+
+		@Override
 		public <T> @Nullable T bodyTo(Class<T> bodyType) {
 			return readWithMessageConverters(this.delegate, () -> {} , bodyType, bodyType, this.hints);
 		}
@@ -933,28 +952,8 @@ final class DefaultRestClient implements RestClient {
 		}
 
 		@Override
-		public InputStream getBody() throws IOException {
-			return this.delegate.getBody();
-		}
-
-		@Override
-		public HttpHeaders getHeaders() {
-			return this.delegate.getHeaders();
-		}
-
-		@Override
-		public HttpStatusCode getStatusCode() throws IOException {
-			return this.delegate.getStatusCode();
-		}
-
-		@Override
-		public String getStatusText() throws IOException {
-			return this.delegate.getStatusText();
-		}
-
-		@Override
-		public void close() {
-			this.delegate.close();
+		public RestClientResponseException createException() throws IOException {
+			return StatusHandler.createException(this, DefaultRestClient.this.messageConverters);
 		}
 	}
 

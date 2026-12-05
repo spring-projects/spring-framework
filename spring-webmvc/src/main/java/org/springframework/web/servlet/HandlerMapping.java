@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet;
@@ -19,6 +8,8 @@ package org.springframework.web.servlet;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
+
+import org.springframework.web.accept.ApiVersionHolder;
 
 /**
  * Interface to be implemented by objects that define a mapping between
@@ -99,6 +90,14 @@ public interface HandlerMapping {
 	String BEST_MATCHING_PATTERN_ATTRIBUTE = HandlerMapping.class.getName() + ".bestMatchingPattern";
 
 	/**
+	 * Name of the {@link HttpServletRequest} attribute that contains the best
+	 * matching {@link org.springframework.web.util.pattern.PathPattern}, when
+	 * parsed patterns are in use.
+	 * @since 7.1
+	 */
+	String BEST_MATCHING_PATH_PATTERN_ATTRIBUTE = HandlerMapping.class.getName() + ".bestMatchingPathPattern";
+
+	/**
 	 * Name of the boolean {@link HttpServletRequest} attribute that indicates
 	 * whether type-level mappings should be inspected.
 	 * <p>Note: This attribute is not required to be supported by all
@@ -136,8 +135,9 @@ public interface HandlerMapping {
 	String PRODUCIBLE_MEDIA_TYPES_ATTRIBUTE = HandlerMapping.class.getName() + ".producibleMediaTypes";
 
 	/**
-	 * Name of the {@link HttpServletRequest} attribute that contains the
-	 * resolved and parsed API version.
+	 * Name of the {@link HttpServletRequest} attribute that contains an
+	 * {@link ApiVersionHolder} with the
+	 * result of obtaining and parsing the API version of the request.
 	 * @since 7.0
 	 */
 	String API_VERSION_ATTRIBUTE = HandlerMapping.class.getName() + ".apiVersion";

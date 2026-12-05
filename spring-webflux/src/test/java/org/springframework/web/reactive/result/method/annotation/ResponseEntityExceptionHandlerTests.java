@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.result.method.annotation;
@@ -23,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import io.micrometer.observation.tck.TestObservationRegistry;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 
@@ -35,6 +25,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.server.reactive.observation.ServerRequestObservationContext;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.method.MethodValidationException;
@@ -52,7 +43,9 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.ServerWebInputException;
 import org.springframework.web.server.UnsatisfiedRequestParameterException;
 import org.springframework.web.server.UnsupportedMediaTypeStatusException;
+import org.springframework.web.server.adapter.HttpWebHandlerAdapter;
 import org.springframework.web.testfixture.http.server.reactive.MockServerHttpRequest;
+import org.springframework.web.testfixture.http.server.reactive.MockServerHttpResponse;
 import org.springframework.web.testfixture.server.MockServerWebExchange;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -115,6 +108,36 @@ class ResponseEntityExceptionHandlerTests {
 	}
 
 	@Test
+	void serverErrorIsRecordedOnObservation() {
+		ServerErrorException ex = new ServerErrorException("simulated failure", (Throwable) null);
+
+		assertThat(observe(ex)).hasObservationWithNameEqualTo("http.server.requests").that()
+				.hasError(ex).hasBeenStopped();
+	}
+
+	@Test
+	void serverErrorResponseIsRecordedOnObservation() {
+		ErrorResponseException ex = new ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE);
+
+		assertThat(observe(ex)).hasObservationWithNameEqualTo("http.server.requests").that()
+				.hasError(ex).hasBeenStopped();
+	}
+
+	@Test
+	void clientErrorIsNotRecordedOnObservation() {
+		assertThat(observe(new ServerWebInputException(""))).hasObservationWithNameEqualTo("http.server.requests")
+				.that().doesNotHaveError().hasBeenStopped();
+		assertThat(observe(new ErrorResponseException(HttpStatus.CONFLICT)))
+				.hasObservationWithNameEqualTo("http.server.requests").that().doesNotHaveError().hasBeenStopped();
+	}
+
+	@Test
+	void serverErrorWithoutObservation() {
+		testException(new ErrorResponseException(HttpStatus.SERVICE_UNAVAILABLE));
+		assertThat(ServerRequestObservationContext.findCurrent(this.exchange.getAttributes())).isEmpty();
+	}
+
+	@Test
 	void methodValidationException() {
 		MethodValidationException ex = new MethodValidationException(mock(MethodValidationResult.class));
 		ResponseEntity<?> entity = this.exceptionHandler.handleException(ex, this.exchange).block();
@@ -135,6 +158,7 @@ class ResponseEntityExceptionHandlerTests {
 	}
 
 	@Test
+	@SuppressWarnings("deprecation")
 	void handleResponseStatusException() {
 		testException(new ResponseStatusException(HttpStatus.BANDWIDTH_LIMIT_EXCEEDED));
 	}
@@ -200,6 +224,15 @@ class ResponseEntityExceptionHandlerTests {
 		assertThat(body.getDetail()).isEqualTo("Invalid state: A");
 	}
 
+
+	private TestObservationRegistry observe(Exception ex) {
+		TestObservationRegistry registry = TestObservationRegistry.create();
+		HttpWebHandlerAdapter adapter = new HttpWebHandlerAdapter(
+				webExchange -> this.exceptionHandler.handleException(ex, webExchange).then());
+		adapter.setObservationRegistry(registry);
+		adapter.handle(MockServerHttpRequest.get("/").build(), new MockServerHttpResponse()).block();
+		return registry;
+	}
 
 	@SuppressWarnings("unchecked")
 	private ResponseEntity<ProblemDetail> testException(ErrorResponseException exception) {

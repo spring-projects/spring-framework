@@ -5,7 +5,6 @@ This section provides some specific hints and recommendations worth for developi
 in Kotlin.
 
 
-
 [[final-by-default]]
 == Final by Default
 
@@ -53,7 +52,6 @@ NOTE: The Kotlin code samples in Spring Framework documentation do not explicitl
 using the `kotlin-allopen` plugin, since this is the most commonly used setup.
 
 
-
 [[using-immutable-class-instances-for-persistence]]
 == Using Immutable Class Instances for Persistence
 
@@ -99,7 +97,6 @@ does not require the `kotlin-noarg` plugin if the module uses Spring Data object
 (such as MongoDB, Redis, Cassandra, and others).
 
 
-
 [[injecting-dependencies]]
 == Injecting Dependencies
 
@@ -122,6 +119,11 @@ as the following example shows:
 NOTE: Classes with a single constructor have their parameters automatically autowired.
 That's why there is no need for an explicit `@Autowired constructor` in the example shown
 above.
+
+NOTE: Constructor parameters with default values are not supported in `@Configuration`
+classes enhanced with CGLIB proxies (the default), and such classes are rejected at startup.
+Use `@Configuration(proxyBeanMethods = false)` without inter-bean references between
+`@Bean` methods instead.
 
 If you really need to use field injection, you can use the `lateinit var` construct,
 as the following example shows:
@@ -174,6 +176,7 @@ public class SampleConfiguration {
 As a consequence, the related bean name represented as a Kotlin string is `"sampleBean\$demo_kotlin_internal_test"`,
 instead of `"sampleBean"` for the regular `public` function use-case. Make sure to use the mangled name when injecting
 such bean by name, or add `@JvmName("sampleBean")` to disable name mangling.
+
 
 [[injecting-configuration-properties]]
 == Injecting Configuration Properties
@@ -236,7 +239,6 @@ To get the original exception thrown like in Java, methods should be annotated w
 to specify explicitly the checked exceptions thrown (for example `@Throws(IOException::class)`).
 
 
-
 [[annotation-array-attributes]]
 == Annotation Array Attributes
 
@@ -283,7 +285,6 @@ NOTE: If the `@RequestMapping` `method` attribute is not specified, all HTTP met
 be matched, not only the `GET` method.
 
 
-
 [[declaration-site-variance]]
 == Declaration-site variance
 
@@ -319,17 +320,23 @@ subscribe to {spring-framework-issues}/22313[spring-framework#22313] to track re
 progresses.
 
 
-
 [[testing]]
 == Testing
 
 This section addresses testing with the combination of Kotlin and Spring Framework.
-The recommended testing framework is https://junit.org/junit5/[JUnit] along with
+The recommended testing framework is https://junit.org/[JUnit] along with
 https://mockk.io/[Mockk] for mocking.
+
+[TIP]
+====
+Kotlin lets you specify meaningful test function names between backticks (```).
+
+For a concrete example, see the `+++`Find all users on HTML page`()+++` test function later
+in this section.
+====
 
 NOTE: If you are using Spring Boot, see
 {spring-boot-docs-ref}/features/kotlin.html#features.kotlin.testing[this related documentation].
-
 
 [[constructor-injection]]
 === Constructor injection
@@ -355,11 +362,9 @@ file with a `spring.test.constructor.autowire.mode = all` property.
 	}
 ----
 
-
 [[per_class-lifecycle]]
 === `PER_CLASS` Lifecycle
 
-Kotlin lets you specify meaningful test function names between backticks (```).
 With JUnit Jupiter, Kotlin test classes can use the `@TestInstance(TestInstance.Lifecycle.PER_CLASS)`
 annotation to enable single instantiation of test classes, which allows the use of `@BeforeAll`
 and `@AfterAll` annotations on non-static methods, which is a good fit for Kotlin.
@@ -400,7 +405,6 @@ class IntegrationTests {
 }
 ----
 
-
 [[specification-like-tests]]
 === Specification-like Tests
 
@@ -431,5 +435,3 @@ class support. The following example shows how to do so:
 		}
 	}
 ----
-
-

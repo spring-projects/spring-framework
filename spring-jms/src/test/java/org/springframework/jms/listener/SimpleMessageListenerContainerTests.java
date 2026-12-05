@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jms.listener;
@@ -59,25 +48,25 @@ class SimpleMessageListenerContainerTests {
 
 
 	@Test
-	void testSettingMessageListenerToANullType() {
+	void settingMessageListenerToANullType() {
 		this.container.setMessageListener(null);
 		assertThat(this.container.getMessageListener()).isNull();
 	}
 
 	@Test
-	void testSettingMessageListenerToAnUnsupportedType() {
+	void settingMessageListenerToAnUnsupportedType() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				this.container.setMessageListener("Bingo"));
 	}
 
 	@Test
-	void testSessionTransactedModeReallyDoesDefaultToFalse() {
+	void sessionTransactedModeReallyDoesDefaultToFalse() {
 		assertThat(this.container.isPubSubNoLocal()).as("The [pubSubLocal] property of SimpleMessageListenerContainer " +
 				"must default to false. Change this test (and the attendant javadoc) if you have changed the default.").isFalse();
 	}
 
 	@Test
-	void testSettingConcurrentConsumersToZeroIsNotAllowed() {
+	void settingConcurrentConsumersToZeroIsNotAllowed() {
 		assertThatIllegalArgumentException().isThrownBy(() -> {
 				this.container.setConcurrentConsumers(0);
 				this.container.afterPropertiesSet();
@@ -85,7 +74,7 @@ class SimpleMessageListenerContainerTests {
 	}
 
 	@Test
-	void testSettingConcurrentConsumersToANegativeValueIsNotAllowed() {
+	void settingConcurrentConsumersToANegativeValueIsNotAllowed() {
 		assertThatIllegalArgumentException().isThrownBy(() -> {
 				this.container.setConcurrentConsumers(-198);
 				this.container.afterPropertiesSet();
@@ -93,7 +82,7 @@ class SimpleMessageListenerContainerTests {
 	}
 
 	@Test
-	void testContextRefreshedEventDoesNotStartTheConnectionIfAutoStartIsSetToFalse() throws Exception {
+	void contextRefreshedEventDoesNotStartTheConnectionIfAutoStartIsSetToFalse() throws Exception {
 		MessageConsumer messageConsumer = mock();
 		Session session = mock();
 		// Queue gets created in order to create MessageConsumer for that Destination...
@@ -124,7 +113,7 @@ class SimpleMessageListenerContainerTests {
 	}
 
 	@Test
-	void testContextRefreshedEventStartsTheConnectionByDefault() throws Exception {
+	void contextRefreshedEventStartsTheConnectionByDefault() throws Exception {
 		MessageConsumer messageConsumer = mock();
 		Session session = mock();
 		// Queue gets created in order to create MessageConsumer for that Destination...
@@ -156,7 +145,7 @@ class SimpleMessageListenerContainerTests {
 	}
 
 	@Test
-	void testCorrectSessionExposedForSessionAwareMessageListenerInvocation() throws Exception {
+	void correctSessionExposedForSessionAwareMessageListenerInvocation() throws Exception {
 		final SimpleMessageConsumer messageConsumer = new SimpleMessageConsumer();
 
 		final Session session = mock();
@@ -206,7 +195,7 @@ class SimpleMessageListenerContainerTests {
 	}
 
 	@Test
-	void testTaskExecutorCorrectlyInvokedWhenSpecified() throws Exception {
+	void taskExecutorCorrectlyInvokedWhenSpecified() throws Exception {
 		final SimpleMessageConsumer messageConsumer = new SimpleMessageConsumer();
 
 		final Session session = mock();
@@ -247,7 +236,7 @@ class SimpleMessageListenerContainerTests {
 	}
 
 	@Test
-	void testRegisteredExceptionListenerIsInvokedOnException() throws Exception {
+	void registeredExceptionListenerIsInvokedOnException() throws Exception {
 		final SimpleMessageConsumer messageConsumer = new SimpleMessageConsumer();
 
 		Session session = mock();
@@ -294,7 +283,7 @@ class SimpleMessageListenerContainerTests {
 	}
 
 	@Test
-	void testRegisteredErrorHandlerIsInvokedOnException() throws Exception {
+	void registeredErrorHandlerIsInvokedOnException() throws Exception {
 		final SimpleMessageConsumer messageConsumer = new SimpleMessageConsumer();
 
 		Session session = mock();
@@ -339,7 +328,7 @@ class SimpleMessageListenerContainerTests {
 	}
 
 	@Test
-	void testNoRollbackOccursIfSessionIsNotTransactedAndThatExceptionsDo_NOT_Propagate() throws Exception {
+	void noRollbackOccursIfSessionIsNotTransactedAndThatExceptionsDo_NOT_Propagate() throws Exception {
 		final SimpleMessageConsumer messageConsumer = new SimpleMessageConsumer();
 
 		Session session = mock();
@@ -378,7 +367,7 @@ class SimpleMessageListenerContainerTests {
 	}
 
 	@Test
-	void testTransactedSessionsGetRollbackLogicAppliedAndThatExceptionsStillDo_NOT_Propagate() throws Exception {
+	void transactedSessionsGetRollbackLogicAppliedAndThatExceptionsStillDo_NOT_Propagate() throws Exception {
 		this.container.setSessionTransacted(true);
 
 		final SimpleMessageConsumer messageConsumer = new SimpleMessageConsumer();
@@ -421,7 +410,7 @@ class SimpleMessageListenerContainerTests {
 	}
 
 	@Test
-	void testDestroyClosesConsumersSessionsAndConnectionInThatOrder() throws Exception {
+	void destroyClosesConsumersSessionsAndConnectionInThatOrder() throws Exception {
 		MessageConsumer messageConsumer = mock();
 		Session session = mock();
 		// Queue gets created in order to create MessageConsumer for that Destination...

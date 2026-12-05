@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util;
@@ -110,7 +99,7 @@ public abstract class CollectionUtils {
 	 * @since 5.3
 	 * @see #newHashMap(int)
 	 */
-	public static <K, V> LinkedHashMap<K, V> newLinkedHashMap(int expectedSize) {
+	public static <K, V extends @Nullable Object> LinkedHashMap<K, V> newLinkedHashMap(int expectedSize) {
 		return new LinkedHashMap<>(computeInitialCapacity(expectedSize), DEFAULT_LOAD_FACTOR);
 	}
 
@@ -503,7 +492,7 @@ public abstract class CollectionUtils {
 	}
 
 	/**
-	 * Adapt a {@code Map<K, List<V>>} to an {@code MultiValueMap<K, V>}.
+	 * Adapt a {@code Map<K, List<V>>} to a {@code MultiValueMap<K, V>}.
 	 * @param targetMap the original map
 	 * @return the adapted multi-value map (wrapping the original map)
 	 * @since 3.1
@@ -546,12 +535,11 @@ public abstract class CollectionUtils {
 	}
 
 	/**
-	 * Return a map that combines the provided maps. Invoking
-	 * {@link Map#put(Object, Object)} on the returned map will apply
-	 * {@code putFunction}, or will throw an
-	 * {@link UnsupportedOperationException} {@code putFunction} is
-	 * {@code null}. The same applies to {@link Map#putAll(Map)} and
-	 * {@code putAllFunction}.
+	 * Return a map that combines the provided maps.
+	 * <p>Invoking {@link Map#put(Object, Object)} on the returned map will apply
+	 * {@code putFunction}, or will throw an {@link UnsupportedOperationException}
+	 * if {@code putFunction} is {@code null}. The same applies to
+	 * {@link Map#putAll(Map)} and {@code putAllFunction}.
 	 * <p>In the case of a key collision, {@code first} takes precedence over
 	 * {@code second}. In other words, entries in {@code second} with a key
 	 * that is also mapped by {@code first} are effectively ignored.

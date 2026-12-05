@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory.config;
@@ -40,7 +29,7 @@ class PropertyPathFactoryBeanTests {
 
 
 	@Test
-	void testPropertyPathFactoryBeanWithSingletonResult() {
+	void propertyPathFactoryBeanWithSingletonResult() {
 		DefaultListableBeanFactory xbf = new DefaultListableBeanFactory();
 		new XmlBeanDefinitionReader(xbf).loadBeanDefinitions(CONTEXT);
 		assertThat(xbf.getBean("propertyPath1")).isEqualTo(12);
@@ -55,7 +44,7 @@ class PropertyPathFactoryBeanTests {
 	}
 
 	@Test
-	void testPropertyPathFactoryBeanWithPrototypeResult() {
+	void propertyPathFactoryBeanWithPrototypeResult() {
 		DefaultListableBeanFactory xbf = new DefaultListableBeanFactory();
 		new XmlBeanDefinitionReader(xbf).loadBeanDefinitions(CONTEXT);
 		assertThat(xbf.getType("tb.spouse")).isNull();
@@ -75,7 +64,7 @@ class PropertyPathFactoryBeanTests {
 	}
 
 	@Test
-	void testPropertyPathFactoryBeanWithNullResult() {
+	void propertyPathFactoryBeanWithNullResult() {
 		DefaultListableBeanFactory xbf = new DefaultListableBeanFactory();
 		new XmlBeanDefinitionReader(xbf).loadBeanDefinitions(CONTEXT);
 		assertThat(xbf.getType("tb.spouse.spouse")).isNull();
@@ -83,7 +72,7 @@ class PropertyPathFactoryBeanTests {
 	}
 
 	@Test
-	void testPropertyPathFactoryBeanAsInnerBean() {
+	void propertyPathFactoryBeanAsInnerBean() {
 		DefaultListableBeanFactory xbf = new DefaultListableBeanFactory();
 		new XmlBeanDefinitionReader(xbf).loadBeanDefinitions(CONTEXT);
 		TestBean spouse = (TestBean) xbf.getBean("otb.spouse");
@@ -94,14 +83,14 @@ class PropertyPathFactoryBeanTests {
 	}
 
 	@Test
-	void testPropertyPathFactoryBeanAsNullReference() {
+	void propertyPathFactoryBeanAsNullReference() {
 		DefaultListableBeanFactory xbf = new DefaultListableBeanFactory();
 		new XmlBeanDefinitionReader(xbf).loadBeanDefinitions(CONTEXT);
 		assertThat(xbf.getBean("tbWithNullReference", TestBean.class).getSpouse()).isNull();
 	}
 
 	@Test
-	void testPropertyPathFactoryBeanAsInnerNull() {
+	void propertyPathFactoryBeanAsInnerNull() {
 		DefaultListableBeanFactory xbf = new DefaultListableBeanFactory();
 		new XmlBeanDefinitionReader(xbf).loadBeanDefinitions(CONTEXT);
 		assertThat(xbf.getBean("tbWithInnerNull", TestBean.class).getSpouse()).isNull();

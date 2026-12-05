@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.codec;
@@ -24,7 +13,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 import org.jspecify.annotations.Nullable;
 import org.reactivestreams.Publisher;
@@ -33,6 +21,7 @@ import reactor.core.publisher.Mono;
 
 import org.springframework.core.ResolvableType;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferMatcher;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.LimitedDataBufferList;
 import org.springframework.core.log.LogFormatUtils;
@@ -62,7 +51,7 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 
 	private Charset defaultCharset = DEFAULT_CHARSET;
 
-	private final ConcurrentMap<Charset, byte[][]> delimitersCache = new ConcurrentHashMap<>();
+	private final Map<Charset, byte[][]> delimitersCache = new ConcurrentHashMap<>();
 
 
 	/**
@@ -100,7 +89,7 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 		byte[][] delimiterBytes = getDelimiterBytes(mimeType);
 
 		LimitedDataBufferList chunks = new LimitedDataBufferList(getMaxInMemorySize());
-		DataBufferUtils.Matcher matcher = DataBufferUtils.matcher(delimiterBytes);
+		DataBufferMatcher matcher = DataBufferUtils.matcher(delimiterBytes);
 
 		return Flux.from(input)
 				.concatMapIterable(buffer -> processDataBuffer(buffer, matcher, chunks))
@@ -127,20 +116,19 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 		});
 	}
 
-	private Collection<DataBuffer> processDataBuffer(DataBuffer buffer, DataBufferUtils.Matcher matcher,
+	private Collection<DataBuffer> processDataBuffer(DataBuffer buffer, DataBufferMatcher matcher,
 			LimitedDataBufferList chunks) {
 
-		boolean release = true;
+		List<DataBuffer> result = null;
+		DataBuffer split = null;
 		try {
-			List<DataBuffer> result = null;
 			do {
 				int endIndex = matcher.match(buffer);
 				if (endIndex == -1) {
 					chunks.add(buffer);
-					release = false;
-					break;
+					return (result != null) ? result : Collections.emptyList();
 				}
-				DataBuffer split = buffer.split(endIndex + 1);
+				split = buffer.split(endIndex + 1);
 				if (result == null) {
 					result = new ArrayList<>();
 				}
@@ -150,9 +138,11 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 						split.writePosition(split.writePosition() - delimiterLength);
 					}
 					result.add(split);
+					split = null;
 				}
 				else {
 					chunks.add(split);
+					split = null;
 					DataBuffer joined = buffer.factory().join(chunks);
 					if (this.stripDelimiter) {
 						joined.writePosition(joined.writePosition() - delimiterLength);
@@ -162,12 +152,16 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 				}
 			}
 			while (buffer.readableByteCount() > 0);
+			DataBufferUtils.release(buffer);
 			return (result != null ? result : Collections.emptyList());
 		}
-		finally {
-			if (release) {
-				DataBufferUtils.release(buffer);
+		catch (Throwable ex) {
+			// The source buffer is discarded by doOnDiscard, release only the split ones
+			DataBufferUtils.release(split);
+			if (result != null) {
+				result.forEach(DataBufferUtils::release);
 			}
+			throw ex;
 		}
 	}
 
@@ -175,14 +169,18 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 	public final T decode(DataBuffer dataBuffer, ResolvableType elementType,
 			@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
 
-		Charset charset = getCharset(mimeType);
-		T value = decodeInternal(dataBuffer, charset);
-		DataBufferUtils.release(dataBuffer);
-		LogFormatUtils.traceDebug(logger, traceOn -> {
-			String formatted = LogFormatUtils.formatValue(value, !traceOn);
-			return Hints.getLogPrefix(hints) + "Decoded " + formatted;
-		});
-		return value;
+		try {
+			Charset charset = getCharset(mimeType);
+			T value = decodeInternal(dataBuffer, charset);
+			LogFormatUtils.traceDebug(logger, traceOn -> {
+				String formatted = LogFormatUtils.formatValue(value, !traceOn);
+				return Hints.getLogPrefix(hints) + "Decoded " + formatted;
+			});
+			return value;
+		}
+		finally {
+			DataBufferUtils.release(dataBuffer);
+		}
 	}
 
 	private Charset getCharset(@Nullable MimeType mimeType) {

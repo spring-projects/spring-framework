@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.client;
@@ -28,6 +17,7 @@ import org.springframework.http.HttpStatusCode;
  * Exception thrown when an HTTP 4xx is received.
  *
  * @author Arjen Poutsma
+ * @author Sebastien Deleuze
  * @since 3.0
  * @see DefaultResponseErrorHandler
  */
@@ -85,7 +75,7 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	 * @since 5.1
 	 */
 	public static HttpClientErrorException create(
-			HttpStatusCode statusCode, String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+			HttpStatusCode statusCode, String statusText, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
 		return create(null, statusCode, statusText, headers, body, charset);
 	}
@@ -95,8 +85,9 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	 * with an optional prepared message.
 	 * @since 5.2.2
 	 */
+	@SuppressWarnings("deprecation")
 	public static HttpClientErrorException create(@Nullable String message, HttpStatusCode statusCode,
-			String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+			String statusText, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
 		if (statusCode instanceof HttpStatus status) {
 			return switch (status) {
@@ -124,6 +115,9 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 				case GONE -> message != null ?
 						new Gone(message, statusText, headers, body, charset) :
 						new Gone(statusText, headers, body, charset);
+				case PRECONDITION_FAILED -> message != null ?
+						new PreconditionFailed(message, statusText, headers, body, charset) :
+						new PreconditionFailed(statusText, headers, body, charset);
 				case UNSUPPORTED_MEDIA_TYPE -> message != null ?
 						new UnsupportedMediaType(message, statusText, headers, body, charset) :
 						new UnsupportedMediaType(statusText, headers, body, charset);
@@ -133,6 +127,9 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 				case UNPROCESSABLE_ENTITY -> message != null ?
 						new UnprocessableEntity(message, statusText, headers, body, charset) :
 						new UnprocessableEntity(statusText, headers, body, charset);
+				case UNPROCESSABLE_CONTENT -> message != null ?
+						new UnprocessableContent(message, statusText, headers, body, charset) :
+						new UnprocessableContent(statusText, headers, body, charset);
 				default -> message != null ?
 						new HttpClientErrorException(message, statusCode, statusText, headers, body, charset) :
 						new HttpClientErrorException(statusCode, statusText, headers, body, charset);
@@ -156,14 +153,16 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	@SuppressWarnings("serial")
 	public static final class BadRequest extends HttpClientErrorException {
 
-		private BadRequest(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.BAD_REQUEST, statusText, headers, body, charset);
+		private BadRequest(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.BAD_REQUEST, status, headers, body, charset);
 		}
 
-		private BadRequest(String message, String statusText,
-				HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+		private BadRequest(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
-			super(message, HttpStatus.BAD_REQUEST, statusText, headers, body, charset);
+			super(message, HttpStatus.BAD_REQUEST, status, headers, body, charset);
 		}
 	}
 
@@ -174,14 +173,16 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	@SuppressWarnings("serial")
 	public static final class Unauthorized extends HttpClientErrorException {
 
-		private Unauthorized(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.UNAUTHORIZED, statusText, headers, body, charset);
+		private Unauthorized(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.UNAUTHORIZED, status, headers, body, charset);
 		}
 
-		private Unauthorized(String message, String statusText,
-				HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+		private Unauthorized(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
-			super(message, HttpStatus.UNAUTHORIZED, statusText, headers, body, charset);
+			super(message, HttpStatus.UNAUTHORIZED, status, headers, body, charset);
 		}
 	}
 
@@ -192,14 +193,16 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	@SuppressWarnings("serial")
 	public static final class Forbidden extends HttpClientErrorException {
 
-		private Forbidden(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.FORBIDDEN, statusText, headers, body, charset);
+		private Forbidden(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.FORBIDDEN, status, headers, body, charset);
 		}
 
-		private Forbidden(String message, String statusText,
-				HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+		private Forbidden(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
-			super(message, HttpStatus.FORBIDDEN, statusText, headers, body, charset);
+			super(message, HttpStatus.FORBIDDEN, status, headers, body, charset);
 		}
 	}
 
@@ -210,14 +213,16 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	@SuppressWarnings("serial")
 	public static final class NotFound extends HttpClientErrorException {
 
-		private NotFound(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.NOT_FOUND, statusText, headers, body, charset);
+		private NotFound(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.NOT_FOUND, status, headers, body, charset);
 		}
 
-		private NotFound(String message, String statusText,
-				HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+		private NotFound(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
-			super(message, HttpStatus.NOT_FOUND, statusText, headers, body, charset);
+			super(message, HttpStatus.NOT_FOUND, status, headers, body, charset);
 		}
 	}
 
@@ -228,14 +233,16 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	@SuppressWarnings("serial")
 	public static final class MethodNotAllowed extends HttpClientErrorException {
 
-		private MethodNotAllowed(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.METHOD_NOT_ALLOWED, statusText, headers, body, charset);
+		private MethodNotAllowed(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.METHOD_NOT_ALLOWED, status, headers, body, charset);
 		}
 
-		private MethodNotAllowed(String message, String statusText,
-				HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+		private MethodNotAllowed(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
-			super(message, HttpStatus.METHOD_NOT_ALLOWED, statusText, headers, body, charset);
+			super(message, HttpStatus.METHOD_NOT_ALLOWED, status, headers, body, charset);
 		}
 	}
 
@@ -246,14 +253,16 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	@SuppressWarnings("serial")
 	public static final class NotAcceptable extends HttpClientErrorException {
 
-		private NotAcceptable(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.NOT_ACCEPTABLE, statusText, headers, body, charset);
+		private NotAcceptable(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.NOT_ACCEPTABLE, status, headers, body, charset);
 		}
 
-		private NotAcceptable(String message, String statusText,
-				HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+		private NotAcceptable(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
-			super(message, HttpStatus.NOT_ACCEPTABLE, statusText, headers, body, charset);
+			super(message, HttpStatus.NOT_ACCEPTABLE, status, headers, body, charset);
 		}
 	}
 
@@ -264,12 +273,16 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	@SuppressWarnings("serial")
 	public static final class Conflict extends HttpClientErrorException {
 
-		private Conflict(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.CONFLICT, statusText, headers, body, charset);
+		private Conflict(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.CONFLICT, status, headers, body, charset);
 		}
 
-		private Conflict(String message, String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(message, HttpStatus.CONFLICT, statusText, headers, body, charset);
+		private Conflict(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(message, HttpStatus.CONFLICT, status, headers, body, charset);
 		}
 	}
 
@@ -280,12 +293,36 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	@SuppressWarnings("serial")
 	public static final class Gone extends HttpClientErrorException {
 
-		private Gone(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.GONE, statusText, headers, body, charset);
+		private Gone(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.GONE, status, headers, body, charset);
 		}
 
-		private Gone(String message, String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(message, HttpStatus.GONE, statusText, headers, body, charset);
+		private Gone(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(message, HttpStatus.GONE, status, headers, body, charset);
+		}
+	}
+
+	/**
+	 * {@link HttpClientErrorException} for status HTTP 412 Precondition Failed.
+	 * @since 7.1
+	 */
+	@SuppressWarnings("serial")
+	public static final class PreconditionFailed extends HttpClientErrorException {
+
+		private PreconditionFailed(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.PRECONDITION_FAILED, status, headers, body, charset);
+		}
+
+		private PreconditionFailed(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(message, HttpStatus.PRECONDITION_FAILED, status, headers, body, charset);
 		}
 	}
 
@@ -296,32 +333,58 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	@SuppressWarnings("serial")
 	public static final class UnsupportedMediaType extends HttpClientErrorException {
 
-		private UnsupportedMediaType(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.UNSUPPORTED_MEDIA_TYPE, statusText, headers, body, charset);
+		private UnsupportedMediaType(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.UNSUPPORTED_MEDIA_TYPE, status, headers, body, charset);
 		}
 
-		private UnsupportedMediaType(String message, String statusText,
-				HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+		private UnsupportedMediaType(String message, String status,
+				HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
-			super(message, HttpStatus.UNSUPPORTED_MEDIA_TYPE, statusText, headers, body, charset);
+			super(message, HttpStatus.UNSUPPORTED_MEDIA_TYPE, status, headers, body, charset);
+		}
+	}
+
+	/**
+	 * {@link HttpClientErrorException} for status HTTP 422 Unprocessable Content.
+	 * @since 7.0
+	 */
+	@SuppressWarnings("serial")
+	public static final class UnprocessableContent extends HttpClientErrorException {
+
+		private UnprocessableContent(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.UNPROCESSABLE_CONTENT, status, headers, body, charset);
+		}
+
+		private UnprocessableContent(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(message, HttpStatus.UNPROCESSABLE_CONTENT, status, headers, body, charset);
 		}
 	}
 
 	/**
 	 * {@link HttpClientErrorException} for status HTTP 422 Unprocessable Entity.
 	 * @since 5.1
+	 * @deprecated since 7.0 in favor of {@link UnprocessableContent}
 	 */
+	@Deprecated(since = "7.0")
 	@SuppressWarnings("serial")
 	public static final class UnprocessableEntity extends HttpClientErrorException {
 
-		private UnprocessableEntity(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.UNPROCESSABLE_ENTITY, statusText, headers, body, charset);
+		private UnprocessableEntity(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.UNPROCESSABLE_ENTITY, status, headers, body, charset);
 		}
 
-		private UnprocessableEntity(String message, String statusText,
-				HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+		private UnprocessableEntity(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
-			super(message, HttpStatus.UNPROCESSABLE_ENTITY, statusText, headers, body, charset);
+			super(message, HttpStatus.UNPROCESSABLE_ENTITY, status, headers, body, charset);
 		}
 	}
 
@@ -332,14 +395,16 @@ public class HttpClientErrorException extends HttpStatusCodeException {
 	@SuppressWarnings("serial")
 	public static final class TooManyRequests extends HttpClientErrorException {
 
-		private TooManyRequests(String statusText, HttpHeaders headers, byte[] body, @Nullable Charset charset) {
-			super(HttpStatus.TOO_MANY_REQUESTS, statusText, headers, body, charset);
+		private TooManyRequests(
+				String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
+
+			super(HttpStatus.TOO_MANY_REQUESTS, status, headers, body, charset);
 		}
 
-		private TooManyRequests(String message, String statusText,
-				HttpHeaders headers, byte[] body, @Nullable Charset charset) {
+		private TooManyRequests(
+				String message, String status, HttpHeaders headers, byte @Nullable [] body, @Nullable Charset charset) {
 
-			super(message, HttpStatus.TOO_MANY_REQUESTS, statusText, headers, body, charset);
+			super(message, HttpStatus.TOO_MANY_REQUESTS, status, headers, body, charset);
 		}
 	}
 

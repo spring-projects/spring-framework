@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.resource;
@@ -104,7 +93,7 @@ class ResourceUrlEncodingFilterTests {
 	}
 
 	@Test // SPR-13757
-	public void encodeContextPathUrlWithoutSuffix() throws Exception {
+	void encodeContextPathUrlWithoutSuffix() throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/context");
 		request.setContextPath("/context");
 
@@ -122,7 +111,7 @@ class ResourceUrlEncodingFilterTests {
 	}
 
 	@Test // SPR-13018
-	public void encodeEmptyUrlWithContext() throws Exception {
+	void encodeEmptyUrlWithContext() throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/context/foo");
 		request.setContextPath("/context");
 
@@ -130,7 +119,7 @@ class ResourceUrlEncodingFilterTests {
 	}
 
 	@Test // SPR-13374
-	public void encodeUrlWithRequestParams() throws Exception {
+	void encodeUrlWithRequestParams() throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/foo");
 		request.setContextPath("/");
 
@@ -139,7 +128,7 @@ class ResourceUrlEncodingFilterTests {
 	}
 
 	@Test // SPR-13847
-	public void encodeUrlPreventStringOutOfBounds() throws Exception {
+	void encodeUrlPreventStringOutOfBounds() throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/context-path/index");
 		request.setContextPath("/context-path");
 		request.setServletPath("");
@@ -148,7 +137,7 @@ class ResourceUrlEncodingFilterTests {
 	}
 
 	@Test // SPR-17535
-	public void encodeUrlWithFragment() throws Exception {
+	void encodeUrlWithFragment() throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/foo");
 		request.setContextPath("/");
 
@@ -161,7 +150,7 @@ class ResourceUrlEncodingFilterTests {
 	}
 
 	@Test // gh-23508
-	public void invalidLookupPath() throws Exception {
+	void invalidLookupPath() throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest();
 		request.setRequestURI("/a/b/../logo.png");
 		request.setServletPath("/a/logo.png");

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.context.support;
@@ -209,7 +198,7 @@ class BootstrapTestUtilsMergedConfigTests extends AbstractContextConfigurationUt
 	 * @since 5.3
 	 */
 	@Test
-	public void buildMergedConfigForNestedTestClassWithInheritedConfig() {
+	void buildMergedConfigForNestedTestClassWithInheritedConfig() {
 		Class<?> testClass = OuterTestCase.NestedTestCaseWithInheritedConfig.class;
 		Class<?>[] expectedClasses = array(FooConfig.class);
 		MergedContextConfiguration mergedConfig = buildMergedContextConfiguration(testClass);
@@ -222,7 +211,7 @@ class BootstrapTestUtilsMergedConfigTests extends AbstractContextConfigurationUt
 	 * @since 5.3
 	 */
 	@Test
-	public void buildMergedConfigForNestedTestClassWithMergedInheritedConfig() {
+	void buildMergedConfigForNestedTestClassWithMergedInheritedConfig() {
 		Class<?> testClass = OuterTestCase.NestedTestCaseWithMergedInheritedConfig.class;
 		Class<?>[] expectedClasses = array(FooConfig.class, BarConfig.class);
 		MergedContextConfiguration mergedConfig = buildMergedContextConfiguration(testClass);
@@ -235,7 +224,7 @@ class BootstrapTestUtilsMergedConfigTests extends AbstractContextConfigurationUt
 	 * @since 5.3
 	 */
 	@Test
-	public void buildMergedConfigForNestedTestClassWithOverriddenConfig() {
+	void buildMergedConfigForNestedTestClassWithOverriddenConfig() {
 		Class<?> testClass = OuterTestCase.NestedTestCaseWithOverriddenConfig.class;
 		Class<?>[] expectedClasses = array(BarConfig.class);
 		MergedContextConfiguration mergedConfig = buildMergedContextConfiguration(testClass);
@@ -248,7 +237,7 @@ class BootstrapTestUtilsMergedConfigTests extends AbstractContextConfigurationUt
 	 * @since 5.3
 	 */
 	@Test
-	public void buildMergedConfigForDoubleNestedTestClassWithInheritedOverriddenConfig() {
+	void buildMergedConfigForDoubleNestedTestClassWithInheritedOverriddenConfig() {
 		Class<?> testClass = OuterTestCase.NestedTestCaseWithOverriddenConfig.DoubleNestedTestCaseWithInheritedOverriddenConfig.class;
 		Class<?>[] expectedClasses = array(BarConfig.class);
 		MergedContextConfiguration mergedConfig = buildMergedContextConfiguration(testClass);
@@ -261,7 +250,7 @@ class BootstrapTestUtilsMergedConfigTests extends AbstractContextConfigurationUt
 	 * @since 5.3
 	 */
 	@Test
-	public void buildMergedConfigForContextHierarchy() {
+	void buildMergedConfigForContextHierarchy() {
 		Class<?> testClass = ContextHierarchyOuterTestCase.class;
 		Class<?>[] expectedClasses = array(BarConfig.class);
 
@@ -280,7 +269,7 @@ class BootstrapTestUtilsMergedConfigTests extends AbstractContextConfigurationUt
 	 * @since 5.3
 	 */
 	@Test
-	public void buildMergedConfigForNestedTestClassWithInheritedConfigForContextHierarchy() {
+	void buildMergedConfigForNestedTestClassWithInheritedConfigForContextHierarchy() {
 		Class<?> enclosingTestClass = ContextHierarchyOuterTestCase.class;
 		Class<?> testClass = ContextHierarchyOuterTestCase.NestedTestCaseWithInheritedConfig.class;
 		Class<?>[] expectedClasses = array(BarConfig.class);
@@ -300,7 +289,7 @@ class BootstrapTestUtilsMergedConfigTests extends AbstractContextConfigurationUt
 	 * @since 5.3
 	 */
 	@Test
-	public void buildMergedConfigForNestedTestClassWithMergedInheritedConfigForContextHierarchy() {
+	void buildMergedConfigForNestedTestClassWithMergedInheritedConfigForContextHierarchy() {
 		Class<?> testClass = ContextHierarchyOuterTestCase.NestedTestCaseWithMergedInheritedConfig.class;
 		Class<?>[] expectedClasses = array(BarConfig.class, BazConfig.class);
 
@@ -319,7 +308,7 @@ class BootstrapTestUtilsMergedConfigTests extends AbstractContextConfigurationUt
 	 * @since 5.3
 	 */
 	@Test
-	public void buildMergedConfigForNestedTestClassWithOverriddenConfigForContextHierarchy() {
+	void buildMergedConfigForNestedTestClassWithOverriddenConfigForContextHierarchy() {
 		Class<?> testClass = ContextHierarchyOuterTestCase.NestedTestCaseWithOverriddenConfig.class;
 		MergedContextConfiguration mergedConfig = buildMergedContextConfiguration(testClass);
 		assertThat(mergedConfig).as("merged config").isNotNull();

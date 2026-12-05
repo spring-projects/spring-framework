@@ -1,22 +1,10 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.io.buffer;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -39,12 +27,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-import org.apache.commons.logging.Log;
-import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 import org.reactivestreams.Publisher;
 import org.reactivestreams.Subscriber;
 import org.reactivestreams.Subscription;
+import reactor.core.Exceptions;
 import reactor.core.publisher.BaseSubscriber;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.FluxSink;
@@ -59,16 +46,14 @@ import org.springframework.util.CollectionUtils;
 /**
  * Utility class for working with {@link DataBuffer DataBuffers}.
  *
+ * <p>This class adds the methods based on Reactive Streams to the ones inherited
+ * from {@link DataBuffers}, which can be used without Reactor on the classpath.
+ *
  * @author Arjen Poutsma
  * @author Brian Clozel
  * @since 5.0
  */
-public abstract class DataBufferUtils {
-
-	private static final Log logger = LogFactory.getLog(DataBufferUtils.class);
-
-	private static final Consumer<DataBuffer> RELEASE_CONSUMER = DataBufferUtils::release;
-
+public abstract class DataBufferUtils extends DataBuffers {
 
 	//---------------------------------------------------------------------
 	// Reading
@@ -223,9 +208,9 @@ public abstract class DataBufferUtils {
 
 		try {
 			if (resource.isFile()) {
-				File file = resource.getFile();
+				Path filePath = resource.getFilePath();
 				return readAsynchronousFileChannel(
-						() -> AsynchronousFileChannel.open(file.toPath(), StandardOpenOption.READ),
+						() -> AsynchronousFileChannel.open(filePath, StandardOpenOption.READ),
 						position, bufferFactory, bufferSize);
 			}
 		}
@@ -233,7 +218,7 @@ public abstract class DataBufferUtils {
 			// fallback to resource.readableChannel(), below
 		}
 		Flux<DataBuffer> result = readByteChannel(resource::readableChannel, bufferFactory, bufferSize);
-		return position == 0 ? result : skipUntilByteCount(result, position);
+		return (position == 0 ? result : skipUntilByteCount(result, position));
 	}
 
 
@@ -556,86 +541,6 @@ public abstract class DataBufferUtils {
 	}
 
 	/**
-	 * Retain the given data buffer, if it is a {@link PooledDataBuffer}.
-	 * @param dataBuffer the data buffer to retain
-	 * @return the retained buffer
-	 */
-	@SuppressWarnings("unchecked")
-	public static <T extends DataBuffer> T retain(T dataBuffer) {
-		if (dataBuffer instanceof PooledDataBuffer pooledDataBuffer) {
-			return (T) pooledDataBuffer.retain();
-		}
-		else {
-			return dataBuffer;
-		}
-	}
-
-	/**
-	 * Associate the given hint with the data buffer if it is a pooled buffer
-	 * and supports leak tracking.
-	 * @param dataBuffer the data buffer to attach the hint to
-	 * @param hint the hint to attach
-	 * @return the input buffer
-	 * @since 5.3.2
-	 */
-	@SuppressWarnings("unchecked")
-	public static <T extends DataBuffer> T touch(T dataBuffer, Object hint) {
-		if (dataBuffer instanceof TouchableDataBuffer touchableDataBuffer) {
-			return (T) touchableDataBuffer.touch(hint);
-		}
-		else {
-			return dataBuffer;
-		}
-	}
-
-	/**
-	 * Release the given data buffer. If it is a {@link PooledDataBuffer} and
-	 * has been {@linkplain PooledDataBuffer#isAllocated() allocated}, this
-	 * method will call {@link PooledDataBuffer#release()}. If it is a
-	 * {@link CloseableDataBuffer}, this method will call
-	 * {@link CloseableDataBuffer#close()}.
-	 * @param dataBuffer the data buffer to release
-	 * @return {@code true} if the buffer was released; {@code false} otherwise.
-	 */
-	public static boolean release(@Nullable DataBuffer dataBuffer) {
-		if (dataBuffer instanceof PooledDataBuffer pooledDataBuffer) {
-			if (pooledDataBuffer.isAllocated()) {
-				try {
-					return pooledDataBuffer.release();
-				}
-				catch (IllegalStateException ex) {
-					if (logger.isDebugEnabled()) {
-						logger.debug("Failed to release PooledDataBuffer: " + dataBuffer, ex);
-					}
-					return false;
-				}
-			}
-		}
-		else if (dataBuffer instanceof CloseableDataBuffer closeableDataBuffer) {
-			try {
-				closeableDataBuffer.close();
-				return true;
-			}
-			catch (IllegalStateException ex) {
-				if (logger.isDebugEnabled()) {
-					logger.debug("Failed to release CloseableDataBuffer " + dataBuffer, ex);
-				}
-				return false;
-
-			}
-		}
-		return false;
-	}
-
-	/**
-	 * Return a consumer that calls {@link #release(DataBuffer)} on all
-	 * passed data buffers.
-	 */
-	public static Consumer<DataBuffer> releaseConsumer() {
-		return RELEASE_CONSUMER;
-	}
-
-	/**
 	 * Return a new {@code DataBuffer} composed of joining together the given
 	 * {@code dataBuffers} elements. Depending on the {@link DataBuffer} type,
 	 * the returned buffer may be a single buffer containing all data of the
@@ -681,287 +586,15 @@ public abstract class DataBufferUtils {
 	}
 
 	/**
-	 * Return a {@link Matcher} for the given delimiter.
-	 * The matcher can be used to find the delimiters in a stream of data buffers.
-	 * @param delimiter the delimiter bytes to find
-	 * @return the matcher
-	 * @since 5.2
-	 */
-	public static Matcher matcher(byte[] delimiter) {
-		return createMatcher(delimiter);
-	}
-
-	/**
-	 * Return a {@link Matcher} for the given delimiters.
-	 * The matcher can be used to find the delimiters in a stream of data buffers.
-	 * @param delimiters the delimiters bytes to find
-	 * @return the matcher
-	 * @since 5.2
-	 */
-	public static Matcher matcher(byte[]... delimiters) {
-		Assert.isTrue(delimiters.length > 0, "Delimiters must not be empty");
-		return (delimiters.length == 1 ? createMatcher(delimiters[0]) : new CompositeMatcher(delimiters));
-	}
-
-	private static NestedMatcher createMatcher(byte[] delimiter) {
-		// extract length due to Eclipse IDE compiler error in switch expression
-		int length = delimiter.length;
-		Assert.isTrue(length > 0, "Delimiter must not be empty");
-		return switch (length) {
-			case 1 -> (delimiter[0] == 10 ? SingleByteMatcher.NEWLINE_MATCHER : new SingleByteMatcher(delimiter));
-			case 2 -> new TwoByteMatcher(delimiter);
-			default -> new KnuthMorrisPrattMatcher(delimiter);
-		};
-	}
-
-
-	/**
 	 * Contract to find delimiter(s) against one or more data buffers that can
 	 * be passed one at a time to the {@link #match(DataBuffer)} method.
 	 *
 	 * @since 5.2
 	 * @see #match(DataBuffer)
+	 * @deprecated as of 7.1 in favor of {@link DataBufferMatcher}
 	 */
-	public interface Matcher {
-
-		/**
-		 * Find the first matching delimiter and return the index of the last
-		 * byte of the delimiter, or {@code -1} if not found.
-		 */
-		int match(DataBuffer dataBuffer);
-
-		/**
-		 * Return the delimiter from the last invocation of {@link #match(DataBuffer)}.
-		 */
-		byte[] delimiter();
-
-		/**
-		 * Reset the state of this matcher.
-		 */
-		void reset();
-	}
-
-
-	/**
-	 * Matcher that supports searching for multiple delimiters.
-	 */
-	private static class CompositeMatcher implements Matcher {
-
-		private static final byte[] NO_DELIMITER = new byte[0];
-
-
-		private final NestedMatcher[] matchers;
-
-		byte[] longestDelimiter = NO_DELIMITER;
-
-		CompositeMatcher(byte[][] delimiters) {
-			this.matchers = initMatchers(delimiters);
-		}
-
-		private static NestedMatcher[] initMatchers(byte[][] delimiters) {
-			NestedMatcher[] matchers = new NestedMatcher[delimiters.length];
-			for (int i = 0; i < delimiters.length; i++) {
-				matchers[i] = createMatcher(delimiters[i]);
-			}
-			return matchers;
-		}
-
-		@Override
-		public int match(DataBuffer dataBuffer) {
-			this.longestDelimiter = NO_DELIMITER;
-
-			for (int pos = dataBuffer.readPosition(); pos < dataBuffer.writePosition(); pos++) {
-				byte b = dataBuffer.getByte(pos);
-
-				for (NestedMatcher matcher : this.matchers) {
-					if (matcher.match(b) && matcher.delimiter().length > this.longestDelimiter.length) {
-						this.longestDelimiter = matcher.delimiter();
-					}
-				}
-
-				if (this.longestDelimiter != NO_DELIMITER) {
-					reset();
-					return pos;
-				}
-			}
-			return -1;
-		}
-
-		@Override
-		public byte[] delimiter() {
-			Assert.state(this.longestDelimiter != NO_DELIMITER, "'delimiter' not set");
-			return this.longestDelimiter;
-		}
-
-		@Override
-		public void reset() {
-			for (NestedMatcher matcher : this.matchers) {
-				matcher.reset();
-			}
-		}
-	}
-
-
-	/**
-	 * Matcher that can be nested within {@link CompositeMatcher} where multiple
-	 * matchers advance together using the same index, one byte at a time.
-	 */
-	private interface NestedMatcher extends Matcher {
-
-		/**
-		 * Perform a match against the next byte of the stream and return true
-		 * if the delimiter is fully matched.
-		 */
-		boolean match(byte b);
-
-	}
-
-
-	/**
-	 * Matcher for a single byte delimiter.
-	 */
-	private static class SingleByteMatcher implements NestedMatcher {
-
-		static final SingleByteMatcher NEWLINE_MATCHER = new SingleByteMatcher(new byte[] {10});
-
-		private final byte[] delimiter;
-
-		SingleByteMatcher(byte[] delimiter) {
-			Assert.isTrue(delimiter.length == 1, "Expected a 1 byte delimiter");
-			this.delimiter = delimiter;
-		}
-
-		@Override
-		public int match(DataBuffer dataBuffer) {
-			for (int pos = dataBuffer.readPosition(); pos < dataBuffer.writePosition(); pos++) {
-				byte b = dataBuffer.getByte(pos);
-				if (match(b)) {
-					return pos;
-				}
-			}
-			return -1;
-		}
-
-		@Override
-		public boolean match(byte b) {
-			return this.delimiter[0] == b;
-		}
-
-		@Override
-		public byte[] delimiter() {
-			return this.delimiter;
-		}
-
-		@Override
-		public void reset() {
-		}
-	}
-
-
-	/**
-	 * Base class for a {@link NestedMatcher}.
-	 */
-	private abstract static class AbstractNestedMatcher implements NestedMatcher {
-
-		private final byte[] delimiter;
-
-		private int matches = 0;
-
-
-		protected AbstractNestedMatcher(byte[] delimiter) {
-			this.delimiter = delimiter;
-		}
-
-		protected void setMatches(int index) {
-			this.matches = index;
-		}
-
-		protected int getMatches() {
-			return this.matches;
-		}
-
-		@Override
-		public int match(DataBuffer dataBuffer) {
-			for (int pos = dataBuffer.readPosition(); pos < dataBuffer.writePosition(); pos++) {
-				byte b = dataBuffer.getByte(pos);
-				if (match(b)) {
-					reset();
-					return pos;
-				}
-			}
-			return -1;
-		}
-
-		@Override
-		public boolean match(byte b) {
-			if (b == this.delimiter[this.matches]) {
-				this.matches++;
-				return (this.matches == delimiter().length);
-			}
-			return false;
-		}
-
-		@Override
-		public byte[] delimiter() {
-			return this.delimiter;
-		}
-
-		@Override
-		public void reset() {
-			this.matches = 0;
-		}
-	}
-
-
-	/**
-	 * Matcher with a 2 byte delimiter that does not benefit from a
-	 * Knuth-Morris-Pratt suffix-prefix table.
-	 */
-	private static class TwoByteMatcher extends AbstractNestedMatcher {
-
-		protected TwoByteMatcher(byte[] delimiter) {
-			super(delimiter);
-			Assert.isTrue(delimiter.length == 2, "Expected a 2-byte delimiter");
-		}
-	}
-
-
-	/**
-	 * Implementation of {@link Matcher} that uses the Knuth-Morris-Pratt algorithm.
-	 * @see <a href="https://www.nayuki.io/page/knuth-morris-pratt-string-matching">Knuth-Morris-Pratt string matching</a>
-	 */
-	private static class KnuthMorrisPrattMatcher extends AbstractNestedMatcher {
-
-		private final int[] table;
-
-		public KnuthMorrisPrattMatcher(byte[] delimiter) {
-			super(delimiter);
-			this.table = longestSuffixPrefixTable(delimiter);
-		}
-
-		private static int[] longestSuffixPrefixTable(byte[] delimiter) {
-			int[] result = new int[delimiter.length];
-			result[0] = 0;
-			for (int i = 1; i < delimiter.length; i++) {
-				int j = result[i - 1];
-				while (j > 0 && delimiter[i] != delimiter[j]) {
-					j = result[j - 1];
-				}
-				if (delimiter[i] == delimiter[j]) {
-					j++;
-				}
-				result[i] = j;
-			}
-			return result;
-		}
-
-		@Override
-		public boolean match(byte b) {
-			while (getMatches() > 0 && b != delimiter()[getMatches()]) {
-				setMatches(this.table[getMatches() - 1]);
-			}
-			return super.match(b);
-		}
+	@Deprecated(since = "7.1", forRemoval = true)
+	public interface Matcher extends DataBufferMatcher {
 	}
 
 
@@ -1068,11 +701,22 @@ public abstract class DataBufferUtils {
 			Assert.state(iterator.hasNext(), "No ByteBuffer available");
 			ByteBuffer byteBuffer = iterator.next();
 			Attachment attachment = new Attachment(dataBuffer, iterator);
-			this.channel.read(byteBuffer, this.position.get(), attachment, this);
+			try {
+				this.channel.read(byteBuffer, this.position.get(), attachment, this);
+			}
+			catch (Throwable ex) {
+				Exceptions.throwIfFatal(ex);
+				// If the exception escapes, route it to the failure handler
+				failed(ex, attachment);
+			}
 		}
 
 		@Override
 		public void completed(Integer read, Attachment attachment) {
+			if (!attachment.markHandled()) {
+				return;
+			}
+
 			attachment.iterator().close();
 			DataBuffer dataBuffer = attachment.dataBuffer();
 
@@ -1108,6 +752,10 @@ public abstract class DataBufferUtils {
 
 		@Override
 		public void failed(Throwable ex, Attachment attachment) {
+			if (!attachment.markHandled()) {
+				return;
+			}
+
 			attachment.iterator().close();
 			release(attachment.dataBuffer());
 
@@ -1120,7 +768,24 @@ public abstract class DataBufferUtils {
 			IDLE, READING, DISPOSED
 		}
 
-		private record Attachment(DataBuffer dataBuffer, DataBuffer.ByteBufferIterator iterator) {}
+		private record Attachment(
+				DataBuffer dataBuffer, DataBuffer.ByteBufferIterator iterator, AtomicBoolean handled) {
+
+			Attachment(DataBuffer dataBuffer, DataBuffer.ByteBufferIterator iterator) {
+				this(dataBuffer, iterator, new AtomicBoolean());
+			}
+
+			/**
+			 * Mark this read operation as handled.
+			 * <p>Guards against the {@link CompletionHandler} being invoked more than
+			 * once for the same read, as happens on Windows when the end of the file
+			 * is reported synchronously, see
+			 * <a href="https://bugs.openjdk.org/browse/JDK-8351404">JDK-8351404</a>.
+			 */
+			boolean markHandled() {
+				return this.handled.compareAndSet(false, true);
+			}
+		}
 	}
 
 
@@ -1144,9 +809,11 @@ public abstract class DataBufferUtils {
 		protected void hookOnNext(DataBuffer dataBuffer) {
 			try {
 				try (DataBuffer.ByteBufferIterator iterator = dataBuffer.readableByteBuffers()) {
-					ByteBuffer byteBuffer = iterator.next();
-					while (byteBuffer.hasRemaining()) {
-						this.channel.write(byteBuffer);
+					while (iterator.hasNext()) {
+						ByteBuffer byteBuffer = iterator.next();
+						while (byteBuffer.hasRemaining()) {
+							this.channel.write(byteBuffer);
+						}
 					}
 				}
 				this.sink.next(dataBuffer);
@@ -1211,7 +878,12 @@ public abstract class DataBufferUtils {
 				long pos = this.position.get();
 				Attachment attachment = new Attachment(byteBuffer, dataBuffer, iterator);
 				this.writing.set(true);
-				this.channel.write(byteBuffer, pos, attachment, this);
+				write(byteBuffer, pos, attachment);
+			}
+			else {
+				iterator.close();
+				this.sink.next(dataBuffer);
+				request(1);
 			}
 		}
 
@@ -1236,19 +908,20 @@ public abstract class DataBufferUtils {
 		@Override
 		public void completed(Integer written, Attachment attachment) {
 			DataBuffer.ByteBufferIterator iterator = attachment.iterator();
-			iterator.close();
 
 			long pos = this.position.addAndGet(written);
 			ByteBuffer byteBuffer = attachment.byteBuffer();
 
 			if (byteBuffer.hasRemaining()) {
-				this.channel.write(byteBuffer, pos, attachment, this);
+				write(byteBuffer, pos, attachment);
 			}
 			else if (iterator.hasNext()) {
 				ByteBuffer next = iterator.next();
-				this.channel.write(next, pos, attachment, this);
+				Attachment nextAttachment = new Attachment(next, attachment.dataBuffer(), iterator);
+				write(next, pos, nextAttachment);
 			}
 			else {
+				iterator.close();
 				this.sink.next(attachment.dataBuffer());
 				this.writing.set(false);
 
@@ -1262,6 +935,17 @@ public abstract class DataBufferUtils {
 				else {
 					request(1);
 				}
+			}
+		}
+
+		private void write(ByteBuffer byteBuffer, long pos, Attachment attachment) {
+			try {
+				this.channel.write(byteBuffer, pos, attachment, this);
+			}
+			catch (Throwable ex) {
+				Exceptions.throwIfFatal(ex);
+				// If the exception escapes, route it to the failure handler
+				failed(ex, attachment);
 			}
 		}
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.orm.jpa.vendor;
@@ -45,10 +34,6 @@ import org.springframework.transaction.TransactionException;
  * EclipseLink in shared cache mode.
  *
  * <p><b>NOTE: This dialect supports custom isolation levels with limitations.</b>
- * Consistent isolation level handling is only guaranteed when all Spring
- * transaction definitions specify a concrete isolation level and when using the
- * default isolation level with non-readOnly and non-lazy transactions; see the
- * {@link #setLazyDatabaseTransaction "lazyDatabaseTransaction" javadoc} for details.
  * Internal locking happens for transaction isolation management in EclipseLink's
  * DatabaseLogin, at the granularity of the {@code EclipseLinkJpaDialect} instance;
  * for independent persistence units with different target databases, use distinct
@@ -79,13 +64,6 @@ public class EclipseLinkJpaDialect extends DefaultJpaDialect {
 	 * even for non-read-only transactions, allowing access to EclipseLink's
 	 * shared cache and following EclipseLink's connection mode configuration,
 	 * assuming that isolation and visibility at the JDBC level are less important.
-	 * <p><b>NOTE: Lazy database transactions are not guaranteed to work reliably
-	 * in combination with custom isolation levels. Use read-only as well as this
-	 * lazy flag with care. If other transactions use custom isolation levels,
-	 * it is not recommended to use read-only and lazy transactions at all.</b>
-	 * Otherwise, you may see non-default isolation levels used during read-only
-	 * or lazy access. If this is not acceptable, don't use read-only and lazy
-	 * next to custom isolation levels in potentially concurrent transactions.
 	 * @see org.eclipse.persistence.sessions.UnitOfWork#beginEarlyTransaction()
 	 * @see TransactionDefinition#isReadOnly()
 	 * @see TransactionDefinition#getIsolationLevel()
@@ -98,6 +76,10 @@ public class EclipseLinkJpaDialect extends DefaultJpaDialect {
 	@Override
 	public @Nullable Object beginTransaction(EntityManager entityManager, TransactionDefinition definition)
 			throws PersistenceException, SQLException, TransactionException {
+
+		if (definition.getTimeout() != TransactionDefinition.TIMEOUT_DEFAULT) {
+			entityManager.getTransaction().setTimeout(definition.getTimeout());
+		}
 
 		int currentIsolationLevel = definition.getIsolationLevel();
 		if (currentIsolationLevel != TransactionDefinition.ISOLATION_DEFAULT) {
@@ -149,7 +131,8 @@ public class EclipseLinkJpaDialect extends DefaultJpaDialect {
 			entityManager.getTransaction().begin();
 		}
 
-		return null;
+		// Reuse JPA 4.0 FlushModeType.EXPLICIT handling from superclass.
+		return prepareFlushMode(entityManager, definition.isReadOnly());
 	}
 
 	@Override
@@ -167,7 +150,7 @@ public class EclipseLinkJpaDialect extends DefaultJpaDialect {
 	 * This is useful to defer the early transaction begin that obtaining a
 	 * JDBC Connection implies within an EclipseLink EntityManager.
 	 */
-	private static class EclipseLinkConnectionHandle implements ConnectionHandle {
+	private class EclipseLinkConnectionHandle implements ConnectionHandle {
 
 		private final EntityManager entityManager;
 
@@ -179,10 +162,26 @@ public class EclipseLinkJpaDialect extends DefaultJpaDialect {
 
 		@Override
 		public Connection getConnection() {
-			if (this.connection == null) {
-				this.connection = this.entityManager.unwrap(Connection.class);
+			Connection con = this.connection;
+			if (con == null) {
+				UnitOfWork uow = this.entityManager.unwrap(UnitOfWork.class);
+				if (uow.getParent().isInTransaction()) {
+					// Existing Connection to be retrieved from this EntityManager.
+					con = this.entityManager.unwrap(Connection.class);
+				}
+				else {
+					// New Connection to be acquired by this EntityManager.
+					transactionIsolationLock.lock();
+					try {
+						con = this.entityManager.unwrap(Connection.class);
+					}
+					finally {
+						transactionIsolationLock.unlock();
+					}
+				}
+				this.connection = con;
 			}
-			return this.connection;
+			return con;
 		}
 	}
 

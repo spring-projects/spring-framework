@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -43,7 +32,9 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpOutputMessage;
 import org.springframework.http.HttpRange;
+import org.springframework.http.HttpRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ProblemDetail;
@@ -63,7 +54,10 @@ import org.springframework.web.accept.ContentNegotiationManager;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.method.support.HandlerMethodReturnValueHandler;
+import org.springframework.web.method.support.ModelAndViewContainer;
+import org.springframework.web.servlet.ErrorResponseViewResolver;
 import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.util.UrlPathHelper;
 
 /**
@@ -104,6 +98,8 @@ public abstract class AbstractMessageConverterMethodProcessor extends AbstractMe
 	private final List<ErrorResponse.Interceptor> errorResponseInterceptors = new ArrayList<>();
 
 	private final Set<String> safeExtensions = new HashSet<>();
+
+	private @Nullable ErrorResponseViewResolver errorResponseViewResolver;
 
 
 	/**
@@ -151,6 +147,27 @@ public abstract class AbstractMessageConverterMethodProcessor extends AbstractMe
 
 
 	/**
+	 * Configure an {@link ErrorResponseViewResolver} to render problem details
+	 * as views when the client prefers HTML.
+	 * @param errorResponseViewResolver the resolver to use, or {@code null} to
+	 * always write problem details with message converters
+	 * @since 7.1
+	 */
+	public void setErrorResponseViewResolver(@Nullable ErrorResponseViewResolver errorResponseViewResolver) {
+		this.errorResponseViewResolver = errorResponseViewResolver;
+	}
+
+	/**
+	 * Return the {@link #setErrorResponseViewResolver configured}
+	 * {@link ErrorResponseViewResolver}, if any.
+	 * @since 7.1
+	 */
+	public @Nullable ErrorResponseViewResolver getErrorResponseViewResolver() {
+		return this.errorResponseViewResolver;
+	}
+
+
+	/**
 	 * Create a new {@link HttpOutputMessage} from the given {@link NativeWebRequest}.
 	 * @param webRequest the web request to create an output message from
 	 * @return the output message
@@ -164,7 +181,10 @@ public abstract class AbstractMessageConverterMethodProcessor extends AbstractMe
 	/**
 	 * Invoke the configured {@link ErrorResponse.Interceptor}'s.
 	 * @since 6.2
+	 * @deprecated as of 7.1, in favor of
+	 * {@link #invokeErrorResponseInterceptors(ProblemDetail, ErrorResponse, HttpRequest)}
 	 */
+	@Deprecated(since = "7.1", forRemoval = true)
 	protected void invokeErrorResponseInterceptors(ProblemDetail detail, @Nullable ErrorResponse errorResponse) {
 		try {
 			for (ErrorResponse.Interceptor handler : this.errorResponseInterceptors) {
@@ -174,6 +194,95 @@ public abstract class AbstractMessageConverterMethodProcessor extends AbstractMe
 		catch (Throwable ex) {
 			// ignore
 		}
+	}
+
+	/**
+	 * Invoke the configured {@link ErrorResponse.Interceptor}'s with the
+	 * current request.
+	 * @param detail the {@code ProblemDetail} to be rendered
+	 * @param errorResponse the {@code ErrorResponse}, or {@code null} if there isn't one
+	 * @param request the current request
+	 * @since 7.1
+	 * @see ErrorResponse.Interceptor#handleError(ProblemDetail, ErrorResponse, HttpRequest)
+	 */
+	protected void invokeErrorResponseInterceptors(
+			ProblemDetail detail, @Nullable ErrorResponse errorResponse, HttpRequest request) {
+
+		try {
+			for (ErrorResponse.Interceptor handler : this.errorResponseInterceptors) {
+				handler.handleError(detail, errorResponse, request);
+			}
+		}
+		catch (Throwable ex) {
+			// ignore
+		}
+	}
+
+	/**
+	 * Render the given problem detail as a view, if an
+	 * {@link #setErrorResponseViewResolver ErrorResponseViewResolver} is
+	 * configured, the client prefers HTML, and the resolver returns a view.
+	 * <p>In that case, the view, model and status are applied to the
+	 * {@code ModelAndViewContainer} and the response status is set.
+	 * The problem detail must not be written to the response.
+	 * @param problemDetail the problem detail to render
+	 * @param errorResponse the error response the problem detail is from, if any
+	 * @param status the status to use if the view does not declare one
+	 * @param mavContainer the container for the current request
+	 * @param webRequest the current request
+	 * @return {@code true} if the problem detail is rendered as a view,
+	 * {@code false} if it should be written with message converters
+	 * @since 7.1
+	 */
+	protected boolean resolveErrorView(ProblemDetail problemDetail, @Nullable ErrorResponse errorResponse,
+			HttpStatusCode status, ModelAndViewContainer mavContainer, NativeWebRequest webRequest) {
+
+		ErrorResponseViewResolver viewResolver = this.errorResponseViewResolver;
+		HttpServletRequest request = webRequest.getNativeRequest(HttpServletRequest.class);
+		HttpServletResponse response = webRequest.getNativeResponse(HttpServletResponse.class);
+		if (viewResolver == null || request == null || response == null || !isHtmlPreferred(request)) {
+			return false;
+		}
+		ModelAndView mav = viewResolver.resolveErrorView(request, problemDetail, errorResponse);
+		if (mav == null) {
+			return false;
+		}
+		HttpStatusCode viewStatus = (mav.getStatus() != null ? mav.getStatus() : status);
+		mavContainer.setRequestHandled(false);
+		if (mav.isReference()) {
+			mavContainer.setViewName(mav.getViewName());
+		}
+		else {
+			mavContainer.setView(mav.getView());
+		}
+		mavContainer.addAllAttributes(mav.getModel());
+		mavContainer.setStatus(viewStatus);
+		response.setStatus(viewStatus.value());
+		return true;
+	}
+
+	@SuppressWarnings("unchecked")
+	private boolean isHtmlPreferred(HttpServletRequest request) {
+		Set<MediaType> producibleTypes =
+				(Set<MediaType>) request.getAttribute(HandlerMapping.PRODUCIBLE_MEDIA_TYPES_ATTRIBUTE);
+		if (!CollectionUtils.isEmpty(producibleTypes) &&
+				producibleTypes.stream().noneMatch(MediaType.TEXT_HTML::isCompatibleWith)) {
+			return false;
+		}
+		List<MediaType> acceptableTypes;
+		try {
+			acceptableTypes = getAcceptableMediaTypes(request);
+		}
+		catch (HttpMediaTypeNotAcceptableException ex) {
+			return false;
+		}
+		// Acceptable media types are sorted by quality and specificity
+		for (MediaType mediaType : acceptableTypes) {
+			if (mediaType.isConcrete()) {
+				return MediaType.TEXT_HTML.isCompatibleWith(mediaType);
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -227,11 +336,14 @@ public abstract class AbstractMessageConverterMethodProcessor extends AbstractMe
 					outputMessage.getServletResponse().getStatus() == 200) {
 				Resource resource = (Resource) value;
 				try {
-					List<HttpRange> httpRanges = inputMessage.getHeaders().getRange();
-					outputMessage.getServletResponse().setStatus(HttpStatus.PARTIAL_CONTENT.value());
-					body = HttpRange.toResourceRegions(httpRanges, resource);
-					valueType = body.getClass();
-					targetType = RESOURCE_REGION_LIST_TYPE;
+					List<HttpRange> httpRanges =
+							HttpRange.resolveRanges(inputMessage.getHeaders(), outputMessage.getHeaders());
+					if (!httpRanges.isEmpty()) {
+						outputMessage.getServletResponse().setStatus(HttpStatus.PARTIAL_CONTENT.value());
+						body = HttpRange.toResourceRegions(httpRanges, resource);
+						valueType = body.getClass();
+						targetType = RESOURCE_REGION_LIST_TYPE;
+					}
 				}
 				catch (IllegalArgumentException ex) {
 					outputMessage.getHeaders().set(HttpHeaders.CONTENT_RANGE, "bytes */" + resource.contentLength());
@@ -272,12 +384,11 @@ public abstract class AbstractMessageConverterMethodProcessor extends AbstractMe
 						"No converter found for return value of type: " + valueType);
 			}
 
-			List<MediaType> compatibleMediaTypes = new ArrayList<>();
-			determineCompatibleMediaTypes(acceptableTypes, producibleTypes, compatibleMediaTypes);
+			List<MediaType> compatibleMediaTypes = determineCompatibleMediaTypes(acceptableTypes, producibleTypes);
 
 			// For ProblemDetail, fall back on RFC 9457 format
 			if (compatibleMediaTypes.isEmpty() && ProblemDetail.class.isAssignableFrom(valueType)) {
-				determineCompatibleMediaTypes(PROBLEM_MEDIA_TYPES, producibleTypes, compatibleMediaTypes);
+				compatibleMediaTypes = determineCompatibleMediaTypes(PROBLEM_MEDIA_TYPES, producibleTypes);
 			}
 
 			if (compatibleMediaTypes.isEmpty()) {
@@ -452,16 +563,18 @@ public abstract class AbstractMessageConverterMethodProcessor extends AbstractMe
 		return this.contentNegotiationManager.resolveMediaTypes(new ServletWebRequest(request));
 	}
 
-	private void determineCompatibleMediaTypes(
-			List<MediaType> acceptableTypes, List<MediaType> producibleTypes, List<MediaType> mediaTypesToUse) {
+	private List<MediaType> determineCompatibleMediaTypes(
+			List<MediaType> acceptableTypes, List<MediaType> producibleTypes) {
 
+		Set<MediaType> compatibleTypes = new LinkedHashSet<>();
 		for (MediaType requestedType : acceptableTypes) {
 			for (MediaType producibleType : producibleTypes) {
 				if (requestedType.isCompatibleWith(producibleType)) {
-					mediaTypesToUse.add(getMostSpecificMediaType(requestedType, producibleType));
+					compatibleTypes.add(getMostSpecificMediaType(requestedType, producibleType));
 				}
 			}
 		}
+		return new ArrayList<>(compatibleTypes);
 	}
 
 	/**

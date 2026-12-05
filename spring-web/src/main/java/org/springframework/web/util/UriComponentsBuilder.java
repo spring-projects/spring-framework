@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.util;
@@ -57,7 +46,7 @@ import org.springframework.web.util.UriComponents.UriTemplateVariables;
  * {@link ParserType#WHAT_WG WhatWG parser type}, based on the algorithm from
  * the WhatWG <a href="https://url.spec.whatwg.org">URL Living Standard</a>
  * provides more lenient handling of a wide range of cases that occur in user
- * types URL's.
+ * typed URLs.
  *
  * @author Arjen Poutsma
  * @author Rossen Stoyanchev
@@ -426,7 +415,9 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 			if (record.path() != null) {
 				path(record.path());
 			}
-			query(record.query());
+			if (record.query() != null) {
+				query(record.query());
+			}
 		}
 		fragment(record.fragment());
 		return this;
@@ -453,7 +444,9 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 				port(record.portString());
 			}
 			path(record.path().toString());
-			query(record.query());
+			if (record.query() != null) {
+				query(record.query());
+			}
 		}
 		if (StringUtils.hasText(record.fragment())) {
 			fragment(record.fragment());
@@ -509,7 +502,7 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 
 	@Override
 	public UriComponentsBuilder port(@Nullable String port) {
-		this.port = port;
+		this.port = (StringUtils.hasText(port) ? port : null);
 		if (port != null) {
 			resetSchemeSpecificPart();
 		}
@@ -541,8 +534,8 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 	}
 
 	@Override
-	public UriComponentsBuilder query(@Nullable String query) {
-		if (query != null) {
+	public UriComponentsBuilder query(String query) {
+		if (StringUtils.hasText(query)) {
 			Matcher matcher = QUERY_PARAM_PATTERN.matcher(query);
 			while (matcher.find()) {
 				String name = matcher.group(1);
@@ -551,9 +544,6 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 				queryParam(name, (value != null ? value : (StringUtils.hasLength(eq) ? "" : null)));
 			}
 			resetSchemeSpecificPart();
-		}
-		else {
-			this.queryParams.clear();
 		}
 		return this;
 	}
@@ -731,7 +721,7 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 	public enum ParserType {
 
 		/**
-		 * This parser type expects URI's to conform to RFC 3986 syntax.
+		 * This parser type expects URIs to conform to RFC 3986 syntax.
 		 */
 		RFC,
 
@@ -739,7 +729,7 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 		 * This parser follows the
 		 * <a href="https://url.spec.whatwg.org/#url-parsing">URL parsing algorithm</a>
 		 * in the WhatWG URL Living standard that browsers implement to align on
-		 * lenient handling of user typed URL's that may not conform to RFC syntax.
+		 * lenient handling of user typed URLs that may not conform to RFC syntax.
 		 * @see <a href="https://url.spec.whatwg.org">URL Living Standard</a>
 		 * @see <a href="https://github.com/web-platform-tests/wpt/tree/master/url">URL tests</a>
 		 */
