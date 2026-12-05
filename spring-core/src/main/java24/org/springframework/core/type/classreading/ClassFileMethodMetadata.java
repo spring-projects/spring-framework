@@ -8,7 +8,6 @@ package org.springframework.core.type.classreading;
 import java.lang.classfile.AccessFlags;
 import java.lang.classfile.Attributes;
 import java.lang.classfile.MethodModel;
-import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.reflect.AccessFlag;
@@ -23,7 +22,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.core.annotation.MergedAnnotation;
 import org.springframework.core.annotation.MergedAnnotations;
 import org.springframework.core.type.MethodMetadata;
-import org.springframework.util.ClassUtils;
 
 /**
  * {@link MethodMetadata} extracted from class bytecode using the
@@ -99,14 +97,6 @@ final class ClassFileMethodMetadata implements MethodMetadata {
 		return this.accessFlags.has(AccessFlag.PRIVATE);
 	}
 
-	public boolean isSynthetic() {
-		return this.accessFlags.has(AccessFlag.SYNTHETIC);
-	}
-
-	public boolean isDefaultConstructor() {
-		return this.methodName.equals("<init>");
-	}
-
 	@Override
 	public MergedAnnotations getAnnotations() {
 		return this.mergedAnnotations;
@@ -129,27 +119,17 @@ final class ClassFileMethodMetadata implements MethodMetadata {
 	}
 
 
-	static ClassFileMethodMetadata of(MethodModel methodModel, @Nullable ClassLoader classLoader) {
-		String declaringClassName = methodModel.parent()
-				.map(parent -> ClassUtils.convertResourcePathToClassName(parent.thisClass().name().stringValue()))
-				.orElse(null);
-		return of(methodModel, declaringClassName, classLoader);
-	}
-
 	static ClassFileMethodMetadata of(MethodModel methodModel, @Nullable String declaringClassName,
 			@Nullable ClassLoader classLoader) {
 
 		String methodName = methodModel.methodName().stringValue();
 		AccessFlags flags = methodModel.flags();
-		MethodTypeDesc methodType = methodModel.methodTypeSymbol();
-		ClassDesc returnType = methodType.returnType();
+		ClassDesc returnType = methodModel.methodTypeSymbol().returnType();
 		String returnTypeName = ClassFileAnnotationMetadata.resolveTypeName(returnType);
-		Source source = new Source(declaringClassName, flags, methodName, methodType);
-		RuntimeVisibleAnnotationsAttribute annotationsAttribute =
-				methodModel.findAttribute(Attributes.runtimeVisibleAnnotations()).orElse(null);
-		MergedAnnotations mergedAnnotations = (annotationsAttribute != null ?
-				ClassFileAnnotationDelegate.createMergedAnnotations(methodName, annotationsAttribute, classLoader) :
-				MergedAnnotations.of(Collections.emptyList()));
+		Source source = new Source(declaringClassName, flags, methodName, methodModel.methodTypeSymbol());
+		MergedAnnotations mergedAnnotations = methodModel.findAttribute(Attributes.runtimeVisibleAnnotations())
+				.map(annotations -> ClassFileAnnotationDelegate.createMergedAnnotations(methodName, annotations, classLoader))
+				.orElseGet(() -> MergedAnnotations.of(Collections.emptyList()));
 		return new ClassFileMethodMetadata(methodName, flags, declaringClassName, returnTypeName, source, mergedAnnotations);
 	}
 
