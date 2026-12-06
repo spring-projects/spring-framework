@@ -161,8 +161,7 @@ public class ProtobufHttpMessageConverter extends AbstractHttpMessageConverter<M
 		}
 
 		Message.Builder builder = getMessageBuilder(clazz);
-		if (PROTOBUF.isCompatibleWith(contentType) ||
-				PLUS_PROTOBUF.isCompatibleWith(contentType)) {
+		if (PROTOBUF.isCompatibleWith(contentType) || PLUS_PROTOBUF.isCompatibleWith(contentType)) {
 			builder.mergeFrom(inputMessage.getBody(), this.extensionRegistry);
 		}
 		else if (MediaType.TEXT_PLAIN.isCompatibleWith(contentType)) {
@@ -174,25 +173,6 @@ public class ProtobufHttpMessageConverter extends AbstractHttpMessageConverter<M
 					inputMessage, contentType, charset, builder, this.extensionRegistry);
 		}
 		return builder.build();
-	}
-
-	/**
-	 * Create a new {@code Message.Builder} instance for the given class.
-	 * <p>This method uses a ConcurrentReferenceHashMap for caching method lookups.
-	 */
-	private Message.Builder getMessageBuilder(Class<? extends Message> clazz) {
-		try {
-			Method method = methodCache.get(clazz);
-			if (method == null) {
-				method = clazz.getMethod("newBuilder");
-				methodCache.put(clazz, method);
-			}
-			return (Message.Builder) method.invoke(clazz);
-		}
-		catch (Exception ex) {
-			throw new HttpMessageConversionException(
-					"Invalid Protobuf Message type: no invocable newBuilder() method on " + clazz, ex);
-		}
 	}
 
 
@@ -215,8 +195,7 @@ public class ProtobufHttpMessageConverter extends AbstractHttpMessageConverter<M
 			charset = DEFAULT_CHARSET;
 		}
 
-		if (PROTOBUF.isCompatibleWith(contentType) ||
-				PLUS_PROTOBUF.isCompatibleWith(contentType)) {
+		if (PROTOBUF.isCompatibleWith(contentType) || PLUS_PROTOBUF.isCompatibleWith(contentType)) {
 			setProtoHeader(outputMessage, message);
 			CodedOutputStream codedOutputStream = CodedOutputStream.newInstance(outputMessage.getBody());
 			message.writeTo(codedOutputStream);
@@ -252,6 +231,26 @@ public class ProtobufHttpMessageConverter extends AbstractHttpMessageConverter<M
 	@SuppressWarnings("removal")
 	protected boolean supportsRepeatableWrites(Message message) {
 		return true;
+	}
+
+
+	/**
+	 * Create a new {@code Message.Builder} instance for the given class.
+	 * <p>This method uses a ConcurrentReferenceHashMap for caching method lookups.
+	 */
+	private static Message.Builder getMessageBuilder(Class<? extends Message> clazz) {
+		try {
+			Method method = methodCache.get(clazz);
+			if (method == null) {
+				method = clazz.getMethod("newBuilder");
+				methodCache.put(clazz, method);
+			}
+			return (Message.Builder) method.invoke(clazz);
+		}
+		catch (Exception ex) {
+			throw new HttpMessageConversionException(
+					"Invalid Protobuf Message type: no invocable newBuilder() method on " + clazz, ex);
+		}
 	}
 
 

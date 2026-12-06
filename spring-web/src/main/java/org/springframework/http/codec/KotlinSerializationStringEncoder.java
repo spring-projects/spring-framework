@@ -47,7 +47,7 @@ import org.springframework.util.MimeType;
  * @param <T> the type of {@link StringFormat}
  */
 public abstract class KotlinSerializationStringEncoder<T extends StringFormat> extends KotlinSerializationSupport<T>
-	implements Encoder<Object> {
+		implements Encoder<Object> {
 
 	private static final byte[] NEWLINE_SEPARATOR = {'\n'};
 
@@ -56,6 +56,7 @@ public abstract class KotlinSerializationStringEncoder<T extends StringFormat> e
 
 	// CharSequence encoding needed for now, see https://github.com/Kotlin/kotlinx.serialization/issues/204 for more details
 	private final CharSequenceEncoder charSequenceEncoder = CharSequenceEncoder.allMimeTypes();
+
 	private final Set<MimeType> streamingMediaTypes = new HashSet<>();
 
 
@@ -79,6 +80,7 @@ public abstract class KotlinSerializationStringEncoder<T extends StringFormat> e
 		super(format, typePredicate, supportedMimeTypes);
 	}
 
+
 	/**
 	 * Set streaming {@link MediaType MediaTypes}.
 	 * @param streamingMediaTypes streaming {@link MediaType MediaTypes}
@@ -89,19 +91,10 @@ public abstract class KotlinSerializationStringEncoder<T extends StringFormat> e
 		this.streamingMediaTypes.addAll(streamingMediaTypes);
 	}
 
+
 	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
 		return canSerialize(elementType, mimeType) && !String.class.isAssignableFrom(elementType.toClass());
-	}
-
-	@Override
-	public List<MimeType> getEncodableMimeTypes() {
-		return supportedMimeTypes();
-	}
-
-	@Override
-	public List<MimeType> getEncodableMimeTypes(ResolvableType elementType) {
-		return supportedMimeTypes();
 	}
 
 	@Override
@@ -115,8 +108,8 @@ public abstract class KotlinSerializationStringEncoder<T extends StringFormat> e
 		}
 		if (mimeType != null && this.streamingMediaTypes.contains(mimeType)) {
 			return Flux.from(inputStream)
-					.map(value -> encodeStreamingValue(value, bufferFactory, elementType, mimeType, hints, EMPTY_BYTES,
-							NEWLINE_SEPARATOR));
+					.map(value -> encodeStreamingValue(value, bufferFactory, elementType, mimeType, hints,
+							EMPTY_BYTES, NEWLINE_SEPARATOR));
 		}
 		return encodeNonStream(inputStream, bufferFactory, elementType, mimeType, hints);
 	}
@@ -168,4 +161,15 @@ public abstract class KotlinSerializationStringEncoder<T extends StringFormat> e
 		String string = format().encodeToString(serializer, value);
 		return this.charSequenceEncoder.encodeValue(string, bufferFactory, valueType, mimeType, null);
 	}
+
+	@Override
+	public List<MimeType> getEncodableMimeTypes() {
+		return supportedMimeTypes();
+	}
+
+	@Override
+	public List<MimeType> getEncodableMimeTypes(ResolvableType elementType) {
+		return supportedMimeTypes();
+	}
+
 }

@@ -51,6 +51,9 @@ public class KotlinSerializationJsonEncoder extends KotlinSerializationStringEnc
 			MediaType.APPLICATION_NDJSON,
 			MediaType.APPLICATION_JSONL};
 
+	private static final List<MediaType> STREAMING_MEDIA_TYPES =
+			List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL);
+
 
 	/**
 	 * Construct a new encoder using {@link Json.Default} instance which
@@ -59,6 +62,16 @@ public class KotlinSerializationJsonEncoder extends KotlinSerializationStringEnc
 	 */
 	public KotlinSerializationJsonEncoder() {
 		this(Json.Default);
+	}
+
+	/**
+	 * Construct a new encoder using the provided {@link Json} instance which
+	 * only encodes types annotated with {@link kotlinx.serialization.Serializable @Serializable}
+	 * at type or generics level.
+	 */
+	public KotlinSerializationJsonEncoder(Json json) {
+		super(json, DEFAULT_JSON_MIME_TYPES);
+		setStreamingMediaTypes(STREAMING_MEDIA_TYPES);
 	}
 
 	/**
@@ -72,22 +85,12 @@ public class KotlinSerializationJsonEncoder extends KotlinSerializationStringEnc
 
 	/**
 	 * Construct a new encoder using the provided {@link Json} instance which
-	 * only encodes types annotated with {@link kotlinx.serialization.Serializable @Serializable}
-	 * at type or generics level.
-	 */
-	public KotlinSerializationJsonEncoder(Json json) {
-		super(json, DEFAULT_JSON_MIME_TYPES);
-		setStreamingMediaTypes(List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL));
-	}
-
-	/**
-	 * Construct a new encoder using the provided {@link Json} instance which
 	 * only encodes types for which the specified predicate returns {@code true}.
 	 * @since 7.0
 	 */
 	public KotlinSerializationJsonEncoder(Json json, Predicate<ResolvableType> typePredicate) {
 		super(json, typePredicate, DEFAULT_JSON_MIME_TYPES);
-		setStreamingMediaTypes(List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL));
+		setStreamingMediaTypes(STREAMING_MEDIA_TYPES);
 	}
 
 

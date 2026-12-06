@@ -33,8 +33,8 @@ import org.springframework.util.MimeType;
  * {@link com.google.protobuf.Message}s.
  *
  * <p>Flux deserialized via
- * {@link #decode(Publisher, ResolvableType, MimeType, Map)} are not supported because
- * the Protobuf Java Util library does not provide a non-blocking parser
+ * {@link #decode(Publisher, ResolvableType, MimeType, Map)} are not supported
+ * because the Protobuf Java Util library does not provide a non-blocking parser
  * that splits a JSON stream into tokens.
  * Applications should consider decoding to {@code Mono<Message>} or
  * {@code Mono<List<Message>>}, which will use the supported
@@ -161,6 +161,7 @@ public class ProtobufJsonDecoder extends AbstractDecoder<Message> {
 				.onErrorMap(DataBufferLimitException.class,
 						exc -> new DecodingException("Could not decode JSON as Protobuf message", exc));
 	}
+
 
 	/**
 	 * Create a new {@code Message.Builder} instance for the given class.

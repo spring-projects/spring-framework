@@ -7,7 +7,6 @@ package org.springframework.http.codec;
 
 import java.lang.annotation.Annotation;
 import java.nio.charset.Charset;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -74,7 +73,7 @@ public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends Jac
 	}
 
 
-	private final List<MediaType> streamingMediaTypes = new ArrayList<>(1);
+	private List<MediaType> streamingMediaTypes = Collections.emptyList();
 
 
 	/**
@@ -99,19 +98,19 @@ public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends Jac
 	 * automatically vs at the end of the stream.
 	 */
 	public void setStreamingMediaTypes(List<MediaType> mediaTypes) {
-		this.streamingMediaTypes.clear();
-		this.streamingMediaTypes.addAll(mediaTypes);
+		this.streamingMediaTypes = mediaTypes;
 	}
 
-	@Override
+
 	@SuppressWarnings("removal")
+	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
 		if (!supportsMimeType(mimeType)) {
 			return false;
 		}
-		if (mimeType != null && mimeType.getCharset() != null) {
+		if (mimeType != null) {
 			Charset charset = mimeType.getCharset();
-			if (!ENCODINGS.containsKey(charset.name())) {
+			if (charset != null && !ENCODINGS.containsKey(charset.name())) {
 				return false;
 			}
 		}
@@ -306,8 +305,7 @@ public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends Jac
 		}
 	}
 
-	private ObjectWriter createObjectWriter(
-			T mapper, ResolvableType valueType, @Nullable MimeType mimeType,
+	private ObjectWriter createObjectWriter(T mapper, ResolvableType valueType, @Nullable MimeType mimeType,
 			@Nullable Map<String, Object> hints) {
 
 		JavaType javaType = getJavaType(valueType.getType(), null);
@@ -345,31 +343,18 @@ public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends Jac
 	}
 
 	/**
-	 * Return the separator to use for the given mime type.
-	 * <p>By default, this method returns new line {@code "\n"} if the given
-	 * mime type is one of the configured {@link #setStreamingMediaTypes(List)
-	 * streaming} mime types.
-	 */
-	protected byte @Nullable [] getStreamingMediaTypeSeparator(@Nullable MimeType mimeType) {
-		for (MediaType streamingMediaType : this.streamingMediaTypes) {
-			if (streamingMediaType.isCompatibleWith(mimeType)) {
-				return NEWLINE_SEPARATOR;
-			}
-		}
-		return null;
-	}
-
-	/**
 	 * Determine the JSON encoding to use for the given mime type.
 	 * @param mimeType the mime type as requested by the caller
 	 * @return the JSON encoding to use (never {@code null})
 	 */
 	protected JsonEncoding getJsonEncoding(@Nullable MimeType mimeType) {
-		if (mimeType != null && mimeType.getCharset() != null) {
+		if (mimeType != null) {
 			Charset charset = mimeType.getCharset();
-			JsonEncoding result = ENCODINGS.get(charset.name());
-			if (result != null) {
-				return result;
+			if (charset != null) {
+				JsonEncoding encoding = ENCODINGS.get(charset.name());
+				if (encoding != null) {
+					return encoding;
+				}
 			}
 		}
 		return JsonEncoding.UTF8;
@@ -390,7 +375,21 @@ public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends Jac
 
 	@Override
 	public List<MediaType> getStreamingMediaTypes() {
-		return Collections.unmodifiableList(this.streamingMediaTypes);
+		return this.streamingMediaTypes;
+	}
+
+	/**
+	 * Return the separator to use for the given mime type.
+	 * <p>By default, this method returns new line {@code "\n"} if the given mime type
+	 * is one of the configured {@link #setStreamingMediaTypes streaming} mime types.
+	 */
+	protected byte @Nullable [] getStreamingMediaTypeSeparator(@Nullable MimeType mimeType) {
+		for (MediaType streamingMediaType : this.streamingMediaTypes) {
+			if (streamingMediaType.isCompatibleWith(mimeType)) {
+				return NEWLINE_SEPARATOR;
+			}
+		}
+		return null;
 	}
 
 	@Override

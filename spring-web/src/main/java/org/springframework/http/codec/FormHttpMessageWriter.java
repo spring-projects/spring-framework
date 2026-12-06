@@ -109,7 +109,6 @@ public class FormHttpMessageWriter extends LoggingCodecSupport
 
 		mediaType = getMediaType(mediaType);
 		message.getHeaders().setContentType(mediaType);
-
 		Charset charset = (mediaType.getCharset() != null ? mediaType.getCharset() : getDefaultCharset());
 
 		return Mono.from(inputStream).flatMap(form -> {

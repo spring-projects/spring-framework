@@ -46,6 +46,7 @@ public abstract class KotlinSerializationBinaryEncoder<T extends BinaryFormat> e
 	// ByteArraySequence encoding needed for now, see https://github.com/Kotlin/kotlinx.serialization/issues/204 for more details
 	private final ByteArrayEncoder byteArrayEncoder = new ByteArrayEncoder();
 
+
 	/**
 	 * Creates a new instance with the given format and supported mime types
 	 * which only encodes types annotated with
@@ -66,25 +67,16 @@ public abstract class KotlinSerializationBinaryEncoder<T extends BinaryFormat> e
 		super(format, typePredicate, supportedMimeTypes);
 	}
 
+
 	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
 		return canSerialize(elementType, mimeType);
 	}
 
 	@Override
-	public List<MimeType> getEncodableMimeTypes() {
-		return supportedMimeTypes();
-	}
-
-	@Override
-	public List<MimeType> getEncodableMimeTypes(ResolvableType elementType) {
-		return supportedMimeTypes();
-	}
-
-	@Override
 	public Flux<DataBuffer> encode(Publisher<?> inputStream, DataBufferFactory bufferFactory,
-			ResolvableType elementType,
-			@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+			ResolvableType elementType, @Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+
 		if (inputStream instanceof Mono) {
 			return Mono.from(inputStream)
 					.map(value -> encodeValue(value, bufferFactory, elementType, mimeType, hints))
@@ -110,4 +102,15 @@ public abstract class KotlinSerializationBinaryEncoder<T extends BinaryFormat> e
 		byte[] bytes = format().encodeToByteArray(serializer, value);
 		return this.byteArrayEncoder.encodeValue(bytes, bufferFactory, valueType, mimeType, null);
 	}
+
+	@Override
+	public List<MimeType> getEncodableMimeTypes() {
+		return supportedMimeTypes();
+	}
+
+	@Override
+	public List<MimeType> getEncodableMimeTypes(ResolvableType elementType) {
+		return supportedMimeTypes();
+	}
+
 }

@@ -44,17 +44,21 @@ import org.springframework.util.MimeType;
  */
 public class ProtobufJsonEncoder extends AbstractEncoder<Message> implements HttpMessageEncoder<Message> {
 
-	private static final byte[] NEWLINE_SEPARATOR = {'\n'};
-
-	private static final byte[] EMPTY_BYTES = new byte[0];
-
-	private static final ResolvableType MESSAGE_TYPE = ResolvableType.forClass(Message.class);
-
 	private static final MimeType[] DEFAULT_JSON_MIME_TYPES = new MimeType[] {
 			MediaType.APPLICATION_JSON,
 			new MediaType("application", "*+json"),
 			MediaType.APPLICATION_NDJSON,
 			MediaType.APPLICATION_JSONL};
+
+	private static final List<MediaType> STREAMING_MEDIA_TYPES =
+			List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL);
+
+	private static final ResolvableType MESSAGE_TYPE = ResolvableType.forClass(Message.class);
+
+	private static final byte[] NEWLINE_SEPARATOR = {'\n'};
+
+	private static final byte[] EMPTY_BYTES = new byte[0];
+
 
 	private final JsonFormat.Printer printer;
 
@@ -68,6 +72,7 @@ public class ProtobufJsonEncoder extends AbstractEncoder<Message> implements Htt
 
 	/**
 	 * Construct a new {@link ProtobufJsonEncoder} using the given {@link JsonFormat.Printer}.
+	 * @param printer the {@link JsonFormat.Printer} to use
 	 */
 	public ProtobufJsonEncoder(JsonFormat.Printer printer) {
 		this(printer, DEFAULT_JSON_MIME_TYPES);
@@ -76,6 +81,7 @@ public class ProtobufJsonEncoder extends AbstractEncoder<Message> implements Htt
 	/**
 	 * Construct a new {@link ProtobufJsonEncoder} using a default {@link JsonFormat.Printer}
 	 * and custom MIME types.
+	 * @param supportedMimeTypes the custom MIME types to use
 	 * @since 7.1.1
 	 */
 	public ProtobufJsonEncoder(MimeType... supportedMimeTypes) {
@@ -85,6 +91,8 @@ public class ProtobufJsonEncoder extends AbstractEncoder<Message> implements Htt
 	/**
 	 * Construct a new {@link ProtobufJsonEncoder} using the given {@link JsonFormat.Printer}
 	 * and custom MIME types.
+	 * @param printer the {@link JsonFormat.Printer} to use
+	 * @param supportedMimeTypes the custom MIME types to use
 	 * @since 7.1.1
 	 */
 	public ProtobufJsonEncoder(JsonFormat.Printer printer, MimeType... supportedMimeTypes) {
@@ -92,11 +100,6 @@ public class ProtobufJsonEncoder extends AbstractEncoder<Message> implements Htt
 		this.printer = printer;
 	}
 
-
-	@Override
-	public List<MediaType> getStreamingMediaTypes() {
-		return List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL);
-	}
 
 	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
@@ -158,6 +161,11 @@ public class ProtobufJsonEncoder extends AbstractEncoder<Message> implements Htt
 		catch (IOException ex) {
 			throw new IllegalStateException("Unexpected I/O error while writing to data buffer", ex);
 		}
+	}
+
+	@Override
+	public List<MediaType> getStreamingMediaTypes() {
+		return STREAMING_MEDIA_TYPES;
 	}
 
 	/**

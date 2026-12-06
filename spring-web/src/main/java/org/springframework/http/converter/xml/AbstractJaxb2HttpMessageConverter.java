@@ -117,12 +117,7 @@ public abstract class AbstractJaxb2HttpMessageConverter<T> extends AbstractXmlHt
 	 */
 	protected @Nullable Charset detectCharset(HttpHeaders httpHeaders) {
 		MediaType contentType = httpHeaders.getContentType();
-		if (contentType != null && contentType.getCharset() != null) {
-			return contentType.getCharset();
-		}
-		else {
-			return null;
-		}
+		return (contentType != null && contentType.getCharset() != null ? contentType.getCharset() : null);
 	}
 
 }

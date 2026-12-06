@@ -236,11 +236,13 @@ public class JacksonJsonMessageConverter extends AbstractMessageConverter {
 	 * @return the JSON encoding to use (never {@code null})
 	 */
 	protected JsonEncoding getJsonEncoding(@Nullable MimeType contentType) {
-		if (contentType != null && contentType.getCharset() != null) {
+		if (contentType != null) {
 			Charset charset = contentType.getCharset();
-			for (JsonEncoding encoding : JsonEncoding.values()) {
-				if (charset.name().equals(encoding.getJavaName())) {
-					return encoding;
+			if (charset != null) {
+				for (JsonEncoding encoding : JsonEncoding.values()) {
+					if (charset.name().equals(encoding.getJavaName())) {
+						return encoding;
+					}
 				}
 			}
 		}

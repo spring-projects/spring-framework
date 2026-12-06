@@ -184,13 +184,7 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 	}
 
 	private Charset getCharset(@Nullable MimeType mimeType) {
-		if (mimeType != null) {
-			Charset charset = mimeType.getCharset();
-			if (charset != null) {
-				return charset;
-			}
-		}
-		return getDefaultCharset();
+		return (mimeType != null && mimeType.getCharset() != null ? mimeType.getCharset() : getDefaultCharset());
 	}
 
 

@@ -138,12 +138,7 @@ public class FormHttpMessageReader extends LoggingCodecSupport
 	}
 
 	private Charset getMediaTypeCharset(@Nullable MediaType mediaType) {
-		if (mediaType != null && mediaType.getCharset() != null) {
-			return mediaType.getCharset();
-		}
-		else {
-			return getDefaultCharset();
-		}
+		return (mediaType != null && mediaType.getCharset() != null ? mediaType.getCharset() : getDefaultCharset());
 	}
 
 	private MultiValueMap<String, String> parseFormData(Charset charset, String body) {

@@ -90,9 +90,8 @@ public class JacksonSmileEncoder extends AbstractJacksonEncoder<SmileMapper> {
 
 	/**
 	 * Return the separator to use for the given mime type.
-	 * <p>By default, this method returns a single byte 0 if the given
-	 * mime type is one of the configured {@link #setStreamingMediaTypes(List)
-	 * streaming} mime types.
+	 * <p>By default, this method returns a single byte 0 if the given mime type
+	 * is one of the configured {@link #setStreamingMediaTypes streaming} mime types.
 	 */
 	@Override
 	protected byte @Nullable [] getStreamingMediaTypeSeparator(@Nullable MimeType mimeType) {

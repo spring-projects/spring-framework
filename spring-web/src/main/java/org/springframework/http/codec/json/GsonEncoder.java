@@ -8,7 +8,6 @@ package org.springframework.http.codec.json;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -40,20 +39,23 @@ import org.springframework.util.MimeType;
  */
 public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageEncoder<Object> {
 
-	private static final byte[] NEWLINE_SEPARATOR = {'\n'};
-
-	private static final byte[] EMPTY_BYTES = new byte[0];
-
 	private static final MimeType[] DEFAULT_JSON_MIME_TYPES = new MimeType[] {
 			MediaType.APPLICATION_JSON,
 			new MediaType("application", "*+json"),
 			MediaType.APPLICATION_NDJSON,
 			MediaType.APPLICATION_JSONL};
 
+	private static final List<MediaType> STREAMING_MEDIA_TYPES =
+			List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL);
+
+	private static final byte[] NEWLINE_SEPARATOR = {'\n'};
+
+	private static final byte[] EMPTY_BYTES = new byte[0];
+
 
 	private final Gson gson;
 
-	private final List<MediaType> streamingMediaTypes = new ArrayList<>(1);
+	private List<MediaType> streamingMediaTypes = Collections.emptyList();
 
 
 	/**
@@ -64,20 +66,20 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 	 */
 	public GsonEncoder() {
 		this(new Gson(), DEFAULT_JSON_MIME_TYPES);
-		setStreamingMediaTypes(List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL));
 	}
 
 	/**
 	 * Construct a new encoder using the given {@link Gson} instance
-	 * and the provided MIME types. Use {@link #setStreamingMediaTypes(List)}
-	 * for configuring streaming media types.
-	 * @param gson the gson instance to use
+	 * and the provided MIME types. Use {@link #setStreamingMediaTypes}
+	 * for customizing streaming media types.
+	 * @param gson the Gson instance to use
 	 * @param mimeTypes the mime types the decoder should support
 	 */
 	public GsonEncoder(Gson gson, MimeType... mimeTypes) {
 		super(mimeTypes);
 		Assert.notNull(gson, "A Gson instance is required");
 		this.gson = gson;
+		this.streamingMediaTypes = STREAMING_MEDIA_TYPES;
 	}
 
 
@@ -86,14 +88,9 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 	 * automatically vs at the end of the stream.
 	 */
 	public void setStreamingMediaTypes(List<MediaType> mediaTypes) {
-		this.streamingMediaTypes.clear();
-		this.streamingMediaTypes.addAll(mediaTypes);
+		this.streamingMediaTypes = mediaTypes;
 	}
 
-	@Override
-	public List<MediaType> getStreamingMediaTypes() {
-		return Collections.unmodifiableList(this.streamingMediaTypes);
-	}
 
 	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
@@ -105,12 +102,12 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 	}
 
 	@Override
-	public Flux<DataBuffer> encode(Publisher<?> inputStream, DataBufferFactory bufferFactory, ResolvableType elementType,
-					@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+	public Flux<DataBuffer> encode(Publisher<?> inputStream, DataBufferFactory bufferFactory,
+			ResolvableType elementType, @Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
 
-		boolean isStreaming = isStreamingMediaType(mimeType);
-		if (isStreaming) {
-			return Flux.from(inputStream).map(message -> encodeValue(message, bufferFactory, EMPTY_BYTES, NEWLINE_SEPARATOR));
+		if (isStreamingMediaType(mimeType)) {
+			return Flux.from(inputStream).map(message ->
+					encodeValue(message, bufferFactory, EMPTY_BYTES, NEWLINE_SEPARATOR));
 		}
 		else {
 			JsonArrayJoinHelper helper = new JsonArrayJoinHelper();
@@ -132,12 +129,12 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 
 	@Override
 	public DataBuffer encodeValue(Object value, DataBufferFactory bufferFactory, ResolvableType valueType,
-					@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+			@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+
 		return encodeValue(value, bufferFactory, EMPTY_BYTES, EMPTY_BYTES);
 	}
 
-	private DataBuffer encodeValue(Object value, DataBufferFactory bufferFactory,
-					byte[] prefix, byte[] suffix) {
+	private DataBuffer encodeValue(Object value, DataBufferFactory bufferFactory, byte[] prefix, byte[] suffix) {
 		try {
 			FastByteArrayOutputStream bos = new FastByteArrayOutputStream();
 			OutputStreamWriter writer = new OutputStreamWriter(bos, StandardCharsets.UTF_8);
@@ -153,11 +150,15 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 		}
 	}
 
+	@Override
+	public List<MediaType> getStreamingMediaTypes() {
+		return this.streamingMediaTypes;
+	}
+
 	/**
 	 * Return the separator to use for the given mime type.
-	 * <p>By default, this method returns new line {@code "\n"} if the given
-	 * mime type is one of the configured {@link #setStreamingMediaTypes(List)
-	 * streaming} mime types.
+	 * <p>By default, this method returns new line {@code "\n"} if the given mime type
+	 * is one of the configured {@link #setStreamingMediaTypes streaming} mime types.
 	 */
 	protected boolean isStreamingMediaType(@Nullable MimeType mimeType) {
 		for (MediaType streamingMediaType : this.streamingMediaTypes) {
