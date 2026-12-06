@@ -42,8 +42,25 @@ public interface TcpConnectionHandler<P> {
 	void handleFailure(Throwable ex);
 
 	/**
+	 * Invoked when a failure occurs on the specified connection.
+	 * @param connection the connection where the failure occurred
+	 * @param ex the failure
+	 */
+	default void handleFailure(TcpConnection<P> connection, Throwable ex) {
+		handleFailure(ex);
+	}
+
+	/**
 	 * Invoked after the connection is closed.
 	 */
 	void afterConnectionClosed();
+
+	/**
+	 * Invoked after the specified connection is closed.
+	 * @param connection the connection that was closed
+	 */
+	default void afterConnectionClosed(TcpConnection<P> connection) {
+    	afterConnectionClosed();
+	}
 
 }

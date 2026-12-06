@@ -304,8 +304,8 @@ public class ReactorNettyTcpClient<P> implements TcpOperations<P> {
 					.publishOn(scheduler, PUBLISH_ON_BUFFER_SIZE)
 					.subscribe(
 							this.connectionHandler::handleMessage,
-							this.connectionHandler::handleFailure,
-							this.connectionHandler::afterConnectionClosed);
+							ex -> this.connectionHandler.handleFailure(connection, ex),
+							() -> this.connectionHandler.afterConnectionClosed(connection));
 
 			return completionSink.asMono();
 		}

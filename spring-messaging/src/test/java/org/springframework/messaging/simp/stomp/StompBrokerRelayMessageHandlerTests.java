@@ -5,6 +5,7 @@
 
 package org.springframework.messaging.simp.stomp;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -314,7 +315,83 @@ class StompBrokerRelayMessageHandlerTests {
 		return CompletableFuture.completedFuture(null);
 	}
 
+	@Test
+	void staleConnectionFailureDoesNotClearNewConnection() {
+		this.brokerRelay.start();
 
+		// Capture the original connection (A) and its handler.
+		StubTcpConnection connectionA = this.tcpClient.connection;
+		TcpConnectionHandler<byte[]> handler = this.tcpClient.connectionHandler;
+
+		// Simulate a reconnect and establish a new connection (B).
+		StubTcpConnection connectionB = new StubTcpConnection();
+		handler.afterConnected(connectionB);
+
+		// Simulate the broker accepting the new connection.
+		StompHeaderAccessor connectedHeaders = StompHeaderAccessor.create(StompCommand.CONNECTED);
+		connectedHeaders.setVersion("1.2");
+		connectedHeaders.setLeaveMutable(true); 
+		handler.handleMessage(MessageBuilder.createMessage(
+				new byte[0], connectedHeaders.getMessageHeaders()));
+
+		assertThat(this.brokerRelay.isBrokerAvailable()).isTrue();
+
+		// A delayed failure callback from connection A must not clear connection B.
+		handler.handleFailure(connectionA, new IOException("Old connection failed"));
+
+		// The broker must remain available.
+		assertThat(this.brokerRelay.isBrokerAvailable()).isTrue();
+
+		// Verify that messages are still forwarded through connection B.
+		StompHeaderAccessor sendHeaders = StompHeaderAccessor.create(StompCommand.SEND);
+		sendHeaders.setDestination("/topic/test");
+		sendHeaders.setLeaveMutable(true);
+		Message<byte[]> message = MessageBuilder.createMessage(
+				new byte[0], sendHeaders.getMessageHeaders());
+
+		this.brokerRelay.handleMessage(message);
+
+		assertThat(connectionB.getMessages()).hasSize(2);
+		assertThat(StompHeaderAccessor.wrap(connectionB.getMessages().get(1))
+        .getCommand()).isEqualTo(StompCommand.SEND);
+		assertThat(this.brokerRelay.isBrokerAvailable()).isTrue();
+	}
+
+
+
+	@Test
+	void staleConnectionClosedDoesNotClearNewConnection() {
+		this.brokerRelay.start();
+
+		// Capture the first connection and its handler.
+		StubTcpConnection connectionA = this.tcpClient.connection;
+		TcpConnectionHandler<byte[]> handler = this.tcpClient.connectionHandler;
+
+		// Simulate reconnection with a second connection.
+		StubTcpConnection connectionB = new StubTcpConnection();
+		handler.afterConnected(connectionB);
+
+		// Mark the new system connection as STOMP connected.
+		StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.CONNECTED);
+		accessor.setLeaveMutable(true);
+		handler.handleMessage(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()));
+
+		// Simulate a delayed close callback from the old connection.
+		handler.afterConnectionClosed(connectionA);
+
+		// Send a message through the system connection.
+		this.brokerRelay.handleMessage(message(StompCommand.SEND, null, null, "/topic/foo"));
+
+		// The message must be forwarded through the new connection.
+		assertThat(connectionB.getMessages())
+				.anySatisfy(sentMessage -> {
+					StompHeaderAccessor headers =
+							MessageHeaderAccessor.getAccessor(sentMessage, StompHeaderAccessor.class);
+					assertThat(headers).isNotNull();
+					assertThat(headers.getCommand()).isEqualTo(StompCommand.SEND);
+				});
+	}
+	
 	private static class StubTcpOperations implements TcpOperations<byte[]> {
 
 		private StubTcpConnection connection = new StubTcpConnection();

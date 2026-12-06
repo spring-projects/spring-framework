@@ -682,7 +682,9 @@ public class StompBrokerRelayMessageHandler extends AbstractBrokerMessageHandler
 			if (logger.isDebugEnabled()) {
 				logger.debug("TCP connection " + connection + " opened in session=" + getSessionId());
 			}
-			this.tcpConnection = connection;
+			synchronized (this) {
+				this.tcpConnection = connection;
+			}
 			connection.onReadInactivity(() -> {
 				if (this.tcpConnection != null && !this.isStompConnected) {
 					handleTcpConnectionFailure("No CONNECTED frame received in " +
@@ -818,6 +820,18 @@ public class StompBrokerRelayMessageHandler extends AbstractBrokerMessageHandler
 				logger.error("Transport failure: " + ex);
 			}
 		}
+		/**
+		 * Handle failure only if it belongs to the active TCP connection.
+		 */
+		@Override
+		public void handleFailure(TcpConnection<byte[]> connection, Throwable ex) {
+			synchronized (this) {
+				if (this.tcpConnection != connection) {
+					return;
+				}
+				handleFailure(ex);
+			}
+		}
 
 		@Override
 		public void afterConnectionClosed() {
@@ -842,6 +856,19 @@ public class StompBrokerRelayMessageHandler extends AbstractBrokerMessageHandler
 			}
 		}
 
+
+		/**
+		 * Handle closure only if the callback belongs to the active TCP connection.
+		 */
+		@Override
+		public void afterConnectionClosed(TcpConnection<byte[]> connection) {
+			synchronized (this) {
+				if (this.tcpConnection != connection) {
+					return;
+				}
+				afterConnectionClosed();
+			}
+		}
 		/**
 		 * Forward the given message to the STOMP broker.
 		 * <p>The method checks whether we have an active TCP connection and have
