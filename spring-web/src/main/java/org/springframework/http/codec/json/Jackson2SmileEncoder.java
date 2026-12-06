@@ -67,4 +67,5 @@ public class Jackson2SmileEncoder extends AbstractJackson2Encoder {
 		}
 		return null;
 	}
+
 }

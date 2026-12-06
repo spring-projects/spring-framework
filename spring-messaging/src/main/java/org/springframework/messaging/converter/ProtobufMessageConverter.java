@@ -148,7 +148,6 @@ public class ProtobufMessageConverter extends AbstractMessageConverter {
 		return builder.build();
 	}
 
-
 	@Override
 	protected Object convertToInternal(
 			Object payload, @Nullable MessageHeaders headers, @Nullable Object conversionHint) {
@@ -184,11 +183,12 @@ public class ProtobufMessageConverter extends AbstractMessageConverter {
 		return payload;
 	}
 
+
 	/**
 	 * Create a new {@code Message.Builder} instance for the given class.
 	 * <p>This method uses a ConcurrentReferenceHashMap for caching method lookups.
 	 */
-	private Message.Builder getMessageBuilder(Class<?> clazz) {
+	private static Message.Builder getMessageBuilder(Class<?> clazz) {
 		try {
 			Method method = methodCache.get(clazz);
 			if (method == null) {

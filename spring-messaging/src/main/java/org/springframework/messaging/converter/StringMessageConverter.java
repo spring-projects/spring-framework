@@ -62,12 +62,7 @@ public class StringMessageConverter extends AbstractMessageConverter {
 	}
 
 	private Charset getContentTypeCharset(@Nullable MimeType mimeType) {
-		if (mimeType != null && mimeType.getCharset() != null) {
-			return mimeType.getCharset();
-		}
-		else {
-			return this.defaultCharset;
-		}
+		return (mimeType != null && mimeType.getCharset() != null ? mimeType.getCharset() : this.defaultCharset);
 	}
 
 }

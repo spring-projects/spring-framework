@@ -194,7 +194,6 @@ public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends Jac
 	}
 
 	private ObjectReader createObjectReader(T mapper, ResolvableType elementType, @Nullable Map<String, Object> hints) {
-
 		Assert.notNull(elementType, "'elementType' must not be null");
 		Class<?> contextClass = getContextClass(elementType);
 		if (contextClass == null && hints != null) {
@@ -256,13 +255,6 @@ public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends Jac
 	// HttpMessageDecoder
 
 	@Override
-	public Map<String, Object> getDecodeHints(ResolvableType actualType, ResolvableType elementType,
-			ServerHttpRequest request, ServerHttpResponse response) {
-
-		return getHints(actualType);
-	}
-
-	@Override
 	public List<MimeType> getDecodableMimeTypes() {
 		return getMimeTypes();
 	}
@@ -271,6 +263,14 @@ public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends Jac
 	public List<MimeType> getDecodableMimeTypes(ResolvableType targetType) {
 		return getMimeTypes(targetType);
 	}
+
+	@Override
+	public Map<String, Object> getDecodeHints(ResolvableType actualType, ResolvableType elementType,
+			ServerHttpRequest request, ServerHttpResponse response) {
+
+		return getHints(actualType);
+	}
+
 
 	// JacksonCodecSupport
 

@@ -103,12 +103,12 @@ public class GsonEncoder extends AbstractEncoder<Object> implements HttpMessageE
 	}
 
 	@Override
-	public Flux<DataBuffer> encode(Publisher<?> inputStream, DataBufferFactory bufferFactory, ResolvableType elementType,
-					@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+	public Flux<DataBuffer> encode(Publisher<?> inputStream, DataBufferFactory bufferFactory,
+			ResolvableType elementType, @Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
 
-		boolean isStreaming = isStreamingMediaType(mimeType);
-		if (isStreaming) {
-			return Flux.from(inputStream).map(message -> encodeValue(message, bufferFactory, EMPTY_BYTES, NEWLINE_SEPARATOR));
+		if (isStreamingMediaType(mimeType)) {
+			return Flux.from(inputStream).map(message ->
+					encodeValue(message, bufferFactory, EMPTY_BYTES, NEWLINE_SEPARATOR));
 		}
 		else {
 			JsonArrayJoinHelper helper = new JsonArrayJoinHelper();

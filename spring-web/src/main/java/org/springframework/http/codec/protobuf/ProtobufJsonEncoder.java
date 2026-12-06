@@ -75,16 +75,6 @@ public class ProtobufJsonEncoder implements HttpMessageEncoder<Message> {
 
 
 	@Override
-	public List<MediaType> getStreamingMediaTypes() {
-		return List.of(MediaType.APPLICATION_NDJSON);
-	}
-
-	@Override
-	public List<MimeType> getEncodableMimeTypes() {
-		return DEFAULT_JSON_MIME_TYPES;
-	}
-
-	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
 		return Message.class.isAssignableFrom(elementType.toClass()) && supportsMimeType(mimeType);
 	}
@@ -158,6 +148,16 @@ public class ProtobufJsonEncoder implements HttpMessageEncoder<Message> {
 		}
 	}
 
+	@Override
+	public List<MimeType> getEncodableMimeTypes() {
+		return DEFAULT_JSON_MIME_TYPES;
+	}
+
+	@Override
+	public List<MediaType> getStreamingMediaTypes() {
+		return List.of(MediaType.APPLICATION_NDJSON);
+	}
+
 	/**
 	 * Return the separator to use for the given mime type.
 	 * <p>By default, this method returns new line {@code "\n"} if the given
@@ -201,4 +201,5 @@ public class ProtobufJsonEncoder implements HttpMessageEncoder<Message> {
 			return CLOSE_BRACKET;
 		}
 	}
+
 }

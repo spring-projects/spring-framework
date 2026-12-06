@@ -98,13 +98,8 @@ public final class CharSequenceEncoder extends AbstractEncoder<CharSequence> {
 		return (int) Math.ceil(maxBytesForSequence);
 	}
 
-	private Charset getCharset(@Nullable MimeType mimeType) {
-		if (mimeType != null && mimeType.getCharset() != null) {
-			return mimeType.getCharset();
-		}
-		else {
-			return DEFAULT_CHARSET;
-		}
+	private static Charset getCharset(@Nullable MimeType mimeType) {
+		return (mimeType != null && mimeType.getCharset() != null ? mimeType.getCharset() : DEFAULT_CHARSET);
 	}
 
 

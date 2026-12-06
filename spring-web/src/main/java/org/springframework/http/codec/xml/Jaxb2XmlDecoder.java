@@ -194,12 +194,7 @@ public class Jaxb2XmlDecoder extends AbstractDecoder<Object> {
 			return null;
 		}
 		Charset charset = mimeType.getCharset();
-		if (charset == null) {
-			return null;
-		}
-		else {
-			return charset.name();
-		}
+		return (charset != null ? charset.name() : null);
 	}
 
 	private Object unmarshal(List<XMLEvent> events, Class<?> outputClass) {

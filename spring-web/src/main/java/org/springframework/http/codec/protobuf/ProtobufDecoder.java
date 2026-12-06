@@ -162,19 +162,6 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 	}
 
 	/**
-	 * Create a new {@code Message.Builder} instance for the given class.
-	 * <p>This method uses a ConcurrentHashMap for caching method lookups.
-	 */
-	protected static Message.Builder getMessageBuilder(Class<?> clazz) throws Exception {
-		Method method = methodCache.get(clazz);
-		if (method == null) {
-			method = clazz.getMethod("newBuilder");
-			methodCache.put(clazz, method);
-		}
-		return (Message.Builder) method.invoke(clazz);
-	}
-
-	/**
 	 * Use merge methods on {@link Message.Builder} to read a single message
 	 * from the given {@code DataBuffer}.
 	 * @since 7.0
@@ -188,6 +175,37 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 	@Override
 	public List<MimeType> getDecodableMimeTypes() {
 		return getMimeTypes();
+	}
+
+
+	/**
+	 * Create a new {@code Message.Builder} instance for the given class.
+	 * <p>This method uses a ConcurrentHashMap for caching method lookups.
+	 */
+	protected static Message.Builder getMessageBuilder(Class<?> clazz) throws Exception {
+		Method method = methodCache.get(clazz);
+		if (method == null) {
+			method = clazz.getMethod("newBuilder");
+			methodCache.put(clazz, method);
+		}
+		return (Message.Builder) method.invoke(clazz);
+	}
+
+
+	/**
+	 * Component to read the size of a message. Implementations must be stateful
+	 * and expect size information is potentially split across input chunks.
+	 * @since 7.0
+	 */
+	protected interface MessageSizeReader {
+
+		/**
+		 * Read the message size from the given buffer. This method may be
+		 * called multiple times before the message size is fully read.
+		 * @return the message size, or {@code null} if the data in the
+		 * input buffer was insufficient
+		 */
+		@Nullable Integer readMessageSize(DataBuffer input);
 	}
 
 
@@ -273,23 +291,6 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 				DataBufferUtils.release(this.output);
 			}
 		}
-	}
-
-	/**
-	 * Component to read the size of a message. Implementations must be
-	 * stateful and expect size information is potentially split
-	 * across input chunks.
-	 * @since 7.0
-	 */
-	protected interface MessageSizeReader {
-
-		/**
-		 * Read the message size from the given buffer. This method may be
-		 * called multiple times before the message size is fully read.
-		 * @return the message size, or {@code null} if the data in the
-		 * input buffer was insufficient
-		 */
-		@Nullable Integer readMessageSize(DataBuffer input);
 	}
 
 

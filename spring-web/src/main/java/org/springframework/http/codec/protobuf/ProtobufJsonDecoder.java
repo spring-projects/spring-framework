@@ -151,6 +151,18 @@ public class ProtobufJsonDecoder implements Decoder<Message> {
 		}
 	}
 
+	@Override
+	public Mono<Message> decodeToMono(
+			Publisher<DataBuffer> inputStream, ResolvableType elementType, @Nullable MimeType mimeType,
+			@Nullable Map<String, Object> hints) {
+
+		return DataBufferUtils.join(inputStream, this.maxMessageSize)
+				.map(dataBuffer -> decode(dataBuffer, elementType, mimeType, hints))
+				.onErrorMap(DataBufferLimitException.class,
+						exc -> new DecodingException("Could not decode JSON as Protobuf message", exc));
+	}
+
+
 	/**
 	 * Create a new {@code Message.Builder} instance for the given class.
 	 * <p>This method uses a ConcurrentHashMap for caching method lookups.
@@ -162,17 +174,6 @@ public class ProtobufJsonDecoder implements Decoder<Message> {
 			methodCache.put(clazz, method);
 		}
 		return (Message.Builder) method.invoke(clazz);
-	}
-
-	@Override
-	public Mono<Message> decodeToMono(
-			Publisher<DataBuffer> inputStream, ResolvableType elementType, @Nullable MimeType mimeType,
-			@Nullable Map<String, Object> hints) {
-
-		return DataBufferUtils.join(inputStream, this.maxMessageSize)
-				.map(dataBuffer -> decode(dataBuffer, elementType, mimeType, hints))
-				.onErrorMap(DataBufferLimitException.class,
-						exc -> new DecodingException("Could not decode JSON as Protobuf message", exc));
 	}
 
 }

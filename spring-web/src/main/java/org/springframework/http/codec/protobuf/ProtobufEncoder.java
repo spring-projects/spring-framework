@@ -66,16 +66,6 @@ public class ProtobufEncoder extends ProtobufCodecSupport implements HttpMessage
 
 
 	@Override
-	public List<MediaType> getStreamingMediaTypes() {
-		return this.mediaTypes;
-	}
-
-	@Override
-	public List<MimeType> getEncodableMimeTypes() {
-		return getMimeTypes();
-	}
-
-	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
 		return Message.class.isAssignableFrom(elementType.toClass()) && supportsMimeType(mimeType);
 	}
@@ -118,6 +108,16 @@ public class ProtobufEncoder extends ProtobufCodecSupport implements HttpMessage
 		else {
 			message.writeTo(outputStream);
 		}
+	}
+
+	@Override
+	public List<MimeType> getEncodableMimeTypes() {
+		return getMimeTypes();
+	}
+
+	@Override
+	public List<MediaType> getStreamingMediaTypes() {
+		return this.mediaTypes;
 	}
 
 }

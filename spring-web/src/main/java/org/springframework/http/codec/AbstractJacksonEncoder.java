@@ -306,8 +306,7 @@ public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends Jac
 		}
 	}
 
-	private ObjectWriter createObjectWriter(
-			T mapper, ResolvableType valueType, @Nullable MimeType mimeType,
+	private ObjectWriter createObjectWriter(T mapper, ResolvableType valueType, @Nullable MimeType mimeType,
 			@Nullable Map<String, Object> hints) {
 
 		JavaType javaType = getJavaType(valueType.getType(), null);
@@ -345,21 +344,6 @@ public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends Jac
 	}
 
 	/**
-	 * Return the separator to use for the given mime type.
-	 * <p>By default, this method returns new line {@code "\n"} if the given
-	 * mime type is one of the configured {@link #setStreamingMediaTypes(List)
-	 * streaming} mime types.
-	 */
-	protected byte @Nullable [] getStreamingMediaTypeSeparator(@Nullable MimeType mimeType) {
-		for (MediaType streamingMediaType : this.streamingMediaTypes) {
-			if (streamingMediaType.isCompatibleWith(mimeType)) {
-				return NEWLINE_SEPARATOR;
-			}
-		}
-		return null;
-	}
-
-	/**
 	 * Determine the JSON encoding to use for the given mime type.
 	 * @param mimeType the mime type as requested by the caller
 	 * @return the JSON encoding to use (never {@code null})
@@ -391,6 +375,21 @@ public abstract class AbstractJacksonEncoder<T extends ObjectMapper> extends Jac
 	@Override
 	public List<MediaType> getStreamingMediaTypes() {
 		return Collections.unmodifiableList(this.streamingMediaTypes);
+	}
+
+	/**
+	 * Return the separator to use for the given mime type.
+	 * <p>By default, this method returns new line {@code "\n"} if the given
+	 * mime type is one of the configured {@link #setStreamingMediaTypes(List)
+	 * streaming} mime types.
+	 */
+	protected byte @Nullable [] getStreamingMediaTypeSeparator(@Nullable MimeType mimeType) {
+		for (MediaType streamingMediaType : this.streamingMediaTypes) {
+			if (streamingMediaType.isCompatibleWith(mimeType)) {
+				return NEWLINE_SEPARATOR;
+			}
+		}
+		return null;
 	}
 
 	@Override
