@@ -153,6 +153,36 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 		}
 	}
 
+	/**
+	 * Split off the content that precedes the last byte of the delimiter suffix,
+	 * given the index at which the delimiter match ends. The first byte of the
+	 * suffix may be in a previous buffer, in which case there is nothing to
+	 * split off in the given buffer.
+	 */
+	private static DataBuffer splitBeforeSuffixEnd(DataBuffer buffer, int endIdx) {
+		return buffer.split(Math.max(endIdx - 1, buffer.readPosition()));
+	}
+
+	/**
+	 * Return the given buffer, after {@link #splitBeforeSuffixEnd}, ready to be
+	 * read by {@link HeadersState}. If the first byte of the delimiter suffix
+	 * was in a previous buffer and has been released with it, prepend that byte.
+	 * The suffix is either {@code CR LF} or {@code - -}, so its first byte is
+	 * derived from the second one, which is the first readable byte of the
+	 * given buffer.
+	 */
+	private static DataBuffer withSuffixStart(DataBuffer buffer, int endIdx) {
+		if (endIdx - 1 >= buffer.readPosition()) {
+			return buffer;
+		}
+		byte second = buffer.getByte(buffer.readPosition());
+		DataBuffer result = buffer.factory().allocateBuffer(buffer.readableByteCount() + 1);
+		result.write((byte) (second == '\n' ? '\r' : '-'));
+		result.write(buffer);
+		DataBufferUtils.release(buffer);
+		return result;
+	}
+
 	void emitHeaders(HttpHeaders headers) {
 		if (logger.isTraceEnabled()) {
 			logger.trace("Emitting headers: " + headers);
@@ -325,10 +355,10 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 				if (logger.isTraceEnabled()) {
 					logger.trace("First boundary found @" + endIdx + " in " + buf);
 				}
-				DataBuffer preambleBuffer = buf.split(endIdx - 1);
+				DataBuffer preambleBuffer = splitBeforeSuffixEnd(buf, endIdx);
 				DataBufferUtils.release(preambleBuffer);
 
-				changeState(this, new HeadersState(), buf);
+				changeState(this, new HeadersState(), withSuffixStart(buf, endIdx));
 			}
 			else {
 				DataBufferUtils.release(buf);
@@ -570,7 +600,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 		public void onNext(DataBuffer buffer) {
 			int endIdx = this.boundary.match(buffer);
 			if (endIdx != -1) {
-				DataBuffer boundaryBuffer = buffer.split(endIdx - 1);
+				DataBuffer boundaryBuffer = splitBeforeSuffixEnd(buffer, endIdx);
 				if (logger.isTraceEnabled()) {
 					logger.trace("Boundary found @" + endIdx + " in " + buffer);
 				}
@@ -624,7 +654,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 					}
 				}
 
-				changeState(this, new HeadersState(), buffer);
+				changeState(this, new HeadersState(), withSuffixStart(buffer, endIdx));
 			}
 			else {
 				enqueue(buffer);
