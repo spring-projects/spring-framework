@@ -45,15 +45,9 @@ abstract class ErrorHandlingServerResponse implements ServerResponse {
 	protected final @Nullable ModelAndView handleError(Throwable t, HttpServletRequest servletRequest,
 			HttpServletResponse servletResponse, Context context) throws ServletException, IOException {
 
-		return errorResponseOrThrow(t, servletRequest).writeTo(servletRequest, servletResponse, context);
-	}
-
-	protected final ServerResponse errorResponseOrThrow(Throwable t, HttpServletRequest servletRequest)
-			throws ServletException, IOException {
-
 		ServerResponse serverResponse = errorResponse(t, servletRequest);
 		if (serverResponse != null) {
-			return serverResponse;
+			return serverResponse.writeTo(servletRequest, servletResponse, context);
 		}
 		else if (t instanceof ServletException servletException) {
 			throw servletException;

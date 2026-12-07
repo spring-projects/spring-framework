@@ -98,6 +98,24 @@ class HandlerFunctionAdapterTests {
 	}
 
 	@Test
+	void publisherErrorDispatchesOriginalErrorWhenNoErrorHandlerMatches() throws Exception {
+		this.servletRequest.setAsyncSupported(true);
+		Sinks.One<String> body = Sinks.one();
+		IllegalArgumentException error = new IllegalArgumentException("invalid input");
+		HandlerFunction<ServerResponse> handler = HandlerFilterFunction.ofErrorHandler(
+				IllegalStateException.class::isInstance,
+				(ex, request) -> ServerResponse.badRequest().build())
+				.apply(request -> ServerResponse.ok().body(body.asMono()));
+
+		this.adapter.handle(this.servletRequest, this.servletResponse, handler);
+		body.emitError(error, Sinks.EmitFailureHandler.FAIL_FAST);
+		MockAsyncContext asyncContext = (MockAsyncContext) this.servletRequest.getAsyncContext();
+		assertThat(asyncContext.getDispatchedPath()).isEqualTo("/");
+		assertThatThrownBy(() -> this.adapter.handle(this.servletRequest, this.servletResponse, handler))
+				.isSameAs(error);
+	}
+
+	@Test
 	void asyncRequestNotUsable() throws Exception {
 
 		HandlerFunction<?> handler = request -> ServerResponse.sse(sseBuilder -> {
