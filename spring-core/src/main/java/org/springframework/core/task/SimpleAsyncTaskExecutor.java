@@ -83,8 +83,6 @@ public class SimpleAsyncTaskExecutor extends CustomizableThreadCreator
 
 	private boolean cancelRemainingTasksOnClose = false;
 
-	private boolean rejectTasksWhenLimitReached = false;
-
 	private final AtomicBoolean closed = new AtomicBoolean();
 
 	private boolean cancelled = false;  // within activeThreads synchronization
