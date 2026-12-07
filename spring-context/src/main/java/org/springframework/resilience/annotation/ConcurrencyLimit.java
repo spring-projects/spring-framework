@@ -87,6 +87,25 @@ public @interface ConcurrencyLimit {
 	String limitString() default "";
 
 	/**
+	 * A timeout for waiting for access once the concurrency limit has been reached.
+	 * <p>The duration String can be in several formats:
+	 * <ul>
+	 * <li>a plain integer &mdash; which is interpreted to represent a duration in
+	 * milliseconds by default</li>
+	 * <li>any of the known {@link org.springframework.format.annotation.DurationFormat.Style
+	 * DurationFormat.Style}: the {@link org.springframework.format.annotation.DurationFormat.Style#ISO8601 ISO8601}
+	 * style or the {@link org.springframework.format.annotation.DurationFormat.Style#SIMPLE SIMPLE} style</li>
+	 * <li>one of the above, with Spring-style "${...}" placeholders as well as SpEL expressions</li>
+	 * </ul>
+	 * <p>Note: This setting only applies in case of {@link ThrottlePolicy#BLOCK}.
+	 * An empty String is equivalent to unbounded blocking (the default behavior).
+	 * A value of 0 is effectively equivalent to {@link ThrottlePolicy#REJECT}.
+	 * @since 7.1.1
+	 * @see #policy()
+	 */
+	String accessTimeout() default "";
+
+	/**
 	 * The policy for throttling method invocations when the limit has been reached.
 	 * <p>The default behavior is to block further concurrent invocations once the
 	 * specified limit has been reached: {@link ThrottlePolicy#BLOCK}.
@@ -95,6 +114,7 @@ public @interface ConcurrencyLimit {
 	 * (which extends the common {@link java.util.concurrent.RejectedExecutionException})
 	 * on any further concurrent invocation attempts: {@link ThrottlePolicy#REJECT}.
 	 * @since 7.0.3
+	 * @see #accessTimeout()
 	 */
 	ThrottlePolicy policy() default ThrottlePolicy.BLOCK;
 

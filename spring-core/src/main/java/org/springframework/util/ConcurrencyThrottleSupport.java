@@ -8,6 +8,7 @@ package org.springframework.util;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serializable;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -63,10 +64,25 @@ public abstract class ConcurrencyThrottleSupport implements Serializable {
 
 	private final Condition concurrencyCondition = this.concurrencyLock.newCondition();
 
+	private long concurrencyAccessTimeout = -1;
+
 	private int concurrencyLimit = UNBOUNDED_CONCURRENCY;
 
 	private int concurrencyCount = 0;
 
+
+	/**
+	 * Specify a timeout (in milliseconds) for waiting for access once the
+	 * concurrency limit has been reached.
+	 * <p>The default is -1, indicating no timeout (blocking until interruption).
+	 * Specify 0 to indicate immediate rejection instead, or a concrete timeout
+	 * for bounded waiting.
+	 * @since 7.1.1
+	 * @see #setConcurrencyLimit
+	 */
+	public void setConcurrencyAccessTimeout(long concurrencyAccessTimeout) {
+		this.concurrencyAccessTimeout = concurrencyAccessTimeout;
+	}
 
 	/**
 	 * Set the maximum number of concurrent access attempts allowed.
@@ -77,6 +93,7 @@ public abstract class ConcurrencyThrottleSupport implements Serializable {
 	 * <p>NOTE: Do not switch between {@code -1} and any concrete limit at runtime,
 	 * as this will lead to inconsistent concurrency counts. A limit
 	 * of {@code -1} effectively turns off concurrency counting completely.
+	 * @see #setConcurrencyAccessTimeout
 	 */
 	public void setConcurrencyLimit(int concurrencyLimit) {
 		this.concurrencyLimit = concurrencyLimit;
@@ -84,6 +101,7 @@ public abstract class ConcurrencyThrottleSupport implements Serializable {
 
 	/**
 	 * Return the maximum number of concurrent access attempts allowed.
+	 * @see #setConcurrencyLimit
 	 */
 	public int getConcurrencyLimit() {
 		return this.concurrencyLimit;
@@ -130,20 +148,33 @@ public abstract class ConcurrencyThrottleSupport implements Serializable {
 	 * Triggered by {@link #beforeAccess()} when the concurrency limit has been reached.
 	 * The default implementation blocks until the concurrency count allows for entering.
 	 * @since 6.2.6
+	 * @see #onAccessRejected
 	 */
 	protected void onLimitReached() {
+		long timeout = this.concurrencyAccessTimeout;
+		if (timeout == 0) {
+			onAccessRejected("Concurrency limit reached: " + getConcurrencyLimit());
+		}
 		boolean interrupted = false;
 		while (this.concurrencyCount >= this.concurrencyLimit) {
 			if (interrupted) {
 				onAccessRejected("Thread was interrupted while waiting for access " +
-						"but concurrency limit still does not allow for entering");
+						"but concurrency limit still does not allow for entering: " + getConcurrencyLimit());
 			}
 			if (logger.isDebugEnabled()) {
 				logger.debug("Concurrency count " + this.concurrencyCount +
 						" has reached limit " + this.concurrencyLimit + " - blocking");
 			}
 			try {
-				this.concurrencyCondition.await();
+				if (timeout > 0) {
+					if (!this.concurrencyCondition.await(timeout, TimeUnit.MILLISECONDS)) {
+						onAccessRejected("Timeout reached while waiting for access within concurrency limit: " +
+								getConcurrencyLimit());
+					}
+				}
+				else {
+					this.concurrencyCondition.await();
+				}
 			}
 			catch (InterruptedException ex) {
 				// Re-interrupt current thread, to allow other threads to react.

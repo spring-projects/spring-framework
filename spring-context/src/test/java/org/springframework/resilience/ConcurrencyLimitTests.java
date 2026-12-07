@@ -159,6 +159,30 @@ class ConcurrencyLimitTests {
 	}
 
 	@Test
+	void withPostProcessorForMethodWithAccessTimeout() throws Exception{
+		if (ForkJoinPool.getCommonPoolParallelism() < 4) {
+			return;  // not enough concurrency possible
+		}
+
+		AnnotatedMethodBean proxy = createProxy(AnnotatedMethodBean.class);
+		AnnotatedMethodBean target = (AnnotatedMethodBean) AopProxyUtils.getSingletonTarget(proxy);
+
+		List<CompletableFuture<?>> futures = new ArrayList<>(10);
+		for (int i = 0; i < 2; i++) {
+			futures.add(CompletableFuture.runAsync(proxy::accessTimeoutOperation));
+		}
+		Thread.sleep(10);
+		for (int i = 2; i < 4; i++) {
+			futures.add(CompletableFuture.runAsync(() ->
+					assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::accessTimeoutOperation)
+							.withMessageContaining(AnnotatedMethodBean.class.getName() + ".accessTimeoutOperation")
+							.extracting(InvocationRejectedException::getTarget).isSameAs(proxy)));
+		}
+		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+		assertThat(target.current).hasValue(2);
+	}
+
+	@Test
 	void withPostProcessorForClass() {
 		AnnotatedClassBean proxy = createProxy(AnnotatedClassBean.class);
 		AnnotatedClassBean target = (AnnotatedClassBean) AopProxyUtils.getSingletonTarget(proxy);
@@ -324,6 +348,17 @@ class ConcurrencyLimitTests {
 
 		@ConcurrencyLimit(limit = 2, policy = REJECT)
 		public void rejectingOperation() {
+			current.incrementAndGet();
+			try {
+				Thread.sleep(100);
+			}
+			catch (InterruptedException ex) {
+				throw new IllegalStateException(ex);
+			}
+		}
+
+		@ConcurrencyLimit(limit = 2, accessTimeout = "10ms")
+		public void accessTimeoutOperation() {
 			current.incrementAndGet();
 			try {
 				Thread.sleep(100);

@@ -69,6 +69,17 @@ class SimpleAsyncTaskExecutorTests {
 		}
 	}
 
+	@Test
+	void accessTimeoutWhenConcurrencyLimitReached() {
+		try (SimpleAsyncTaskExecutor executor = new SimpleAsyncTaskExecutor()) {
+			executor.setConcurrencyLimit(1);
+			executor.setConcurrencyAccessTimeout(100);
+			assertThat(executor.isThrottleActive()).isTrue();
+			executor.execute(new NoOpRunnable());
+			assertThatExceptionOfType(TaskRejectedException.class).isThrownBy(() -> executor.execute(new NoOpRunnable()));
+		}
+	}
+
 	/**
 	 * Verify that when thread creation fails in doExecute() while concurrency
 	 * limiting is active, the concurrency permit is properly released to
