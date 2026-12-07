@@ -98,6 +98,9 @@ public class SQLExceptionSubclassTranslator extends AbstractFallbackSQLException
 				return new PermissionDeniedDataAccessException(buildMessage(task, sql, sqlEx), ex);
 			}
 			if (sqlEx instanceof SQLSyntaxErrorException) {
+				if (SQLStateSQLExceptionTranslator.indicatesPermissionDenied(sqlEx.getSQLState(), sqlEx.getErrorCode())) {
+					return new PermissionDeniedDataAccessException(buildMessage(task, sql, sqlEx), ex);
+				}
 				return new BadSqlGrammarException(task, (sql != null ? sql : ""), ex);
 			}
 			if (sqlEx instanceof SQLFeatureNotSupportedException) {

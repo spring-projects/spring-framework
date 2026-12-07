@@ -103,11 +103,6 @@ class SQLStateSQLExceptionTranslatorTests {
 	}
 
 	@Test
-	void translateTransientDataAccessResourceFailure() {
-		assertTranslation("S1", TransientDataAccessResourceException.class);
-	}
-
-	@Test
 	void translatePessimisticLockingFailure() {
 		assertTranslation("40", PessimisticLockingFailureException.class);
 	}
@@ -120,6 +115,16 @@ class SQLStateSQLExceptionTranslatorTests {
 	@Test
 	void translateQueryTimeout() {
 		assertTranslation("57014", QueryTimeoutException.class);
+	}
+
+	@Test
+	void translateTransientDataAccessResourceFailure() {
+		assertTranslation("S1", TransientDataAccessResourceException.class);
+	}
+
+	@Test
+	void translateInvalidAuthorization() {
+		assertTranslation("28", PermissionDeniedDataAccessException.class);
 	}
 
 	@Test

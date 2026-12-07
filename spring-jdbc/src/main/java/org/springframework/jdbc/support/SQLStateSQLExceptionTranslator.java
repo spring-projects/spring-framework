@@ -120,10 +120,10 @@ public class SQLStateSQLExceptionTranslator extends AbstractFallbackSQLException
 			if (logger.isDebugEnabled()) {
 				logger.debug("Extracted SQL state class '" + classCode + "' from value '" + sqlState + "'");
 			}
-			if (indicatesPermissionDenied(sqlState)) {
-				return new PermissionDeniedDataAccessException(buildMessage(task, sql, sqlEx), ex);
-			}
-			else if (BAD_SQL_GRAMMAR_CODES.contains(classCode)) {
+			if (BAD_SQL_GRAMMAR_CODES.contains(classCode)) {
+				if (indicatesPermissionDenied(sqlState, sqlEx.getErrorCode())) {
+					return new PermissionDeniedDataAccessException(buildMessage(task, sql, sqlEx), ex);
+				}
 				return new BadSqlGrammarException(task, (sql != null ? sql : ""), ex);
 			}
 			else if (DATA_INTEGRITY_VIOLATION_CODES.contains(classCode)) {
@@ -146,6 +146,9 @@ public class SQLStateSQLExceptionTranslator extends AbstractFallbackSQLException
 			}
 			else if (TRANSIENT_DATA_ACCESS_RESOURCE_CODES.contains(classCode)) {
 				return new TransientDataAccessResourceException(buildMessage(task, sql, sqlEx), ex);
+			}
+			else if ("28".equals(classCode)) {  // aligned with SQLInvalidAuthorizationSpecException
+				return new PermissionDeniedDataAccessException(buildMessage(task, sql, sqlEx), ex);
 			}
 		}
 
@@ -180,6 +183,15 @@ public class SQLStateSQLExceptionTranslator extends AbstractFallbackSQLException
 
 
 	/**
+	 * Check whether the given SQL state indicates a {@link PermissionDeniedDataAccessException},
+	 * with SQL state 42501 as a specific indication (except for HSQL with error code -5501).
+	 * @param sqlState the SQL state value
+	 */
+	static boolean indicatesPermissionDenied(@Nullable String sqlState, int errorCode) {
+		return ("42501".equals(sqlState) && errorCode != -5501);
+	}
+
+	/**
 	 * Check whether the given SQL state and the associated error code (in case
 	 * of a generic SQL state value) indicate a {@link DuplicateKeyException}:
 	 * either SQL state 23505 as a specific indication, or the generic SQL state
@@ -190,15 +202,6 @@ public class SQLStateSQLExceptionTranslator extends AbstractFallbackSQLException
 	static boolean indicatesDuplicateKey(@Nullable String sqlState, int errorCode) {
 		return ("23505".equals(sqlState) ||
 				("23000".equals(sqlState) && DUPLICATE_KEY_ERROR_CODES.contains(errorCode)));
-	}
-
-	/**
-	 * Check whether the given SQL state indicates a {@link PermissionDeniedDataAccessException},
-	 * with SQL state 42501 as a specific indication.
-	 * @param sqlState the SQL state value
-	 */
-	static boolean indicatesPermissionDenied(@Nullable String sqlState) {
-		return "42501".equals(sqlState);
 	}
 
 	/**

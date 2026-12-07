@@ -57,6 +57,7 @@ class SQLExceptionSubclassTranslatorTests {
 		assertTranslation(new SQLNonTransientConnectionException("", "", 0), DataAccessResourceFailureException.class);
 		assertTranslation(new SQLRecoverableException("", "", 0), RecoverableDataAccessException.class);
 		assertTranslation(new SQLSyntaxErrorException("", "", 0), BadSqlGrammarException.class);
+		assertTranslation(new SQLSyntaxErrorException("", "42501", 0), PermissionDeniedDataAccessException.class);
 		assertTranslation(new SQLTimeoutException("", "", 0), QueryTimeoutException.class);
 		assertTranslation(new SQLTransactionRollbackException("", "", 0), PessimisticLockingFailureException.class);
 		assertTranslation(new SQLTransactionRollbackException("", "40001", 0), CannotAcquireLockException.class);
