@@ -23,7 +23,10 @@ public abstract class AbstractHttpServer implements HttpServer {
 
 	protected Log logger = LogFactory.getLog(getClass().getName());
 
-	private String host = "0.0.0.0";
+	// Loopback rather than the wildcard address: on macOS a wildcard bind may be given an
+	// ephemeral port already used by another process on 127.0.0.1, which then answers
+	// requests meant for this server.
+	private String host = "127.0.0.1";
 
 	private int port = 0;
 
@@ -160,7 +163,7 @@ public abstract class AbstractHttpServer implements HttpServer {
 
 
 	private void reset() {
-		this.host = "0.0.0.0";
+		this.host = "127.0.0.1";
 		this.port = 0;
 		this.httpHandler = null;
 		this.handlerMap = null;

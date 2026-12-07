@@ -30,6 +30,8 @@ public class TomcatHttpServer extends AbstractHttpServer {
 
 	private Tomcat tomcatServer;
 
+	private Context rootContext;
+
 
 	/**
 	 * Create a new Tomcat HTTP server using the {@code java.io.tmpdir} JVM
@@ -66,15 +68,17 @@ public class TomcatHttpServer extends AbstractHttpServer {
 		this.tomcatServer.setBaseDir(baseDir);
 		this.tomcatServer.setHostname(getHost());
 		this.tomcatServer.setPort(getPort());
+		// Bind to the loopback address instead of the wildcard address (see AbstractHttpServer).
+		this.tomcatServer.getConnector().setProperty("address", getHost());
 
 		ServletHttpHandlerAdapter servlet = initServletAdapter();
 
 		File base = new File(System.getProperty("java.io.tmpdir"));
-		Context rootContext = tomcatServer.addContext(this.contextPath, base.getAbsolutePath());
-		Tomcat.addServlet(rootContext, "httpHandlerServlet", servlet).setAsyncSupported(true);
-		rootContext.addServletMapping(this.servletMapping, "httpHandlerServlet", false);
+		this.rootContext = this.tomcatServer.addContext(this.contextPath, base.getAbsolutePath());
+		Tomcat.addServlet(this.rootContext, "httpHandlerServlet", servlet).setAsyncSupported(true);
+		this.rootContext.addServletMapping(this.servletMapping, "httpHandlerServlet", false);
 		if (wsListener != null) {
-			rootContext.addApplicationListener(wsListener.getName());
+			this.rootContext.addApplicationListener(wsListener.getName());
 		}
 	}
 
@@ -86,6 +90,11 @@ public class TomcatHttpServer extends AbstractHttpServer {
 	@Override
 	protected void startInternal() throws LifecycleException {
 		this.tomcatServer.start();
+		// Tomcat.start() returns normally even if the context failed to start,
+		// in which case every request would be answered with a bare 404.
+		Assert.state(this.rootContext.getState().isAvailable(), () ->
+				"Tomcat context failed to start (state: %s); see the log for the cause"
+						.formatted(this.rootContext.getState()));
 		setPort(this.tomcatServer.getConnector().getLocalPort());
 	}
 
@@ -98,6 +107,7 @@ public class TomcatHttpServer extends AbstractHttpServer {
 	@Override
 	protected void resetInternal() {
 		this.tomcatServer = null;
+		this.rootContext = null;
 	}
 
 }
