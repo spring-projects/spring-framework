@@ -933,8 +933,8 @@ public abstract class ClassUtils {
 	 * @since 5.3.19
 	 */
 	public static boolean isLambdaClass(Class<?> clazz) {
-		return (clazz.isSynthetic() && (clazz.getSuperclass() == Object.class) &&
-				(clazz.getInterfaces().length > 0) && clazz.getName().contains("$$Lambda"));
+		return (clazz.isSynthetic() && clazz.getSuperclass() == Object.class &&
+				clazz.getInterfaces().length > 0 && clazz.getName().contains("$$Lambda"));
 	}
 
 	/**
@@ -1125,6 +1125,7 @@ public abstract class ClassUtils {
 	 * the class name, but component type class name + "[]" for arrays.
 	 * @param clazz the class
 	 * @return the qualified name of the class
+	 * @see Class#getTypeName()
 	 */
 	public static String getQualifiedName(Class<?> clazz) {
 		Assert.notNull(clazz, "Class must not be null");

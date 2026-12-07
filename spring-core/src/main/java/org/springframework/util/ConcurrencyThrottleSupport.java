@@ -84,6 +84,7 @@ public abstract class ConcurrencyThrottleSupport implements Serializable {
 
 	/**
 	 * Return the maximum number of concurrent access attempts allowed.
+	 * @see #setConcurrencyLimit
 	 */
 	public int getConcurrencyLimit() {
 		return this.concurrencyLimit;
@@ -130,6 +131,7 @@ public abstract class ConcurrencyThrottleSupport implements Serializable {
 	 * Triggered by {@link #beforeAccess()} when the concurrency limit has been reached.
 	 * The default implementation blocks until the concurrency count allows for entering.
 	 * @since 6.2.6
+	 * @see #onAccessRejected
 	 */
 	protected void onLimitReached() {
 		boolean interrupted = false;
