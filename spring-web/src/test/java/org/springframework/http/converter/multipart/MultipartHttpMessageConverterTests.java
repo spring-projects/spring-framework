@@ -225,6 +225,36 @@ class MultipartHttpMessageConverterTests {
 		}
 
 		@Test
+		void readMultipartDefaultMaxPartsExceeded() throws Exception {
+			StringBuilder body = new StringBuilder();
+			for (int i = 0; i < 51; i++) {
+				body.append("--B\r\n")
+						.append("Content-Disposition: form-data; name=\"field").append(i).append("\"\r\n\r\n")
+						.append("value\r\n");
+			}
+			body.append("--B--\r\n");
+			MockHttpInputMessage request = new MockHttpInputMessage(body.toString().getBytes(StandardCharsets.US_ASCII));
+			request.getHeaders().setContentType(MediaType.parseMediaType("multipart/form-data;boundary=B"));
+			assertThatThrownBy(() -> converter.read(ResolvableType.forClassWithGenerics(MultiValueMap.class, String.class, Part.class), request, null))
+					.isInstanceOf(HttpMessageConversionException.class).hasMessage("Maximum number of parts exceeded: 50");
+		}
+
+		@Test
+		void readMultipartDefaultMaxDiskUsageExceeded() throws Exception {
+			String body = "--B\r\n" +
+					"Content-Disposition: form-data; name=\"a\"; filename=\"a.txt\"\r\n" +
+					"Content-Type: text/plain\r\n\r\n" +
+					"x".repeat(1024 * 1024 + 1) + "\r\n" +
+					"--B--\r\n";
+			MockHttpInputMessage request = new MockHttpInputMessage(body.getBytes(StandardCharsets.US_ASCII));
+			request.getHeaders().setContentType(MediaType.parseMediaType("multipart/form-data;boundary=B"));
+			converter.setMaxInMemorySize(1024);
+			assertThatThrownBy(() -> converter.read(ResolvableType.forClassWithGenerics(MultiValueMap.class, String.class, Part.class), request, null))
+					.isInstanceOf(HttpMessageConversionException.class)
+					.hasMessage("Part exceeded the disk usage limit of 1048576 bytes");
+		}
+
+		@Test
 		void readMultipartToFiles() throws Exception {
 			MockHttpInputMessage response = createMultipartResponse("files.multipart", "----WebKitFormBoundaryG8fJ50opQOML0oGD");
 			converter.setMaxInMemorySize(1);
