@@ -29,18 +29,18 @@ public class SqlArrayValue implements SqlValue {
 
 	private final String typeName;
 
-	private final Object[] elements;
+	private final @Nullable Object[] elements;
 
 	private @Nullable Array array;
 
 
 	/**
-	 * Create a new {@code SqlArrayValue} for the given type name and elements.
-	 * @param typeName the SQL name of the type the elements of the array map to
+	 * Create a new {@code SqlArrayValue} for the given type name and array elements.
+	 * @param typeName the SQL name of the type that the elements of the array map to
 	 * @param elements the elements to populate the {@code Array} object with
 	 * @see java.sql.Connection#createArrayOf
 	 */
-	public SqlArrayValue(String typeName, Object... elements) {
+	public SqlArrayValue(String typeName, @Nullable Object... elements) {
 		Assert.notNull(typeName, "Type name must not be null");
 		Assert.notNull(elements, "Elements array must not be null");
 		this.typeName = typeName;
