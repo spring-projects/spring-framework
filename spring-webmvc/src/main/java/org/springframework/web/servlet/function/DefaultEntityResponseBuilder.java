@@ -472,15 +472,18 @@ final class DefaultEntityResponseBuilder<T> implements EntityResponse.Builder<T>
 
 			@Override
 			public void onError(Throwable t) {
-				ServerResponse errorResponse;
 				try {
-					errorResponse = errorResponseOrThrow(t, this.servletRequest);
+					ServerResponse errorResponse = errorResponse(t, this.servletRequest);
+					if (errorResponse != null) {
+						this.deferredResult.setResult(errorResponse);
+					}
+					else {
+						this.deferredResult.setErrorResult(t);
+					}
 				}
-				catch (Throwable handlingThrowable) {
-					this.deferredResult.setErrorResult(handlingThrowable);
-					return;
+				catch (RuntimeException ex) {
+					this.deferredResult.setErrorResult(ex);
 				}
-				this.deferredResult.setResult(errorResponse);
 			}
 
 			@Override
