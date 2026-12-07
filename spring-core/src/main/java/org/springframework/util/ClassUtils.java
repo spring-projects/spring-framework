@@ -933,8 +933,8 @@ public abstract class ClassUtils {
 	 * @since 5.3.19
 	 */
 	public static boolean isLambdaClass(Class<?> clazz) {
-		return (clazz.isSynthetic() && (clazz.getSuperclass() == Object.class) &&
-				(clazz.getInterfaces().length > 0) && clazz.getName().contains("$$Lambda"));
+		return (clazz.isSynthetic() && clazz.getSuperclass() == Object.class &&
+				clazz.getInterfaces().length > 0 && clazz.getName().contains("$$Lambda"));
 	}
 
 	/**

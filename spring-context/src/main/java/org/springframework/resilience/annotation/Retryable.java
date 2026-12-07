@@ -149,9 +149,6 @@ public @interface Retryable {
 	 * &mdash; using the {@link #timeUnit()} as fallback if the string doesn't contain an explicit unit</li>
 	 * <li>one of the above, with Spring-style "${...}" placeholders as well as SpEL expressions</li>
 	 * </ul>
-	 * @return the timeout as a String value &mdash; for example, a placeholder, a
-	 * {@link org.springframework.format.annotation.DurationFormat.Style#ISO8601 java.time.Duration} compliant value,
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#SIMPLE simple format} compliant value
 	 * @since 7.0.2
 	 * @see #timeout()
 	 */
@@ -183,9 +180,6 @@ public @interface Retryable {
 	 * &mdash; using the {@link #timeUnit()} as fallback if the string doesn't contain an explicit unit</li>
 	 * <li>one of the above, with Spring-style "${...}" placeholders as well as SpEL expressions</li>
 	 * </ul>
-	 * @return the initial delay as a String value &mdash; for example a placeholder,
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#ISO8601 java.time.Duration} compliant value
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#SIMPLE simple format} compliant value
 	 * @see #delay()
 	 */
 	String delayString() default "";
@@ -223,9 +217,6 @@ public @interface Retryable {
 	 * &mdash; using the {@link #timeUnit()} as fallback if the string doesn't contain an explicit unit</li>
 	 * <li>one of the above, with Spring-style "${...}" placeholders as well as SpEL expressions</li>
 	 * </ul>
-	 * @return the initial delay as a String value &mdash; for example a placeholder,
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#ISO8601 java.time.Duration} compliant value
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#SIMPLE simple format} compliant value
 	 * @see #jitter()
 	 */
 	String jitterString() default "";
@@ -275,21 +266,17 @@ public @interface Retryable {
 	 * &mdash; using the {@link #timeUnit()} as fallback if the string doesn't contain an explicit unit</li>
 	 * <li>one of the above, with Spring-style "${...}" placeholders as well as SpEL expressions</li>
 	 * </ul>
-	 * @return the initial delay as a String value &mdash; for example a placeholder,
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#ISO8601 java.time.Duration} compliant value
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#SIMPLE simple format} compliant value
 	 * @see #maxDelay()
 	 */
 	String maxDelayString() default "";
 
 	/**
-	 * The {@link TimeUnit} to use for {@link #delay}, {@link #delayString},
-	 * {@link #jitter}, {@link #jitterString}, {@link #maxDelay}, and
-	 * {@link #maxDelayString}.
+	 * The {@link TimeUnit} to use for {@link #timeout}, {@link #timeoutString},
+	 * {@link #delay}, {@link #delayString}, {@link #jitter}, {@link #jitterString},
+	 * {@link #maxDelay}, and {@link #maxDelayString}.
 	 * <p>The default is {@link TimeUnit#MILLISECONDS}.
 	 * <p>This attribute is ignored for {@link java.time.Duration} values supplied
 	 * via {@link #delayString}, {@link #jitterString}, or {@link #maxDelayString}.
-	 * @return the {@code TimeUnit} to use
 	 */
 	TimeUnit timeUnit() default TimeUnit.MILLISECONDS;
 
