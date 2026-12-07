@@ -37,7 +37,8 @@ import org.springframework.util.Assert;
  * <p>The {@code parse} methods reject a path that does not match this grammar,
  * or whose nesting depth exceeds the
  * {@linkplain Options#withMaxNestedPathDepth configured maximum}, with an
- * {@link InvalidPropertyPathException}.
+ * {@link InvalidPropertyPathException} or, in the latter case, with a
+ * {@link PropertyPathDepthExceededException}.
  *
  * @author Brian Clozel
  * @author Sam Brannen
@@ -84,8 +85,9 @@ public final class PropertyPath {
 	 * @param options the parsing options to apply
 	 * @return the parsed property path
 	 * @throws InvalidPropertyPathException if the given path is not a
-	 * well-formed property path, or if its nesting depth exceeds the maximum
-	 * configured in the given {@code options}
+	 * well-formed property path
+	 * @throws PropertyPathDepthExceededException if the nesting depth of the
+	 * given path exceeds the maximum configured in the given {@code options}
 	 */
 	public static PropertyPath parse(String path, Options options) throws InvalidPropertyPathException {
 		Assert.notNull(path, "Property path must not be null");
@@ -364,8 +366,8 @@ public final class PropertyPath {
 		private void endSegment() {
 			// The nesting depth of the segment being ended is the number of segments preceding it.
 			if (this.segments.size() > this.maxNestedPathDepth) {
-				throw new InvalidPropertyPathException(this.path,
-						"nesting depth exceeds the maximum of " + this.maxNestedPathDepth);
+				throw new PropertyPathDepthExceededException(
+						this.canonicalName.toString(), this.maxNestedPathDepth);
 			}
 			String name = this.path.substring(this.segmentStart, this.segmentNameEnd);
 			List<String> keys = (this.keys != null ? this.keys : Collections.emptyList());

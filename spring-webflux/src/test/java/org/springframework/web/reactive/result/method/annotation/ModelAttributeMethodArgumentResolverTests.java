@@ -11,14 +11,18 @@ import java.util.function.Function;
 
 import io.reactivex.rxjava3.core.Single;
 import jakarta.validation.constraints.NotEmpty;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import org.springframework.beans.BeanInstantiationException;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.ReactiveAdapterRegistry;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
@@ -28,11 +32,13 @@ import org.springframework.web.bind.support.ConfigurableWebBindingInitializer;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.reactive.BindingContext;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.ServerWebInputException;
 import org.springframework.web.testfixture.http.server.reactive.MockServerHttpRequest;
 import org.springframework.web.testfixture.method.ResolvableMethod;
 import org.springframework.web.testfixture.server.MockServerWebExchange;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.throwable;
 
 /**
  * Tests for {@link ModelAttributeMethodArgumentResolver}.
@@ -387,6 +393,40 @@ class ModelAttributeMethodArgumentResolverTests {
 		assertThat(model.get(bindingResultKey)).isInstanceOf(BindingResult.class);
 	}
 
+	@Test  // gh-37844
+	void propertyBindingWithNestingDepthExceeded() {
+		MethodParameter parameter = this.testMethod.annotNotPresent(ModelAttribute.class).arg(Pojo.class);
+		String formData = "name" + ".name".repeat(101) + "=Robert";
+
+		Mono<Object> mono = createResolver().resolveArgument(parameter, this.bindContext, postForm(formData));
+
+		StepVerifier.create(mono)
+				.consumeErrorWith(ex -> assertThat(ex)
+						.asInstanceOf(throwable(ServerWebInputException.class))
+						.hasCauseExactlyInstanceOf(PropertyPathDepthExceededException.class)
+						.returns(HttpStatus.BAD_REQUEST, ServerWebInputException::getStatusCode)
+						.returns("Nesting depth of request parameter exceeds the maximum", ServerWebInputException::getReason)
+						.returns(parameter, ServerWebInputException::getMethodParameter))
+				.verify();
+	}
+
+	@Test  // gh-37844
+	void constructorBindingWithNestingDepthExceeded() {
+		MethodParameter parameter = this.testMethod.annotNotPresent(ModelAttribute.class).arg(Node.class);
+		String formData = "next" + ".next".repeat(101) + ".value=enigma";
+
+		Mono<Object> mono = createResolver().resolveArgument(parameter, this.bindContext, postForm(formData));
+
+		StepVerifier.create(mono)
+				.consumeErrorWith(ex -> assertThat(ex)
+						.asInstanceOf(throwable(ServerWebInputException.class))
+						.hasCauseExactlyInstanceOf(BeanInstantiationException.class)
+						.returns(HttpStatus.BAD_REQUEST, ServerWebInputException::getStatusCode)
+						.returns("Nesting depth of request parameter exceeds the maximum", ServerWebInputException::getReason)
+						.returns(parameter, ServerWebInputException::getMethodParameter))
+				.verify();
+	}
+
 	// TODO: SPR-15871, SPR-15542
 
 
@@ -416,7 +456,12 @@ class ModelAttributeMethodArgumentResolverTests {
 			String stringNotAnnotated,
 			Mono<Pojo> monoNotAnnotated,
 			Mono<String> monoStringNotAnnotated,
-			DataClass dataClassNotAnnotated) {
+			DataClass dataClassNotAnnotated,
+			Node nodeNotAnnotated) {
+	}
+
+
+	private record Node(@Nullable Node next, @Nullable String value) {
 	}
 
 

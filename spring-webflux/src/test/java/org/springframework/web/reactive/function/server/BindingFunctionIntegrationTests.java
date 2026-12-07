@@ -46,6 +46,12 @@ class BindingFunctionIntegrationTests extends AbstractRouterFunctionIntegrationT
 						request.bind(PropertyInjection.class, dataBinder -> dataBinder.setAllowedFields("foo")).map(Objects::toString), String.class))
 				.GET("/error", request -> ServerResponse.ok().body(
 						request.bind(ErrorInjection.class).map(Objects::toString), String.class))
+				.GET("/propertyDepth", request -> ServerResponse.ok().body(
+						request.bind(PropertyInjection.class, dataBinder -> dataBinder.setMaxNestedPathDepth(0))
+								.map(Objects::toString), String.class))
+				.GET("/constructorDepth", request -> ServerResponse.ok().body(
+						request.bind(Node.class, dataBinder -> dataBinder.setMaxNestedConstructorDepth(0))
+								.map(Objects::toString), String.class))
 				.build();
 	}
 
@@ -125,6 +131,40 @@ class BindingFunctionIntegrationTests extends AbstractRouterFunctionIntegrationT
 		StepVerifier.create(result)
 				.expectError(WebClientResponseException.InternalServerError.class)
 				.verify(Duration.ofSeconds(5L));
+	}
+
+	@ParameterizedHttpServerTest  // gh-37844
+	void bindToPropertiesWithNestingDepthExceeded(HttpServer httpServer) throws Exception {
+
+		startServer(httpServer);
+
+		Mono<String> result = this.webClient.get()
+				.uri("/propertyDepth?foo.bar=FOO")
+				.retrieve()
+				.bodyToMono(String.class);
+
+		StepVerifier.create(result)
+				.expectError(WebClientResponseException.BadRequest.class)
+				.verify(Duration.ofSeconds(5L));
+	}
+
+	@ParameterizedHttpServerTest  // gh-37844
+	void bindToConstructorWithNestingDepthExceeded(HttpServer httpServer) throws Exception {
+
+		startServer(httpServer);
+
+		Mono<String> result = this.webClient.get()
+				.uri("/constructorDepth?next.value=enigma")
+				.retrieve()
+				.bodyToMono(String.class);
+
+		StepVerifier.create(result)
+				.expectError(WebClientResponseException.BadRequest.class)
+				.verify(Duration.ofSeconds(5L));
+	}
+
+
+	private record Node(@Nullable Node next, @Nullable String value) {
 	}
 
 

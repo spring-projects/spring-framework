@@ -1673,7 +1673,20 @@ abstract class AbstractPropertyAccessorTests {
 			AbstractPropertyAccessor accessor = createAccessor(createSpouseCycle());
 			accessor.setMaxNestedPathDepth(10);
 
-			assertNestedPathDepthExceeded(() -> accessor.setPropertyValue(nestedSpousePath(11), "Jane"), 10);
+			String propertyPath = nestedSpousePath(11);
+			assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+					.isThrownBy(() -> accessor.setPropertyValue(propertyPath, "Jane"))
+					.withMessageEndingWith("nesting depth exceeds the maximum of 10")
+					.withCauseExactlyInstanceOf(PropertyPathDepthExceededException.class)
+					.satisfies(ex -> {
+						assertThat(ex.getMaxNestedPathDepth()).isEqualTo(10);
+						assertThat(ex.getErrorCode()).isEqualTo(InvalidPropertyPathException.ERROR_CODE);
+						// Complete property path
+						assertThat(ex.getPropertyName()).isEqualTo(propertyPath);
+						assertThat(ex.getValue()).isEqualTo("Jane");
+						// Leading part of the property path: everything except the final "name" segment
+						assertThat(ex.getPropertyPath() + ".name").isEqualTo(propertyPath);
+					});
 		}
 
 		@Test
@@ -1695,9 +1708,10 @@ abstract class AbstractPropertyAccessorTests {
 		}
 
 		private static void assertNestedPathDepthExceeded(ThrowingCallable throwingCallable, int maxDepth) {
-			assertThatExceptionOfType(InvalidPropertyPathException.class)
+			assertThatExceptionOfType(PropertyPathDepthExceededException.class)
 					.isThrownBy(throwingCallable)
-					.withMessageEndingWith("nesting depth exceeds the maximum of " + maxDepth);
+					.withMessageEndingWith("nesting depth exceeds the maximum of " + maxDepth)
+					.satisfies(ex -> assertThat(ex.getMaxNestedPathDepth()).isEqualTo(maxDepth));
 		}
 	}
 

@@ -41,11 +41,14 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.Part;
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.beans.BeanInstantiationException;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.ResolvableType;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpRange;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.GenericHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -66,6 +69,7 @@ import org.springframework.web.bind.ServletRequestDataBinder;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ExtendedServletRequestDataBinder;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.util.ServletRequestPathUtils;
@@ -253,8 +257,18 @@ class DefaultServerRequest implements ServerRequest {
 		dataBinder.setTargetType(ResolvableType.forClass(bindType));
 		dataBinderCustomizer.accept(dataBinder);
 
-		dataBinder.construct(servletRequest);
-		dataBinder.bind(servletRequest);
+		try {
+			dataBinder.construct(servletRequest);
+			dataBinder.bind(servletRequest);
+		}
+		catch (PropertyPathDepthExceededException | BeanInstantiationException ex) {
+			if (ex instanceof BeanInstantiationException &&
+					!(ex.getCause() instanceof PropertyPathDepthExceededException)) {
+				throw ex;
+			}
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"Nesting depth of request parameter exceeds the maximum", ex);
+		}
 
 		BindingResult bindingResult = dataBinder.getBindingResult();
 		if (bindingResult.hasErrors()) {

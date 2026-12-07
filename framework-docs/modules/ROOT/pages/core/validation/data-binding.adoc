@@ -252,9 +252,23 @@ The nesting depth of a property path cannot exceed 100 by default; however, the
 `setMaxNestedPathDepth(...)` on a `ConfigurablePropertyAccessor` such as
 `BeanWrapperImpl`, or on a `DataBinder` -- and therefore also on a `WebDataBinder`, for
 example within an `@InitBinder` method. If a property path exceeds the configured limit,
-an `InvalidPropertyException` is thrown. Specify `0` to disable support for nested
-property paths altogether, while continuing to allow simple, indexed, and mapped property
-access -- for example, `name`, `accounts[2]`, or `accounts[KEY]`.
+a `PropertyPathDepthExceededException` is thrown. Specify `0` to disable support for
+nested property paths altogether, while continuing to allow simple, indexed, and mapped
+property access -- for example, `name`, `accounts[2]`, or `accounts[KEY]`.
+
+When binding via a `DataBinder`, a property path that exceeds the configured limit is
+rejected with a `PropertyPathDepthExceededException` if the path begins with a property
+of the target object, regardless of the `ignoreUnknownFields` setting, since the
+corresponding values would otherwise silently not be bound. A property path that does not
+begin with a property of the target object is treated as an unknown field. In Spring MVC
+and Spring WebFlux, a request that exceeds the limit while binding a `@ModelAttribute`
+argument or via `ServerRequest.bind(...)` results in a `400 Bad Request` response.
+
+The limit configured on a `DataBinder` applies to the names of the property values to be
+bound. A limit lower than 100, the default for a `ConfigurablePropertyAccessor`, does not
+restrict access to nested properties via the `BindingResult` of the `DataBinder` -- for
+example, when a validator rejects the value of a deeply nested field -- since such
+property paths are not supplied as values to be bound.
 
 Note that this limit applies to property binding but not to
 <<data-binding-constructor-binding,constructor binding>> via `DataBinder.construct`. A
@@ -263,7 +277,7 @@ nested property path, and the nesting depth for constructor binding is constrain
 separate limit. That nesting depth cannot exceed 100 by default; however, you can specify
 a custom value via `setMaxNestedConstructorDepth(...)` on a `DataBinder`. For constructor
 binding, a `BeanInstantiationException` is thrown if a property path exceeds the
-configured limit.
+configured limit, with a `PropertyPathDepthExceededException` as its cause.
 
 [NOTE]
 ====

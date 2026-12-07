@@ -12,7 +12,9 @@ import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 
+import org.springframework.beans.BeanInstantiationException;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.context.i18n.LocaleContext;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.MethodParameter;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.support.WebExchangeDataBinder;
 import org.springframework.web.reactive.BindingContext;
 import org.springframework.web.reactive.result.method.HandlerMethodArgumentResolverSupport;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.ServerWebInputException;
 
 /**
  * Resolve {@code @ModelAttribute} annotated method arguments.
@@ -115,6 +118,8 @@ public class ModelAttributeMethodArgumentResolver extends HandlerMethodArgumentR
 					Object attribute = binder.getTarget();
 					Assert.state(attribute != null, "Expected model attribute instance");
 					return (!bindingDisabled(parameter) ? bindRequestParameters(binder, exchange) : Mono.empty())
+							.onErrorMap(PropertyPathDepthExceededException.class,
+									ex -> nestingDepthExceeded(parameter, ex))
 							.doOnError(bindingResultSink::tryEmitError)
 							.doOnSuccess(aVoid -> {
 								validateIfApplicable(binder, parameter, exchange);
@@ -158,8 +163,17 @@ public class ModelAttributeMethodArgumentResolver extends HandlerMethodArgumentR
 		}
 		else {
 			WebExchangeDataBinder binder = context.createDataBinder(exchange, null, name, type);
-			return constructAttribute(binder, exchange).thenReturn(binder);
+			return constructAttribute(binder, exchange)
+					.onErrorMap(BeanInstantiationException.class, ex ->
+							(ex.getCause() instanceof PropertyPathDepthExceededException ?
+									nestingDepthExceeded(parameter, ex) : ex))
+					.thenReturn(binder);
 		}
+	}
+
+	private static ServerWebInputException nestingDepthExceeded(MethodParameter parameter, Throwable cause) {
+		return new ServerWebInputException(
+				"Nesting depth of request parameter exceeds the maximum", parameter, cause);
 	}
 
 	private @Nullable Object removeReactiveAttribute(String name, Model model) {

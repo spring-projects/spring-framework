@@ -23,6 +23,8 @@ import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import org.springframework.beans.BeanInstantiationException;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.codec.DecodingException;
@@ -241,6 +243,8 @@ class DefaultServerRequest implements ServerRequest {
 			ServerWebExchange exchange = exchange();
 			return dataBinder.construct(exchange)
 					.then(dataBinder.bind(exchange))
+					.onErrorMap(DefaultServerRequest::isNestingDepthExceeded, ex -> new ServerWebInputException(
+							"Nesting depth of request parameter exceeds the maximum", null, ex))
 					.then(Mono.defer(() -> {
 						BindingResult bindingResult = dataBinder.getBindingResult();
 						if (bindingResult.hasErrors()) {
@@ -252,6 +256,12 @@ class DefaultServerRequest implements ServerRequest {
 						}
 					}));
 		});
+	}
+
+	private static boolean isNestingDepthExceeded(Throwable ex) {
+		return (ex instanceof PropertyPathDepthExceededException ||
+				(ex instanceof BeanInstantiationException &&
+						ex.getCause() instanceof PropertyPathDepthExceededException));
 	}
 
 	@Override

@@ -38,6 +38,7 @@ import org.springframework.beans.MethodInvocationException;
 import org.springframework.beans.MutablePropertyValues;
 import org.springframework.beans.NotWritablePropertyException;
 import org.springframework.beans.NullValueInNestedPathException;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.beans.propertyeditors.CustomCollectionEditor;
 import org.springframework.beans.propertyeditors.CustomNumberEditor;
@@ -2207,6 +2208,46 @@ class DataBinderTests {
 				.isEqualTo(ConfigurablePropertyAccessor.DEFAULT_MAX_NESTED_PATH_DEPTH);
 	}
 
+	@Test  // gh-37844
+	void maxNestedPathDepthBelowDefaultDoesNotRestrictBindingResult() {
+		TestBean rod = new TestBean("rod", 31);
+		TestBean kerry = new TestBean("kerry", 35);
+		rod.setSpouse(kerry);
+		kerry.setSpouse(rod);
+
+		DataBinder binder = new DataBinder(rod, "rod");
+		binder.setMaxNestedPathDepth(2);
+		assertThat(binder.getMaxNestedPathDepth()).isEqualTo(2);
+		assertThat(binder.getInternalBindingResult().getPropertyAccessor().getMaxNestedPathDepth())
+				.isEqualTo(ConfigurablePropertyAccessor.DEFAULT_MAX_NESTED_PATH_DEPTH);
+
+		// depth > max: cannot be bound
+		MutablePropertyValues tooDeep = new MutablePropertyValues();
+		tooDeep.add("spouse.spouse.spouse.name", "Joe");
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(tooDeep));
+
+		// depth > max: can be accessed and rejected via the BindingResult
+		BindingResult bindingResult = binder.getBindingResult();
+		assertThat(bindingResult.getRawFieldValue("spouse.spouse.spouse.name")).isEqualTo("kerry");
+		assertThat(bindingResult.getFieldValue("spouse.spouse.spouse.name")).isEqualTo("kerry");
+		assertThat(bindingResult.getFieldType("spouse.spouse.spouse.name")).isEqualTo(String.class);
+		bindingResult.rejectValue("spouse.spouse.spouse.name", "invalid");
+		assertThat(bindingResult.getFieldError("spouse.spouse.spouse.name")).isNotNull()
+				.extracting(FieldError::getRejectedValue).isEqualTo("kerry");
+	}
+
+	@Test  // gh-37844
+	void maxNestedPathDepthAboveDefaultIsAppliedToPropertyAccessor() {
+		DataBinder binder = new DataBinder(new TestBean(), "testBean");
+		int maxDepth = ConfigurablePropertyAccessor.DEFAULT_MAX_NESTED_PATH_DEPTH + 1;
+		binder.setMaxNestedPathDepth(maxDepth);
+
+		assertThat(binder.getMaxNestedPathDepth()).isEqualTo(maxDepth);
+		assertThat(binder.getInternalBindingResult().getPropertyAccessor().getMaxNestedPathDepth())
+				.isEqualTo(maxDepth);
+	}
+
 	@Test  // gh-37252
 	void setMaxNestedPathDepth() {
 		TestBean rod = new TestBean("rod", 31);
@@ -2222,19 +2263,129 @@ class DataBinderTests {
 		binder.bind(pvs);
 		assertThat(rod.getName()).isEqualTo("Jane");
 
+		// A path which exceeds the maximum nesting depth and begins with a property
+		// of the target object is rejected, regardless of the ignoreUnknownFields flag.
 		MutablePropertyValues tooDeep = new MutablePropertyValues();
 		tooDeep.add("spouse.spouse.spouse.name", "Joe");
-		binder.bind(tooDeep);
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(tooDeep))
+				.withMessage("Invalid property path 'spouse.spouse.spouse': nesting depth exceeds the maximum of 2");
 		assertThat(kerry.getName()).isEqualTo("kerry");
-		assertThat(binder.getBindingResult().hasErrors()).isFalse();
 
 		binder.setIgnoreUnknownFields(false);
 		MutablePropertyValues tooDeepAgain = new MutablePropertyValues();
 		tooDeepAgain.add("spouse.spouse.spouse.name", "Joe");
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(tooDeepAgain))
+				.withMessage("Invalid property path 'spouse.spouse.spouse': nesting depth exceeds the maximum of 2");
+		assertThat(kerry.getName()).isEqualTo("kerry");
+	}
+
+	@Test  // gh-37844
+	void nestedPathDepthExceededForUnknownPropertyIsTreatedAsUnknownField() {
+		TestBean rod = new TestBean("rod", 31);
+		DataBinder binder = new DataBinder(rod, "rod");
+		binder.setMaxNestedPathDepth(2);
+
+		MutablePropertyValues tooDeep = new MutablePropertyValues();
+		tooDeep.add("bogus.spouse.spouse.name", "Joe");
+		tooDeep.add("[0].spouse.spouse.name", "Joe");
+		tooDeep.add("name", "Rod");
+		binder.bind(tooDeep);
+		assertThat(rod.getName()).isEqualTo("Rod");
+		assertThat(binder.getBindingResult().hasErrors()).isFalse();
+
+		binder.setIgnoreUnknownFields(false);
+		MutablePropertyValues tooDeepAgain = new MutablePropertyValues();
+		tooDeepAgain.add("bogus.spouse.spouse.name", "Joe");
 		assertThatExceptionOfType(NotWritablePropertyException.class)
 				.isThrownBy(() -> binder.bind(tooDeepAgain))
-				.withCauseInstanceOf(InvalidPropertyPathException.class);
-		assertThat(kerry.getName()).isEqualTo("kerry");
+				.withCauseInstanceOf(PropertyPathDepthExceededException.class);
+	}
+
+	@ParameterizedTest(name = "directFieldAccess = {0}")  // gh-37844
+	@ValueSource(booleans = {false, true})
+	void nestedPathDepthExceededDoesNotAutoGrowNestedPath(boolean directFieldAccess) {
+		TestBean rod = new TestBean("rod", 31);
+		DataBinder binder = new DataBinder(rod, "rod");
+		binder.setMaxNestedPathDepth(2);
+		if (directFieldAccess) {
+			binder.initDirectFieldAccess();
+		}
+
+		MutablePropertyValues tooDeep = new MutablePropertyValues();
+		tooDeep.add("spouse.spouse.spouse.name", "Joe");
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(tooDeep));
+		// Nothing has been auto-grown along the way.
+		assertThat(rod.getSpouse()).isNull();
+
+		MutablePropertyValues tooDeepIndexed = new MutablePropertyValues();
+		tooDeepIndexed.add("friends[5].spouse.spouse.spouse.name", "Joe");
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(tooDeepIndexed));
+		assertThat(rod.getFriends()).isEmpty();
+	}
+
+	@Test  // gh-37844
+	void nestedPathDepthExceededIsRejectedEvenIfFieldIsNotAllowed() {
+		TestBean rod = new TestBean("rod", 31);
+		DataBinder binder = new DataBinder(rod, "rod");
+		binder.setMaxNestedPathDepth(2);
+		binder.setAllowedFields("name");
+
+		MutablePropertyValues tooDeep = new MutablePropertyValues();
+		tooDeep.add("spouse.spouse.spouse.name", "Joe");
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(tooDeep));
+		// The field has not been silently suppressed as a disallowed field.
+		assertThat(binder.getBindingResult().getSuppressedFields()).isEmpty();
+		// Nothing has been auto-grown along the way.
+		assertThat(rod.getSpouse()).isNull();
+	}
+
+	@Test  // gh-37844
+	@SuppressWarnings("removal")
+	void nestedPathDepthExceededIsRejectedEvenIfFieldIsDisallowed() {
+		TestBean rod = new TestBean("rod", 31);
+		DataBinder binder = new DataBinder(rod, "rod");
+		binder.setMaxNestedPathDepth(2);
+		binder.setDisallowedFields("spouse.*");
+
+		MutablePropertyValues tooDeep = new MutablePropertyValues();
+		tooDeep.add("spouse.spouse.spouse.name", "Joe");
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(tooDeep));
+		// The field has not been silently suppressed as a disallowed field.
+		assertThat(binder.getBindingResult().getSuppressedFields()).isEmpty();
+		// Nothing has been auto-grown along the way.
+		assertThat(rod.getSpouse()).isNull();
+	}
+
+	@Test  // gh-37844
+	void checkNestedPathDepth() {
+		DataBinder binder = new DataBinder(new TestBean("rod", 31), "rod");
+		binder.setMaxNestedPathDepth(2);
+
+		// depth <= max
+		assertThat(binder.checkNestedPathDepth("name")).isTrue();
+		assertThat(binder.checkNestedPathDepth("spouse.spouse.name")).isTrue();
+
+		// depth <= max, although the number of separators within the key exceeds the max
+		assertThat(binder.checkNestedPathDepth("someMap[a.b.c.d]")).isTrue();
+		assertThat(binder.checkNestedPathDepth("spouse.someMap[a.b.c.d]")).isTrue();
+
+		// depth > max
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.checkNestedPathDepth("spouse.spouse.spouse.name"));
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.checkNestedPathDepth("spouse.spouse.spouse.someMap[a.b.c.d]"));
+
+		// depth > max, but not beginning with a property of the target
+		assertThat(binder.checkNestedPathDepth("bogus.spouse.spouse.name")).isFalse();
+
+		// Not a well-formed property path
+		assertThat(binder.checkNestedPathDepth("spouse..spouse..spouse..name")).isTrue();
 	}
 
 	@Test  // gh-37252

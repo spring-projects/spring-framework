@@ -17,6 +17,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.BeanInstantiationException;
+import org.springframework.beans.MutablePropertyValues;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.core.ResolvableType;
 import org.springframework.format.support.DefaultFormattingConversionService;
 import org.springframework.util.Assert;
@@ -299,7 +301,10 @@ class DataBinderConstructTests {
 		assertThatExceptionOfType(BeanInstantiationException.class)
 				.isThrownBy(() -> tooDeep.construct(new MapValueResolver(Map.of("next.next.next.value", "enigma"))))
 				.withMessage("Failed to instantiate [%s]: Nesting depth of property path '%s' " +
-						"exceeds the maximum of %d", NodeRecord.class.getName(), "next.next.next", 2);
+						"exceeds the maximum of %d", NodeRecord.class.getName(), "next.next.next", 2)
+				.havingCause()
+				.isExactlyInstanceOf(PropertyPathDepthExceededException.class)
+				.withMessage("Invalid property path 'next.next.next': nesting depth exceeds the maximum of 2");
 	}
 
 	@Test  // gh-37842
@@ -340,7 +345,51 @@ class DataBinderConstructTests {
 		assertThatExceptionOfType(BeanInstantiationException.class)
 				.isThrownBy(() -> binder.construct(new MapValueResolver(Map.of(propertyPath, "enigma"))))
 				.withMessage("Failed to instantiate [%s]: Nesting depth of property path '%s' " +
-						"exceeds the maximum of %d", NodeRecord.class.getName(), tooDeepPath, maxDepth);
+						"exceeds the maximum of %d", NodeRecord.class.getName(), tooDeepPath, maxDepth)
+				.havingCause()
+				.isExactlyInstanceOf(PropertyPathDepthExceededException.class);
+	}
+
+	@Test  // gh-37844
+	void propertyBindingAfterConstructorBindingIgnoresNestedPathDepthForConstructorArguments() {
+		Map<String, Object> values = Map.of("next.next.next.value", "enigma");
+
+		for (Class<?> targetType : List.of(NodeRecord.class, NodeClass.class)) {
+			DataBinder binder = initDataBinder(targetType);
+			binder.setMaxNestedPathDepth(1);
+			binder.construct(new MapValueResolver(values));
+			Object target = getTarget(binder);
+
+			// The same values are subsequently supplied for property binding.
+			binder.bind(new MutablePropertyValues(values));
+			assertThat(binder.getBindingResult().hasErrors()).isFalse();
+			assertThat(binder.getTarget()).isSameAs(target);
+
+			// The values bound via the constructor are retained.
+			assertThat(target).extracting("value").isNull();
+			assertThat(target).extracting("next.value").isNull();
+			assertThat(target).extracting("next.next.value").isNull();
+			assertThat(target).extracting("next.next.next.value").isEqualTo("enigma");
+			assertThat(target).extracting("next.next.next.next").isNull();
+		}
+	}
+
+	@Test  // gh-37844
+	void propertyBindingAfterConstructorBindingRejectsNestedPathDepthForOtherProperties() {
+		DataBinder binder = initDataBinder(NodeClass.class);
+		binder.setMaxNestedPathDepth(1);
+		binder.construct(new MapValueResolver(Map.of("value", "enigma")));
+		NodeClass target = getTarget(binder);
+
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(new MutablePropertyValues(Map.of("sibling.sibling.sibling.value", "x"))))
+				.withMessage("Invalid property path 'sibling.sibling': nesting depth exceeds the maximum of 1");
+
+		// The values bound via the constructor are retained, and nothing was bound via the setter.
+		assertThat(binder.getTarget()).isSameAs(target);
+		assertThat(target.getValue()).isEqualTo("enigma");
+		assertThat(target.getNext()).isNull();
+		assertThat(target.getSibling()).isNull();
 	}
 
 	@Test  // gh-37640
@@ -562,6 +611,42 @@ class DataBinderConstructTests {
 	 * bounded by the supplied input rather than by the structure of the type.
 	 */
 	private record NodeRecord(@Nullable NodeRecord next, @Nullable String value) {
+	}
+
+
+	/**
+	 * A self-referential class with constructor arguments, which are exposed
+	 * as read-only properties, as well as a read-write property.
+	 */
+	static class NodeClass {
+
+		private final @Nullable NodeClass next;
+
+		private final @Nullable String value;
+
+		private @Nullable NodeClass sibling;
+
+		NodeClass(@Nullable NodeClass next, @Nullable String value) {
+			this.next = next;
+			this.value = value;
+		}
+
+		public @Nullable NodeClass getNext() {
+			return this.next;
+		}
+
+		public @Nullable String getValue() {
+			return this.value;
+		}
+
+		public @Nullable NodeClass getSibling() {
+			return this.sibling;
+		}
+
+		@SuppressWarnings("unused")
+		public void setSibling(@Nullable NodeClass sibling) {
+			this.sibling = sibling;
+		}
 	}
 
 

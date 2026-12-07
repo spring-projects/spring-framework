@@ -17,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.beans.testfixture.beans.ITestBean;
 import org.springframework.beans.testfixture.beans.TestBean;
 import org.springframework.web.context.request.ServletWebRequest;
@@ -26,6 +27,7 @@ import org.springframework.web.testfixture.servlet.MockMultipartFile;
 import org.springframework.web.testfixture.servlet.MockMultipartHttpServletRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.springframework.web.bind.WebDataBinder.DEFAULT_FIELD_DEFAULT_PREFIX;
 import static org.springframework.web.bind.WebDataBinder.DEFAULT_FIELD_MARKER_PREFIX;
 
@@ -290,6 +292,48 @@ class WebRequestDataBinderTests {
 		assertThat(target.getStringArray()).hasSize(2);
 		assertThat(target.getStringArray()[0]).isEqualTo("Juergen");
 		assertThat(target.getStringArray()[1]).isEqualTo("Eva");
+	}
+
+	@ParameterizedTest  // gh-37844
+	@ValueSource(strings = {
+			"spouse.spouse.spouse.name",
+			"_spouse.spouse.spouse.name",
+			"!spouse.spouse.spouse.name",
+			"spouse.spouse.spouse.stringArray[]"
+		})
+	void nestedPathDepthExceededIsRejected(String parameterName) {
+		TestBean target = new TestBean();
+		WebRequestDataBinder binder = new WebRequestDataBinder(target);
+		binder.setMaxNestedPathDepth(2);
+
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter(parameterName, "value");
+
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(new ServletWebRequest(request)))
+				.withMessage("Invalid property path 'spouse.spouse.spouse': nesting depth exceeds the maximum of 2");
+		assertThat(target.getSpouse()).isNull();
+	}
+
+	@ParameterizedTest  // gh-37844
+	@ValueSource(strings = {
+			"bogus.spouse.spouse.name",
+			"_bogus.spouse.spouse.name",
+			"!bogus.spouse.spouse.name",
+			"bogus.spouse.spouse.stringArray[]"
+		})
+	void nestedPathDepthExceededForUnknownPropertyIsIgnored(String parameterName) {
+		TestBean target = new TestBean();
+		WebRequestDataBinder binder = new WebRequestDataBinder(target);
+		binder.setMaxNestedPathDepth(2);
+
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter(parameterName, "value");
+		request.addParameter("name", "test");
+		binder.bind(new ServletWebRequest(request));
+
+		assertThat(binder.getBindingResult().hasErrors()).isFalse();
+		assertThat(target.getName()).isEqualTo("test");
 	}
 
 

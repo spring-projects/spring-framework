@@ -13,10 +13,10 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.ConfigurablePropertyAccessor;
 import org.springframework.beans.InvalidPropertyException;
-import org.springframework.beans.InvalidPropertyPathException;
 import org.springframework.beans.MutablePropertyValues;
 import org.springframework.beans.NotWritablePropertyException;
 import org.springframework.beans.NullValueInNestedPathException;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.beans.PropertyValue;
 import org.springframework.beans.testfixture.beans.TestBean;
 import org.springframework.tests.sample.beans.FieldAccessBean;
@@ -163,18 +163,21 @@ class DataBinderFieldAccessTests {
 		binder.bind(pvs);
 		assertThat(rod.getName()).isEqualTo("Jane");
 
+		// A path which exceeds the maximum nesting depth and begins with a property
+		// of the target object is rejected, regardless of the ignoreUnknownFields flag.
 		MutablePropertyValues tooDeep = new MutablePropertyValues();
 		tooDeep.add("spouse.spouse.spouse.name", "Joe");
-		binder.bind(tooDeep);
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(tooDeep))
+				.withMessage("Invalid property path 'spouse.spouse.spouse': nesting depth exceeds the maximum of 2");
 		assertThat(kerry.getName()).isEqualTo("kerry");
-		assertThat(binder.getBindingResult().hasErrors()).isFalse();
 
 		binder.setIgnoreUnknownFields(false);
 		MutablePropertyValues tooDeepAgain = new MutablePropertyValues();
 		tooDeepAgain.add("spouse.spouse.spouse.name", "Joe");
-		assertThatExceptionOfType(NotWritablePropertyException.class)
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
 				.isThrownBy(() -> binder.bind(tooDeepAgain))
-				.withCauseInstanceOf(InvalidPropertyPathException.class);
+				.withMessage("Invalid property path 'spouse.spouse.spouse': nesting depth exceeds the maximum of 2");
 		assertThat(kerry.getName()).isEqualTo("kerry");
 	}
 
