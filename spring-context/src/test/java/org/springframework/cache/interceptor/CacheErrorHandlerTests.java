@@ -32,6 +32,7 @@ import org.springframework.context.annotation.Configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -39,6 +40,7 @@ import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Stephane Nicoll
@@ -92,6 +94,18 @@ class CacheErrorHandlerTests {
 		assertThat(result).isEqualTo(0L);
 		verify(this.errorHandler).handleCacheGetError(exception, this.cache, 0L);
 		verify(this.cache).get(eq(0L), any(Callable.class));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void getSyncFailWithInvocationException() {
+		UnsupportedOperationException exception = new UnsupportedOperationException("Test exception on get");
+		when(this.cache.get(eq(0L), any(Callable.class))).thenThrow(exception);
+
+		assertThatIllegalStateException()
+				.isThrownBy(() -> this.simpleService.getSyncWithException(0L))
+				.withMessage("Test exception on invocation");
+		verify(this.errorHandler).handleCacheGetError(exception, this.cache, 0L);
 	}
 
 	@Test
@@ -262,6 +276,11 @@ class CacheErrorHandlerTests {
 		@Cacheable(sync = true)
 		public Object getSync(long id) {
 			return this.counter.getAndIncrement();
+		}
+
+		@Cacheable(sync = true)
+		public Object getSyncWithException(long id) {
+			throw new IllegalStateException("Test exception on invocation");
 		}
 
 		@Cacheable

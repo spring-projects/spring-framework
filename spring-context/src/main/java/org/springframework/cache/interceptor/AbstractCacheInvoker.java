@@ -93,7 +93,7 @@ public abstract class AbstractCacheInvoker {
 				return valueLoader.call();
 			}
 			catch (Exception ex2) {
-				throw new Cache.ValueRetrievalException(key, valueLoader, ex);
+				throw new Cache.ValueRetrievalException(key, valueLoader, ex2);
 			}
 		}
 	}
