@@ -256,11 +256,14 @@ an `InvalidPropertyException` is thrown. Specify `0` to disable support for nest
 property paths altogether, while continuing to allow simple, indexed, and mapped property
 access -- for example, `name`, `accounts[2]`, or `accounts[KEY]`.
 
-Note that this limit applies to property binding as well as to
-<<data-binding-constructor-binding,constructor binding>> via `DataBinder.construct`,
-since a constructor parameter which is itself an object is constructed recursively
-through a nested property path. For constructor binding, a `BeanInstantiationException`
-is thrown if a property path exceeds the configured limit.
+Note that this limit applies to property binding but not to
+<<data-binding-constructor-binding,constructor binding>> via `DataBinder.construct`. A
+constructor parameter which is itself an object is constructed recursively through a
+nested property path, and the nesting depth for constructor binding is constrained by a
+separate limit. That nesting depth cannot exceed 100 by default; however, you can specify
+a custom value via `setMaxNestedConstructorDepth(...)` on a `DataBinder`. For constructor
+binding, a `BeanInstantiationException` is thrown if a property path exceeds the
+configured limit.
 
 [NOTE]
 ====
@@ -268,11 +271,11 @@ Without such a limit, a sufficiently deeply nested property path can drive the r
 resolution of nested property paths to exhaust the current thread's call stack, resulting
 in a `StackOverflowError` instead of a descriptive exception.
 
-The `maxNestedPathDepth` limit improves diagnostics for that common case by converting
-it into a descriptive exception; however, it is not a guaranteed defense against
-`StackOverflowError` under every possible JVM thread stack size configuration, since the
-amount of stack space consumed per level of nesting depends on the JVM, its JIT
-compilation state, and the platform.
+The `maxNestedPathDepth` and `maxNestedConstructorDepth` limits improve diagnostics for
+that common case by converting it into a descriptive exception; however, they are not a
+guaranteed defense against `StackOverflowError` under every possible JVM thread stack
+size configuration, since the amount of stack space consumed per level of nesting depends
+on the JVM, its JIT compilation state, and the platform.
 
 When binding untrusted input, you should additionally constrain binding to the expected
 input as described in
