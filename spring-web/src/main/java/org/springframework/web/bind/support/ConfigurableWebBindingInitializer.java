@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import org.springframework.beans.PropertyEditorRegistrar;
 import org.springframework.core.convert.ConversionService;
+import org.springframework.util.Assert;
 import org.springframework.validation.BindingErrorProcessor;
 import org.springframework.validation.MessageCodesResolver;
 import org.springframework.validation.Validator;
@@ -35,6 +36,8 @@ public class ConfigurableWebBindingInitializer implements WebBindingInitializer 
 	private boolean directFieldAccess = false;
 
 	private @Nullable Boolean declarativeBinding;
+
+	private @Nullable Integer maxNestedPathDepth;
 
 	private @Nullable MessageCodesResolver messageCodesResolver;
 
@@ -103,6 +106,28 @@ public class ConfigurableWebBindingInitializer implements WebBindingInitializer 
 	 */
 	public boolean isDeclarativeBinding() {
 		return (this.declarativeBinding != null ? this.declarativeBinding : false);
+	}
+
+	/**
+	 * Set the maximum nesting depth permitted for a nested property path as
+	 * described in
+	 * {@link org.springframework.validation.DataBinder#setMaxNestedPathDepth}.
+	 * <p>Default is {@link WebDataBinder#DEFAULT_MAX_NESTED_PATH_DEPTH}.
+	 * @param maxNestedPathDepth the maximum nesting depth; must not be negative
+	 * @since 7.1.1
+	 */
+	public void setMaxNestedPathDepth(int maxNestedPathDepth) {
+		Assert.isTrue(maxNestedPathDepth >= 0, "'maxNestedPathDepth' must not be negative");
+		this.maxNestedPathDepth = maxNestedPathDepth;
+	}
+
+	/**
+	 * Return the maximum nesting depth permitted for a nested property path.
+	 * @since 7.1.1
+	 */
+	public int getMaxNestedPathDepth() {
+		return (this.maxNestedPathDepth != null ? this.maxNestedPathDepth :
+				WebDataBinder.DEFAULT_MAX_NESTED_PATH_DEPTH);
 	}
 
 	/**
@@ -200,6 +225,9 @@ public class ConfigurableWebBindingInitializer implements WebBindingInitializer 
 		}
 		if (this.declarativeBinding != null) {
 			binder.setDeclarativeBinding(this.declarativeBinding);
+		}
+		if (this.maxNestedPathDepth != null) {
+			binder.setMaxNestedPathDepth(this.maxNestedPathDepth);
 		}
 		if (this.messageCodesResolver != null) {
 			binder.setMessageCodesResolver(this.messageCodesResolver);

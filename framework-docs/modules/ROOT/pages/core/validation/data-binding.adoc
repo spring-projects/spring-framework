@@ -256,6 +256,10 @@ a `PropertyPathDepthExceededException` is thrown. Specify `0` to disable support
 nested property paths altogether, while continuing to allow simple, indexed, and mapped
 property access -- for example, `name`, `accounts[2]`, or `accounts[KEY]`.
 
+For web data binding via a `WebDataBinder`, the nesting depth of a property path cannot
+exceed 5 by default. See
+xref:web/webmvc/mvc-data-binding.adoc#mvc-data-binding-design[Model Design] for details.
+
 When binding via a `DataBinder`, a property path that exceeds the configured limit is
 rejected with a `PropertyPathDepthExceededException` if the path begins with a property
 of the target object, regardless of the `ignoreUnknownFields` setting, since the
@@ -268,7 +272,8 @@ The limit configured on a `DataBinder` applies to the names of the property valu
 bound. A limit lower than 100, the default for a `ConfigurablePropertyAccessor`, does not
 restrict access to nested properties via the `BindingResult` of the `DataBinder` -- for
 example, when a validator rejects the value of a deeply nested field -- since such
-property paths are not supplied as values to be bound.
+property paths are not supplied as values to be bound. This includes the default limit
+for a `WebDataBinder`.
 
 Note that this limit applies to property binding but not to
 <<data-binding-constructor-binding,constructor binding>> via `DataBinder.construct`. A

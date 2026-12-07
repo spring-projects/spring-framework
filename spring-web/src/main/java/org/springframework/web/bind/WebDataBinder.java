@@ -76,6 +76,16 @@ public class WebDataBinder extends DataBinder {
 	 */
 	public static final String DEFAULT_FIELD_DEFAULT_PREFIX = "!";
 
+	/**
+	 * Default maximum nesting depth for nested property paths in web data
+	 * binding: {@value}.
+	 * <p>For example, {@code "order.customer.address.country.region.name"} has
+	 * a nesting depth of 5.
+	 * @since 7.1.1
+	 * @see #setMaxNestedPathDepth(int)
+	 */
+	public static final int DEFAULT_MAX_NESTED_PATH_DEPTH = 5;
+
 
 	private @Nullable String fieldMarkerPrefix = DEFAULT_FIELD_MARKER_PREFIX;
 
@@ -92,6 +102,7 @@ public class WebDataBinder extends DataBinder {
 	 */
 	public WebDataBinder(@Nullable Object target) {
 		super(target);
+		setMaxNestedPathDepth(DEFAULT_MAX_NESTED_PATH_DEPTH);
 	}
 
 	/**
@@ -102,8 +113,26 @@ public class WebDataBinder extends DataBinder {
 	 */
 	public WebDataBinder(@Nullable Object target, String objectName) {
 		super(target, objectName);
+		setMaxNestedPathDepth(DEFAULT_MAX_NESTED_PATH_DEPTH);
 	}
 
+
+	/**
+	 * Specify the maximum nesting depth permitted for a nested property path
+	 * in the name of a request parameter.
+	 * <p>As of 7.1.1, the default for web data binding is
+	 * {@value #DEFAULT_MAX_NESTED_PATH_DEPTH}, in contrast to a plain
+	 * {@link DataBinder}.
+	 * <p>See {@link DataBinder#setMaxNestedPathDepth(int)} for details.
+	 * @param maxNestedPathDepth the maximum nesting depth; must not be negative
+	 * @since 7.1
+	 * @see #DEFAULT_MAX_NESTED_PATH_DEPTH
+	 * @see #setMaxNestedConstructorDepth(int)
+	 */
+	@Override
+	public void setMaxNestedPathDepth(int maxNestedPathDepth) {
+		super.setMaxNestedPathDepth(maxNestedPathDepth);
+	}
 
 	/**
 	 * Specify a prefix that can be used for parameters that mark potentially

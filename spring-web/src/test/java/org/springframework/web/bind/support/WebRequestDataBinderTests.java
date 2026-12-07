@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.Parameter;
@@ -20,6 +23,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.beans.testfixture.beans.ITestBean;
 import org.springframework.beans.testfixture.beans.TestBean;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.DataBinder;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.multipart.support.StringMultipartFileEditor;
 import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
@@ -294,6 +301,64 @@ class WebRequestDataBinderTests {
 		assertThat(target.getStringArray()[1]).isEqualTo("Eva");
 	}
 
+	@Test  // gh-37845
+	void defaultMaxNestedPathDepth() {
+		TestBean rod = new TestBean("rod", 31);
+		TestBean kerry = new TestBean("kerry", 35);
+		rod.setSpouse(kerry);
+		kerry.setSpouse(rod);
+
+		WebRequestDataBinder binder = new WebRequestDataBinder(rod);
+		assertThat(binder.getMaxNestedPathDepth()).isEqualTo(WebDataBinder.DEFAULT_MAX_NESTED_PATH_DEPTH).isEqualTo(5);
+		assertThat(binder.getMaxNestedConstructorDepth()).isEqualTo(DataBinder.DEFAULT_MAX_NESTED_CONSTRUCTOR_DEPTH);
+
+		// depth == max
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter("spouse.spouse.spouse.spouse.spouse.name", "Kerry");
+		binder.bind(new ServletWebRequest(request));
+		assertThat(kerry.getName()).isEqualTo("Kerry");
+
+		// depth > max
+		MockHttpServletRequest tooDeep = new MockHttpServletRequest();
+		tooDeep.addParameter("spouse.spouse.spouse.spouse.spouse.spouse.name", "Rod");
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(new ServletWebRequest(tooDeep)))
+				.withMessageEndingWith("nesting depth exceeds the maximum of 5");
+		assertThat(rod.getName()).isEqualTo("rod");
+	}
+
+	@Test  // gh-37845
+	void defaultMaxNestedPathDepthDoesNotRestrictValidation() {
+		// 8 levels of nesting, with an invalid "name" at each level.
+		ValidatedNode root = new ValidatedNode();
+		ValidatedNode node = root;
+		for (int i = 0; i < 8; i++) {
+			node.setNext(new ValidatedNode());
+			node = node.getNext();
+		}
+		String deepField = "next.".repeat(8) + "name";
+
+		LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+		validator.afterPropertiesSet();
+
+		WebRequestDataBinder binder = new WebRequestDataBinder(root);
+		binder.setValidator(validator);
+		binder.validate();
+
+		BindingResult bindingResult = binder.getBindingResult();
+		assertThat(bindingResult.getFieldErrorCount()).isEqualTo(9);
+		assertThat(bindingResult.getFieldError(deepField)).isNotNull();
+		assertThat(bindingResult.getFieldValue(deepField)).isNull();
+
+		// A request parameter with the same name still cannot be bound.
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter(deepField, "test");
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(new ServletWebRequest(request)))
+				.withMessageEndingWith("nesting depth exceeds the maximum of 5");
+		assertThat(node.getName()).isNull();
+	}
+
 	@ParameterizedTest  // gh-37844
 	@ValueSource(strings = {
 			"spouse.spouse.spouse.name",
@@ -467,6 +532,31 @@ class WebRequestDataBinderTests {
 
 	public enum MyEnum {
 		FOO, BAR
+	}
+
+	static class ValidatedNode {
+
+		@Valid
+		private @Nullable ValidatedNode next;
+
+		@NotNull
+		private @Nullable String name;
+
+		public @Nullable ValidatedNode getNext() {
+			return this.next;
+		}
+
+		public void setNext(@Nullable ValidatedNode next) {
+			this.next = next;
+		}
+
+		public @Nullable String getName() {
+			return this.name;
+		}
+
+		public void setName(@Nullable String name) {
+			this.name = name;
+		}
 	}
 
 	static class TestBeanWithConcreteSpouse extends TestBean {

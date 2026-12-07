@@ -396,7 +396,7 @@ class ModelAttributeMethodArgumentResolverTests {
 	@Test  // gh-37844
 	void propertyBindingWithNestingDepthExceeded() {
 		MethodParameter parameter = this.testMethod.annotNotPresent(ModelAttribute.class).arg(Pojo.class);
-		String formData = "name" + ".name".repeat(101) + "=Robert";
+		String formData = "name" + ".name".repeat(6) + "=Robert";
 
 		Mono<Object> mono = createResolver().resolveArgument(parameter, this.bindContext, postForm(formData));
 
