@@ -233,4 +233,21 @@ class StompHeaderAccessorTests {
 		assertThat(actual).isEqualTo(("SEND /foo session=123 application/json payload=" + string + "...(truncated)"));
 	}
 
+	@Test
+	void getLogMessageWithNewlinesAndControlCharacters() {
+		StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+		accessor.setDestination("/foo\nbar");
+		accessor.setContentType(MimeTypeUtils.TEXT_PLAIN);
+		accessor.setSessionId("123");
+		accessor.setNativeHeader("foo", "bar\r\nbaz");
+		byte[] payload = "a\nb\r\u0007c".getBytes(StandardCharsets.UTF_8);
+
+		assertThat(accessor.getShortLogMessage(payload))
+				.isEqualTo("SEND /foo<EOL>bar session=123 text/plain payload=a<EOL>b<EOL>?c");
+
+		assertThat(accessor.getDetailedLogMessage(payload))
+				.doesNotContain("\n", "\r", "\u0007")
+				.contains("/foo<EOL>bar", "bar<EOL><EOL>baz", "payload=a<EOL>b<EOL>?c");
+	}
+
 }

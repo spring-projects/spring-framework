@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.core.log.LogFormatUtils;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHeaders;
@@ -469,7 +470,8 @@ public class MessageHeaderAccessor {
 	 * @return the message
 	 */
 	public String getShortLogMessage(Object payload) {
-		return "headers=" + this.headers + getShortPayloadLogMessage(payload);
+		String s = "headers=" + this.headers + getShortPayloadLogMessage(payload);
+		return LogFormatUtils.sanitizeValue(s);
 	}
 
 	/**
@@ -478,7 +480,8 @@ public class MessageHeaderAccessor {
 	 * @return the message
 	 */
 	public String getDetailedLogMessage(@Nullable Object payload) {
-		return "headers=" + this.headers + getDetailedPayloadLogMessage(payload);
+		String s = "headers=" + this.headers + getDetailedPayloadLogMessage(payload);
+		return LogFormatUtils.sanitizeValue(s);
 	}
 
 	protected String getShortPayloadLogMessage(Object payload) {

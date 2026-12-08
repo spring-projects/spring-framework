@@ -61,6 +61,21 @@ class SimpMessageHeaderAccessorTests {
 	}
 
 	@Test
+	void getLogMessageWithNewlinesAndControlCharacters() {
+		SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create();
+		accessor.setDestination("/destination\nforged");
+		accessor.setSessionId("session");
+		accessor.setNativeHeader("nativeKey", "native\rValue");
+
+		assertThat(accessor.getShortLogMessage("p\u0000"))
+				.isEqualTo("MESSAGE destination=/destination<EOL>forged session=session payload=p?");
+
+		assertThat(accessor.getDetailedLogMessage("p\u0000"))
+				.isEqualTo(("MESSAGE destination=/destination<EOL>forged session=session " +
+						"nativeHeaders={nativeKey=[native<EOL>Value]} payload=p?"));
+	}
+
+	@Test
 	void userChangeCallback() {
 		UserCallback userCallback = new UserCallback();
 		SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create();

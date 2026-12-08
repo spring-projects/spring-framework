@@ -410,6 +410,21 @@ class MessageHeaderAccessorTests {
 	}
 
 	@Test
+	void getLogMessageWithNewlinesAndControlCharacters() {
+		MessageHeaderAccessor accessor = new MessageHeaderAccessor();
+		accessor.setContentType(MimeTypeUtils.TEXT_PLAIN);
+
+		String payload = "a\nb\r\u0007c";
+		byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+		String expected = "headers={contentType=text/plain} payload=a<EOL>b<EOL>?c";
+
+		assertThat(accessor.getShortLogMessage(payload)).isEqualTo(expected);
+		assertThat(accessor.getShortLogMessage(bytes)).isEqualTo(expected);
+		assertThat(accessor.getDetailedLogMessage(payload)).isEqualTo(expected);
+		assertThat(accessor.getDetailedLogMessage(bytes)).isEqualTo(expected);
+	}
+
+	@Test
 	void serializeMutableHeaders() throws Exception {
 		Map<String, Object> headers = new HashMap<>();
 		headers.put("foo", "bar");

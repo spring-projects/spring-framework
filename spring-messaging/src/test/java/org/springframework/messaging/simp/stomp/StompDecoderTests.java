@@ -148,6 +148,18 @@ class StompDecoderTests {
 		assertThat(headers.getFirstNativeHeader("a:\r\n\\b")).isEqualTo("alpha:bravo\r\n\\");
 	}
 
+	@Test
+	void decodeFrameWithNewlinesInHeaderAndBodyHasSingleLineLogMessage() {
+		Message<byte[]> frame = decode("SEND\ndestination:/queue/a\\nforged\n" +
+				"content-type:text/plain\n\npayload\nforged\0");
+		StompHeaderAccessor headers = StompHeaderAccessor.wrap(frame);
+
+		assertThat(headers.getDestination()).isEqualTo("/queue/a\nforged");
+		assertThat(headers.getShortLogMessage(frame.getPayload()))
+				.isEqualTo("SEND /queue/a<EOL>forged session=null text/plain payload=payload<EOL>forged");
+		assertThat(headers.getDetailedLogMessage(frame.getPayload())).doesNotContain("\n", "\r");
+	}
+
 	@Test // gh-27722
 	void decodeFrameWithHeaderWithBackslashValue() {
 		String accept = "accept-version:1.1\n";
