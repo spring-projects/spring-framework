@@ -34,6 +34,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.sockjs.SockJsException;
 import org.springframework.web.socket.sockjs.SockJsTransportFailureException;
 import org.springframework.web.socket.sockjs.frame.SockJsFrame;
+import org.springframework.web.util.UriUtils;
 
 /**
  * An XHR transport based on Jetty's {@link org.eclipse.jetty.client.HttpClient}.
@@ -138,7 +139,8 @@ public class JettyXhrTransport extends AbstractXhrTransport implements Lifecycle
 			response = httpRequest.send();
 		}
 		catch (Exception ex) {
-			throw new SockJsTransportFailureException("Failed to execute request to " + url, ex);
+			throw new SockJsTransportFailureException(
+					"Failed to execute request to " + UriUtils.formatUri(url), ex);
 		}
 		HttpStatusCode status = HttpStatusCode.valueOf(response.getStatus());
 		HttpHeaders responseHeaders = toHttpHeaders(response.getHeaders());

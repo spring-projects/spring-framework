@@ -25,6 +25,7 @@ import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.sockjs.frame.SockJsFrame;
 import org.springframework.web.socket.sockjs.frame.SockJsMessageCodec;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Base class for SockJS client implementations of {@link WebSocketSession}.
@@ -341,7 +342,7 @@ public abstract class AbstractClientSockJsSession implements WebSocketSession {
 
 	@Override
 	public String toString() {
-		return getClass().getSimpleName() + "[id='" + getId() + ", url=" + getUri() + "]";
+		return getClass().getSimpleName() + "[id='" + getId() + ", url=" + UriUtils.formatUri(getUri()) + "]";
 	}
 
 

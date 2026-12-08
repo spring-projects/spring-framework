@@ -6,6 +6,7 @@
 package org.springframework.web.socket.adapter;
 
 import java.io.IOException;
+import java.net.URI;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -23,6 +24,7 @@ import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.util.UriUtils;
 
 /**
  * An abstract base class for implementations of {@link WebSocketSession}.
@@ -137,7 +139,9 @@ public abstract class AbstractWebSocketSession<T> implements NativeWebSocketSess
 	@Override
 	public String toString() {
 		if (this.nativeSession != null) {
-			return getClass().getSimpleName() + "[id=" + getId() + ", uri=" + getUri() + "]";
+			URI uri = getUri();
+			return getClass().getSimpleName() +
+					"[id=" + getId() + ", uri=" + (uri != null ? UriUtils.formatUri(uri) : null) + "]";
 		}
 		else {
 			return getClass().getSimpleName() + "[nativeSession=null]";

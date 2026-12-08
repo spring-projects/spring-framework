@@ -57,10 +57,10 @@ abstract class WebClientUtils {
 	}
 
 	/**
-	 * Return a String representation of the request details for logging purposes
-	 * in "METHOD URI" format.
-	 * For the Security purpose, URI is returned in encoded format,
-	 * while userInfo, query, and fragment is stripped out.
+	 * Return a String representation of the request details.
+	 * <p>The URI is formatted in encoded form, and without userInfo, query, and
+	 * fragment, so it is safe to use in an exception message, in a checkpoint,
+	 * or to log above DEBUG level.
 	 * @since 6.0.16
 	 * @see UriUtils#formatUri(URI)
 	 */

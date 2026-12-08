@@ -76,6 +76,17 @@ class JettyWebSocketSessionTests {
 		assertThat(last.getAllValues()).containsExactly(false, false, true);
 	}
 
+	@Test
+	void toStringExcludesQuery() {
+		HandshakeInfo info = new HandshakeInfo(
+				URI.create("ws://example.org/ws?q=123"), new HttpHeaders(), Mono.empty(), null);
+		JettyWebSocketSession session = new JettyWebSocketSession(
+				this.nativeSession, info, DefaultDataBufferFactory.sharedInstance);
+
+		assertThat(info.toString()).isEqualTo("HandshakeInfo[uri=ws://example.org/ws]");
+		assertThat(session.toString()).endsWith(", uri=ws://example.org/ws]");
+	}
+
 	private void succeedOnSendPartialBinary() {
 		doAnswer(invocation -> {
 			Callback callback = invocation.getArgument(2);

@@ -19,6 +19,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Simple container of information related to the handshake request that started
@@ -166,7 +167,7 @@ public class HandshakeInfo {
 
 	@Override
 	public String toString() {
-		return "HandshakeInfo[uri=" + this.uri + "]";
+		return "HandshakeInfo[uri=" + UriUtils.formatUri(this.uri) + "]";
 	}
 
 }

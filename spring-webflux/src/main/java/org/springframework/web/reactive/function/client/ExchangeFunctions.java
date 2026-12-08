@@ -109,8 +109,7 @@ public abstract class ExchangeFunctions {
 
 		private void logRequest(ClientRequest request) {
 			LogFormatUtils.traceDebug(logger, traceOn ->
-					request.logPrefix() + "HTTP " +
-							WebClientUtils.getRequestDescription(request.method(), request.url()) +
+					request.logPrefix() + "HTTP " + request.method() + " " + request.url() +
 							(traceOn ? ", headers=" + formatHeaders(request.headers()) : "")
 			);
 		}

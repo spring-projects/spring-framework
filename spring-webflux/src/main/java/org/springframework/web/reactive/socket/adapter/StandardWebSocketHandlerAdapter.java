@@ -5,6 +5,7 @@
 
 package org.springframework.web.reactive.socket.adapter;
 
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.function.Function;
@@ -23,6 +24,7 @@ import org.springframework.web.reactive.socket.WebSocketHandler;
 import org.springframework.web.reactive.socket.WebSocketMessage;
 import org.springframework.web.reactive.socket.WebSocketMessage.Type;
 import org.springframework.web.reactive.socket.WebSocketSession;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Adapter for the Jakarta WebSocket API (JSR-356) that delegates events to a
@@ -71,8 +73,9 @@ public class StandardWebSocketHandlerAdapter extends Endpoint {
 			this.delegateSession.handleMessage(webSocketMessage.getType(), webSocketMessage);
 		});
 
+		URI uri = this.delegateSession.getHandshakeInfo().getUri();
 		this.delegateHandler.handle(this.delegateSession)
-				.checkpoint(session.getRequestURI() + " [StandardWebSocketHandlerAdapter]")
+				.checkpoint(UriUtils.formatUri(uri) + " [StandardWebSocketHandlerAdapter]")
 				.subscribe(this.delegateSession);
 	}
 

@@ -26,6 +26,7 @@ import org.springframework.core.task.TaskExecutor;
 import org.springframework.util.Assert;
 import org.springframework.web.socket.client.ConnectionManagerSupport;
 import org.springframework.web.socket.handler.BeanCreatingHandlerProvider;
+import org.springframework.web.util.UriUtils;
 
 /**
  * WebSocket {@link ConnectionManagerSupport connection manager} that connects
@@ -129,7 +130,7 @@ public class EndpointConnectionManager extends ConnectionManagerSupport implemen
 		this.taskExecutor.execute(() -> {
 			try {
 				if (logger.isInfoEnabled()) {
-					logger.info("Connecting to WebSocket at " + getUri());
+					logger.info("Connecting to WebSocket at " + UriUtils.formatUri(getUri()));
 				}
 				Endpoint endpointToUse = this.endpoint;
 				if (endpointToUse == null) {

@@ -15,6 +15,7 @@ import org.springframework.util.JdkIdGenerator;
 import org.springframework.util.StringUtils;
 import org.springframework.web.socket.sockjs.transport.TransportType;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Container for the base URL of a SockJS endpoint with additional helper methods
@@ -121,7 +122,7 @@ public class SockJsUrlInfo {
 
 	@Override
 	public String toString() {
-		return "SockJsUrlInfo[url=" + this.sockJsUrl + "]";
+		return "SockJsUrlInfo[url=" + UriUtils.formatUri(this.sockJsUrl) + "]";
 	}
 
 }

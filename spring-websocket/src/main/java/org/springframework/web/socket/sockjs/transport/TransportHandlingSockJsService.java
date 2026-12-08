@@ -217,7 +217,8 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 			failure = ex;
 		}
 		catch (Exception ex) {
-			failure = new HandshakeFailureException("Uncaught failure for request " + request.getURI(), ex);
+			failure = new HandshakeFailureException(
+					"Uncaught failure for request " + request.getURI().getRawPath(), ex);
 		}
 		finally {
 			if (failure != null) {
@@ -234,7 +235,8 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 		TransportType transportType = TransportType.fromValue(transport);
 		if (transportType == null) {
 			if (logger.isWarnEnabled()) {
-				logger.warn(LogFormatUtils.formatValue("Unknown transport type for " + request.getURI(), -1, true));
+				logger.warn(LogFormatUtils.formatValue(
+						"Unknown transport type for " + request.getURI().getRawPath(), -1, true));
 			}
 			response.setStatusCode(HttpStatus.NOT_FOUND);
 			return;
@@ -243,7 +245,8 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 		TransportHandler transportHandler = this.handlers.get(transportType);
 		if (transportHandler == null) {
 			if (logger.isWarnEnabled()) {
-				logger.warn(LogFormatUtils.formatValue("No TransportHandler for " + request.getURI(), -1, true));
+				logger.warn(LogFormatUtils.formatValue(
+						"No TransportHandler for " + request.getURI().getRawPath(), -1, true));
 			}
 			response.setStatusCode(HttpStatus.NOT_FOUND);
 			return;
@@ -345,7 +348,8 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 			failure = ex;
 		}
 		catch (Exception ex) {
-			failure = new SockJsException("Uncaught failure for request " + request.getURI(), sessionId, ex);
+			failure = new SockJsException(
+					"Uncaught failure for request " + request.getURI().getRawPath(), sessionId, ex);
 		}
 		finally {
 			if (failure != null) {
