@@ -123,7 +123,8 @@ public class SockJsHttpRequestHandler
 			this.sockJsService.handleRequest(request, response, getSockJsPath(servletRequest), this.webSocketHandler);
 		}
 		catch (Exception ex) {
-			throw new SockJsException("Uncaught failure in SockJS request, uri=" + request.getURI(), ex);
+			throw new SockJsException(
+					"Uncaught failure in SockJS request, uri=" + request.getURI().getRawPath(), ex);
 		}
 	}
 

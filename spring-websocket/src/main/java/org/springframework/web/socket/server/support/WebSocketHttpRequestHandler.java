@@ -191,7 +191,7 @@ public class WebSocketHttpRequestHandler implements HttpRequestHandler, Lifecycl
 		}
 		catch (Exception ex) {
 			failure = new HandshakeFailureException(
-					"Uncaught failure for request " + request.getURI() + " - " + ex.getMessage(), ex);
+					"Uncaught failure for request " + request.getURI().getRawPath() + " - " + ex.getMessage(), ex);
 		}
 		finally {
 			if (failure != null) {

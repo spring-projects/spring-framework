@@ -5,6 +5,7 @@
 
 package org.springframework.web.reactive.socket.adapter;
 
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +25,7 @@ import org.springframework.web.reactive.socket.CloseStatus;
 import org.springframework.web.reactive.socket.WebSocketHandler;
 import org.springframework.web.reactive.socket.WebSocketMessage;
 import org.springframework.web.reactive.socket.WebSocketMessage.Type;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Jetty {@link org.eclipse.jetty.websocket.api.Session.Listener} handler that delegates events to a
@@ -55,8 +57,9 @@ public class JettyWebSocketHandlerAdapter implements Session.Listener {
 	public void onWebSocketOpen(Session session) {
 		JettyWebSocketSession delegateSession = this.sessionFactory.apply(session);
 		this.delegateSession = delegateSession;
+		URI uri = delegateSession.getHandshakeInfo().getUri();
 		this.delegateHandler.handle(delegateSession)
-				.checkpoint(session.getUpgradeRequest().getRequestURI() + " [JettyWebSocketHandlerAdapter]")
+				.checkpoint(UriUtils.formatUri(uri) + " [JettyWebSocketHandlerAdapter]")
 				.subscribe(unused -> {}, delegateSession::onHandlerError, delegateSession::onHandleComplete);
 	}
 

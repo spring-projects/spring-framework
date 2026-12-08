@@ -5,6 +5,7 @@
 
 package org.springframework.web.socket.adapter.standard;
 
+import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -19,6 +20,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 /**
  * Tests for {@link StandardWebSocketSession}.
@@ -93,6 +95,17 @@ class StandardWebSocketSessionTests {
 
 		assertThat(new StandardWebSocketSession(this.headers, this.attributes, null, null).getAttributes())
 				.hasSize(1).containsEntry("foo", "bar");
+	}
+
+	@Test
+	void toStringExcludesQuery() {
+		Session nativeSession = mock();
+		when(nativeSession.getRequestURI()).thenReturn(URI.create("ws://example.org/ws?q=123"));
+
+		StandardWebSocketSession session = new StandardWebSocketSession(this.headers, this.attributes, null, null);
+		session.initializeNativeSession(nativeSession);
+
+		assertThat(session.toString()).endsWith(", uri=ws://example.org/ws]");
 	}
 
 }

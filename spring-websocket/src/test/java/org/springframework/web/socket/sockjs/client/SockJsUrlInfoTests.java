@@ -36,6 +36,12 @@ class SockJsUrlInfoTests {
 		assertThat(info.getSessionId()).as("Invalid sessionId: " + info.getSessionId()).hasSize(32);
 	}
 
+	@Test
+	void toStringExcludesQuery() {
+		SockJsUrlInfo info = new SockJsUrlInfo(URI.create("https://example.com/sockjs?q=123"));
+		assertThat(info.toString()).isEqualTo("SockJsUrlInfo[url=https://example.com/sockjs]");
+	}
+
 	@ParameterizedTest
 	@CsvSource(textBlock = """
 		http, http

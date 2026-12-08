@@ -24,6 +24,7 @@ import org.springframework.web.reactive.socket.HandshakeInfo;
 import org.springframework.web.reactive.socket.WebSocketHandler;
 import org.springframework.web.reactive.socket.WebSocketSession;
 import org.springframework.web.reactive.socket.adapter.ReactorNettyWebSocketSession;
+import org.springframework.web.util.UriUtils;
 
 /**
  * {@link WebSocketClient} implementation for use with Reactor Netty.
@@ -121,7 +122,8 @@ public class ReactorNettyWebSocketClient implements WebSocketClient {
 					if (logger.isDebugEnabled()) {
 						logger.debug("Started session '" + session.getId() + "' for " + url);
 					}
-					return handler.handle(session).checkpoint(url + " [ReactorNettyWebSocketClient]");
+					return handler.handle(session)
+							.checkpoint(UriUtils.formatUri(url) + " [ReactorNettyWebSocketClient]");
 				})
 				.doOnRequest(n -> {
 					if (logger.isDebugEnabled()) {

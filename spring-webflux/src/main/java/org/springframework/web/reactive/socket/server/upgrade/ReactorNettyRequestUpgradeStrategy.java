@@ -5,7 +5,6 @@
 
 package org.springframework.web.reactive.socket.server.upgrade;
 
-import java.net.URI;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
@@ -92,7 +91,7 @@ public class ReactorNettyRequestUpgradeStrategy implements RequestUpgradeStrateg
 		HttpServerResponse reactorResponse = ServerHttpResponseDecorator.getNativeResponse(response);
 		HandshakeInfo handshakeInfo = handshakeInfoFactory.get();
 		NettyDataBufferFactory bufferFactory = (NettyDataBufferFactory) response.bufferFactory();
-		URI uri = exchange.getRequest().getURI();
+		String path = exchange.getRequest().getURI().getRawPath();
 
 		// Trigger WebFlux preCommit actions and upgrade
 		return response.setComplete()
@@ -102,7 +101,7 @@ public class ReactorNettyRequestUpgradeStrategy implements RequestUpgradeStrateg
 						ReactorNettyWebSocketSession session =
 								new ReactorNettyWebSocketSession(
 										in, out, handshakeInfo, bufferFactory, spec.maxFramePayloadLength());
-						return handler.handle(session).checkpoint(uri + " [ReactorNettyRequestUpgradeStrategy]");
+						return handler.handle(session).checkpoint(path + " [ReactorNettyRequestUpgradeStrategy]");
 					}, spec);
 				}));
 	}

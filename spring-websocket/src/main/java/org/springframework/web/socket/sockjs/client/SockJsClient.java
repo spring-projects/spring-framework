@@ -33,6 +33,7 @@ import org.springframework.web.socket.sockjs.frame.JacksonJsonSockJsMessageCodec
 import org.springframework.web.socket.sockjs.frame.SockJsMessageCodec;
 import org.springframework.web.socket.sockjs.transport.TransportType;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 
 /**
  * A SockJS implementation of
@@ -240,11 +241,11 @@ public class SockJsClient implements WebSocketClient, Lifecycle {
 			ServerInfo serverInfo = getServerInfo(sockJsUrlInfo, getHttpRequestHeaders(headers));
 			createRequest(sockJsUrlInfo, headers, serverInfo).connect(handler, connectFuture);
 		}
-		catch (Exception exception) {
+		catch (Exception ex) {
 			if (logger.isErrorEnabled()) {
-				logger.error("Initial SockJS \"Info\" request to server failed, url=" + url, exception);
+				logger.error("Initial SockJS \"Info\" request to server failed, url=" + UriUtils.formatUri(url), ex);
 			}
-			connectFuture.completeExceptionally(exception);
+			connectFuture.completeExceptionally(ex);
 		}
 		return connectFuture;
 	}

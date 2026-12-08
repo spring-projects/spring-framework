@@ -22,6 +22,7 @@ import org.springframework.util.Assert;
 import org.springframework.web.reactive.socket.HandshakeInfo;
 import org.springframework.web.reactive.socket.WebSocketMessage;
 import org.springframework.web.reactive.socket.WebSocketSession;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Convenient base class for {@link WebSocketSession} implementations that
@@ -144,7 +145,8 @@ public abstract class AbstractWebSocketSession<T> implements WebSocketSession {
 
 	@Override
 	public String toString() {
-		return getClass().getSimpleName() + "[id=" + getId() + ", uri=" + getHandshakeInfo().getUri() + "]";
+		return getClass().getSimpleName() + "[id=" + getId() + ", " +
+				"uri=" + UriUtils.formatUri(getHandshakeInfo().getUri()) + "]";
 	}
 
 }

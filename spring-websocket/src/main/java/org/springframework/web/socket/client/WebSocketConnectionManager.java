@@ -17,6 +17,7 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.LoggingWebSocketHandlerDecorator;
+import org.springframework.web.util.UriUtils;
 
 /**
  * WebSocket {@link ConnectionManagerSupport connection manager} that connects
@@ -132,7 +133,7 @@ public class WebSocketConnectionManager extends ConnectionManagerSupport {
 	@Override
 	protected void openConnection() {
 		if (logger.isInfoEnabled()) {
-			logger.info("Connecting to WebSocket at " + getUri());
+			logger.info("Connecting to WebSocket at " + UriUtils.formatUri(getUri()));
 		}
 
 		CompletableFuture<WebSocketSession> future =

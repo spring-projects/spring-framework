@@ -24,6 +24,7 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.sockjs.frame.SockJsFrame;
 import org.springframework.web.socket.sockjs.transport.TransportType;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Abstract base class for XHR transport implementations to extend.
@@ -116,7 +117,8 @@ public abstract class AbstractXhrTransport implements XhrTransport {
 		ResponseEntity<String> response = executeInfoRequestInternal(infoUrl, infoRequestHeaders);
 		if (response.getStatusCode() != HttpStatus.OK) {
 			if (logger.isErrorEnabled()) {
-				logger.error("SockJS Info request (url=" + infoUrl + ") failed: " + response);
+				logger.error("SockJS Info request " +
+						"(url=" + UriUtils.formatUri(infoUrl) + ") failed: " + response);
 			}
 			throw new HttpServerErrorException(response.getStatusCode());
 		}
@@ -140,7 +142,8 @@ public abstract class AbstractXhrTransport implements XhrTransport {
 		ResponseEntity<String> response = executeSendRequestInternal(url, headers, message);
 		if (response.getStatusCode() != HttpStatus.NO_CONTENT) {
 			if (logger.isErrorEnabled()) {
-				logger.error("XHR send request (url=" + url + ") failed: " + response);
+				logger.error("XHR send request " +
+						"(url=" + UriUtils.formatUri(url) + ") failed: " + response);
 			}
 			throw new HttpServerErrorException(response.getStatusCode());
 		}
