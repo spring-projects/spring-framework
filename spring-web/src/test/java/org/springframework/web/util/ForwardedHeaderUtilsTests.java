@@ -554,6 +554,20 @@ class ForwardedHeaderUtilsTests {
 		assertThat(address.getHostName()).isEqualTo("[fd00:fefe:1::4]");
 	}
 
+	@Test
+	void adaptFromForwardedHeadersWithInvalidPort() {
+		URI uri = URI.create("https://example.com");
+		HttpHeaders headers = new HttpHeaders();
+		headers.add("X-Forwarded-Port", "invalid");
+		headers.add("Authorization", "Bearer secret");
+
+		assertThatThrownBy(() -> ForwardedHeaderUtils.adaptFromForwardedHeaders(uri, headers))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("X-Forwarded-Port: invalid")
+				.hasMessageNotContaining("Authorization")
+				.hasMessageNotContaining("secret");
+	}
+
 
 	private static UriComponents adaptFromForwardedHeader(URI uri, HttpHeaders headers) {
 		return ForwardedHeaderUtils.parseStandardHeader(uri, headers, null, null)
