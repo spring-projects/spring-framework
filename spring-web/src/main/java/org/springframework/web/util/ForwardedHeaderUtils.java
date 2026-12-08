@@ -357,47 +357,48 @@ public abstract class ForwardedHeaderUtils {
 	@Deprecated(since = "7.1", forRemoval = true)
 	public static UriComponentsBuilder adaptFromForwardedHeaders(URI uri, HttpHeaders headers) {
 		UriComponentsBuilder uriComponentsBuilder = UriComponentsBuilder.fromUri(uri);
-		try {
-			String forwardedHeader = headers.getFirst("Forwarded");
-			if (StringUtils.hasText(forwardedHeader)) {
-				Matcher matcher = FORWARDED_PROTO_PATTERN.matcher(forwardedHeader);
-				if (matcher.find()) {
-					uriComponentsBuilder.scheme(matcher.group(1).trim());
-					uriComponentsBuilder.port(null);
-				}
-				else if (isForwardedSslOn(headers)) {
-					uriComponentsBuilder.scheme("https");
-					uriComponentsBuilder.port(null);
-				}
-				matcher = FORWARDED_HOST_PATTERN.matcher(forwardedHeader);
-				if (matcher.find()) {
-					adaptForwardedHost(uriComponentsBuilder, matcher.group(1).trim());
-				}
+		String forwardedHeader = headers.getFirst("Forwarded");
+		if (StringUtils.hasText(forwardedHeader)) {
+			Matcher matcher = FORWARDED_PROTO_PATTERN.matcher(forwardedHeader);
+			if (matcher.find()) {
+				uriComponentsBuilder.scheme(matcher.group(1).trim());
+				uriComponentsBuilder.port(null);
 			}
-			else {
-				String protocolHeader = headers.getFirst("X-Forwarded-Proto");
-				if (StringUtils.hasText(protocolHeader)) {
-					uriComponentsBuilder.scheme(getLeftMostValue(protocolHeader));
-					uriComponentsBuilder.port(null);
-				}
-				else if (isForwardedSslOn(headers)) {
-					uriComponentsBuilder.scheme("https");
-					uriComponentsBuilder.port(null);
-				}
-				String hostHeader = headers.getFirst("X-Forwarded-Host");
-				if (StringUtils.hasText(hostHeader)) {
-					adaptForwardedHost(uriComponentsBuilder, getLeftMostValue(hostHeader));
-				}
-				String portHeader = headers.getFirst("X-Forwarded-Port");
-				if (StringUtils.hasText(portHeader)) {
-					uriComponentsBuilder.port(Integer.parseInt(getLeftMostValue(portHeader)));
-				}
+			else if (isForwardedSslOn(headers)) {
+				uriComponentsBuilder.scheme("https");
+				uriComponentsBuilder.port(null);
+			}
+			matcher = FORWARDED_HOST_PATTERN.matcher(forwardedHeader);
+			if (matcher.find()) {
+				adaptForwardedHost(uriComponentsBuilder, matcher.group(1).trim());
 			}
 		}
-		catch (NumberFormatException ex) {
-			throw new IllegalArgumentException("Failed to parse a port from \"forwarded\"-type headers. " +
-					"If not behind a trusted proxy, consider using ForwardedHeaderFilter " +
-					"with removeOnly=true. Request headers: " + headers);
+		else {
+			String protocolHeader = headers.getFirst("X-Forwarded-Proto");
+			if (StringUtils.hasText(protocolHeader)) {
+				uriComponentsBuilder.scheme(getLeftMostValue(protocolHeader));
+				uriComponentsBuilder.port(null);
+			}
+			else if (isForwardedSslOn(headers)) {
+				uriComponentsBuilder.scheme("https");
+				uriComponentsBuilder.port(null);
+			}
+			String hostHeader = headers.getFirst("X-Forwarded-Host");
+			if (StringUtils.hasText(hostHeader)) {
+				adaptForwardedHost(uriComponentsBuilder, getLeftMostValue(hostHeader));
+			}
+			String portHeader = headers.getFirst("X-Forwarded-Port");
+			if (StringUtils.hasText(portHeader)) {
+				try {
+					uriComponentsBuilder.port(Integer.parseInt(getLeftMostValue(portHeader)));
+				}
+				catch (NumberFormatException ex) {
+					throw new IllegalArgumentException(
+							"Failed to parse \"X-Forwarded-Port: " + portHeader + "\". " +
+							"If not behind a trusted proxy, consider using ForwardedHeaderFilter " +
+							"with removeOnly=true.");
+				}
+			}
 		}
 
 		uriComponentsBuilder.resetPortIfDefaultForScheme();

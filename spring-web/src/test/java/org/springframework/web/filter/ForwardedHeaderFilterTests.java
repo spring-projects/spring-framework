@@ -257,6 +257,16 @@ class ForwardedHeaderFilterTests {
 			assertThat(response.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
 		}
 
+		@Test
+		@SuppressWarnings("removal")
+		void shouldRejectInvalidForwardedPortWithDeprecatedParsing() throws Exception {
+			request.addHeader(X_FORWARDED_PORT, "invalid");
+
+			MockHttpServletResponse response = new MockHttpServletResponse();
+			new ForwardedHeaderFilter().doFilter(request, response, filterChain);
+			assertThat(response.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+		}
+
 	}
 
 
