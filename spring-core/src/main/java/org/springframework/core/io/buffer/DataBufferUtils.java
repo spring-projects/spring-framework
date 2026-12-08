@@ -586,6 +586,32 @@ public abstract class DataBufferUtils extends DataBuffers {
 	}
 
 	/**
+	 * Return a {@link Matcher} for the given delimiter.
+	 * The matcher can be used to find the delimiters in a stream of data buffers.
+	 * <p>Retained for binary compatibility, since {@link Matcher} is deprecated;
+	 * consider using {@link DataBufferMatcher#of(byte[]...)} instead.
+	 * @param delimiter the delimiter bytes to find
+	 * @return the matcher
+	 * @since 5.2
+	 */
+	public static Matcher matcher(byte[] delimiter) {
+		return new MatcherAdapter(DataBuffers.matcher(delimiter));
+	}
+
+	/**
+	 * Return a {@link Matcher} for the given delimiters.
+	 * The matcher can be used to find the delimiters in a stream of data buffers.
+	 * <p>Retained for binary compatibility, since {@link Matcher} is deprecated;
+	 * consider using {@link DataBufferMatcher#of(byte[]...)} instead.
+	 * @param delimiters the delimiters bytes to find
+	 * @return the matcher
+	 * @since 5.2
+	 */
+	public static Matcher matcher(byte[]... delimiters) {
+		return new MatcherAdapter(DataBuffers.matcher(delimiters));
+	}
+
+	/**
 	 * Contract to find delimiter(s) against one or more data buffers that can
 	 * be passed one at a time to the {@link #match(DataBuffer)} method.
 	 *
@@ -595,6 +621,34 @@ public abstract class DataBufferUtils extends DataBuffers {
 	 */
 	@Deprecated(since = "7.1", forRemoval = true)
 	public interface Matcher extends DataBufferMatcher {
+	}
+
+
+	/**
+	 * Adapts a {@link DataBufferMatcher} to the deprecated {@link Matcher} contract.
+	 */
+	private static final class MatcherAdapter implements Matcher {
+
+		private final DataBufferMatcher delegate;
+
+		MatcherAdapter(DataBufferMatcher delegate) {
+			this.delegate = delegate;
+		}
+
+		@Override
+		public int match(DataBuffer dataBuffer) {
+			return this.delegate.match(dataBuffer);
+		}
+
+		@Override
+		public byte[] delimiter() {
+			return this.delegate.delimiter();
+		}
+
+		@Override
+		public void reset() {
+			this.delegate.reset();
+		}
 	}
 
 

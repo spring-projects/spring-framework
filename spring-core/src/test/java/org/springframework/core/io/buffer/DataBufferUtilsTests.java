@@ -1475,6 +1475,33 @@ class DataBufferUtilsTests extends AbstractDataBufferAllocatingTests {
 	}
 
 	@ParameterizedDataBufferAllocatingTest
+	@SuppressWarnings("removal")
+	void matcherWithDeprecatedMatcherType(DataBufferFactory bufferFactory) {
+		super.bufferFactory = bufferFactory;
+
+		DataBuffer foo = stringBuffer("foo\r");
+		DataBuffer bar = stringBuffer("\nbar");
+		DataBuffer baz = stringBuffer("\nbaz");
+
+		byte[] delims = "\r\n".getBytes(StandardCharsets.UTF_8);
+		DataBufferUtils.Matcher matcher = DataBufferUtils.matcher(delims);
+		assertThat(matcher.match(foo)).isEqualTo(-1);
+		assertThat(matcher.match(bar)).isEqualTo(0);
+		assertThat(matcher.delimiter()).isEqualTo(delims);
+
+		assertThat(matcher.match(foo)).isEqualTo(-1);
+		matcher.reset();
+		assertThat(matcher.match(baz)).isEqualTo(-1);
+
+		byte[] lf = "\n".getBytes(StandardCharsets.UTF_8);
+		matcher = DataBufferUtils.matcher(delims, lf);
+		assertThat(matcher.match(bar)).isEqualTo(0);
+		assertThat(matcher.delimiter()).isEqualTo(lf);
+
+		release(foo, bar, baz);
+	}
+
+	@ParameterizedDataBufferAllocatingTest
 	void propagateContextByteChannel(DataBufferFactory bufferFactory) throws IOException {
 		Path path = Paths.get(this.resource.getURI());
 		try (SeekableByteChannel out = Files.newByteChannel(this.tempFile, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
