@@ -16,6 +16,19 @@ jobs:
     steps:
       - name: Check Out Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Blackhole Maven Central
+        if: ${{ vars.HAS_MAVEN_CENTRAL_MIRROR == 'true' }}
+        uses: spring-io/maven-central-mirror-action/.github/actions/blackhole-maven-central@49515bbafbcf7a8737aac47f7c9afa53106379a6 # v0.0.1
+      - name: Set up Maven Central mirror
+        if: ${{ vars.HAS_MAVEN_CENTRAL_MIRROR == 'true' }}
+        uses: spring-io/maven-central-mirror-action/.github/actions/maven-central-mirror@49515bbafbcf7a8737aac47f7c9afa53106379a6 # v0.0.1
+        with:
+          url: ${{ vars.COMMERCIAL_MAVEN_CENTRAL_MIRROR_URL }}
+          username: ${{ secrets.COMMERCIAL_ARTIFACTORY_USERNAME }}
+          password: ${{ secrets.COMMERCIAL_ARTIFACTORY_PASSWORD }}
+          plugin-portal-url: ${{ vars.COMMERCIAL_GRADLE_PLUGIN_PORTAL_MIRROR_URL }}
+          plugin-portal-username: ${{ secrets.COMMERCIAL_ARTIFACTORY_USERNAME }}
+          plugin-portal-password: ${{ secrets.COMMERCIAL_ARTIFACTORY_PASSWORD }}
       - name: Build and Publish
         id: build-and-publish
         uses: ./.github/actions/build
