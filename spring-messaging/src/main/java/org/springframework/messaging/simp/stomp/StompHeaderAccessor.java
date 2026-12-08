@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.core.log.LogFormatUtils;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
@@ -390,6 +391,10 @@ public class StompHeaderAccessor extends SimpMessageHeaderAccessor {
 
 	@Override
 	public String getShortLogMessage(Object payload) {
+		return LogFormatUtils.sanitizeValue(buildShortLogMessage(payload));
+	}
+
+	private String buildShortLogMessage(Object payload) {
 		StompCommand command = getCommand();
 		if (StompCommand.SUBSCRIBE.equals(command)) {
 			return "SUBSCRIBE " + getDestination() + " id=" + getSubscriptionId() + appendSession();
@@ -424,7 +429,8 @@ public class StompHeaderAccessor extends SimpMessageHeaderAccessor {
 	public String getDetailedLogMessage(@Nullable Object payload) {
 		if (isHeartbeat()) {
 			String sessionId = getSessionId();
-			return "heart-beat" + (sessionId != null ? " in session " + sessionId : "");
+			String s = "heart-beat" + (sessionId != null ? " in session " + sessionId : "");
+			return LogFormatUtils.sanitizeValue(s);
 		}
 		StompCommand command = getCommand();
 		if (command == null) {
@@ -443,7 +449,7 @@ public class StompHeaderAccessor extends SimpMessageHeaderAccessor {
 		if (payload != null && command.isBodyAllowed()) {
 			sb.append(appendPayload(payload));
 		}
-		return sb.toString();
+		return LogFormatUtils.sanitizeValue(sb.toString());
 	}
 
 	private String appendSession() {

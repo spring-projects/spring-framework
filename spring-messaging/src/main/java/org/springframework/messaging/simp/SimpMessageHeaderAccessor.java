@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.core.log.LogFormatUtils;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.IdTimestampMessageHeaderInitializer;
 import org.springframework.messaging.support.MessageHeaderAccessor;
@@ -196,7 +197,7 @@ public class SimpMessageHeaderAccessor extends NativeMessageHeaderAccessor {
 			sb.append(" attributes[").append(getSessionAttributes().size()).append(']');
 		}
 		sb.append(getShortPayloadLogMessage(payload));
-		return sb.toString();
+		return LogFormatUtils.sanitizeValue(sb.toString());
 	}
 
 	@SuppressWarnings("unchecked")
@@ -213,7 +214,7 @@ public class SimpMessageHeaderAccessor extends NativeMessageHeaderAccessor {
 			sb.append(" nativeHeaders=").append(getHeader(NATIVE_HEADERS));
 		}
 		sb.append(getDetailedPayloadLogMessage(payload));
-		return sb.toString();
+		return LogFormatUtils.sanitizeValue(sb.toString());
 	}
 
 	private StringBuilder getBaseLogMessage() {
