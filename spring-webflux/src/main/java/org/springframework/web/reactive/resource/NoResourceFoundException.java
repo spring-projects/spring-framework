@@ -22,7 +22,7 @@ public class NoResourceFoundException extends ResponseStatusException {
 
 	public NoResourceFoundException(URI uri, String resourcePath) {
 		super(HttpStatus.NOT_FOUND,
-				"No static resource " + resourcePath + " for request '" + uri + "'.",
+				"No static resource " + resourcePath + " for request '" + uri.getRawPath() + "'.",
 				null, null, new Object[] { resourcePath});
 
 		setDetail("No static resource " + resourcePath + ".");
