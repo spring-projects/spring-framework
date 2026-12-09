@@ -31,9 +31,12 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.RequestEntity;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.ByteArrayHttpMessageConverter;
+import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.http.converter.multipart.MultipartHttpMessageConverter;
+import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.web.ErrorResponse;
@@ -282,6 +285,46 @@ class HttpEntityMethodProcessorTests {
 	}
 
 	@Test
+	void handleReturnValueMultipartWithWildcardType() throws Exception {
+		List<HttpMessageConverter<?>> converters = List.of(new FormHttpMessageConverter(),
+				new MultipartHttpMessageConverter(), new JacksonJsonHttpMessageConverter());
+
+		Method method = getClass().getDeclaredMethod("handleWildcard");
+		MethodParameter returnType = new MethodParameter(method, -1);
+		MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+		parts.add("field", "value");
+		ResponseEntity<?> returnValue =
+				ResponseEntity.ok().contentType(MediaType.MULTIPART_FORM_DATA).body(parts);
+
+		HttpEntityMethodProcessor processor = new HttpEntityMethodProcessor(converters);
+		processor.handleReturnValue(returnValue, returnType, mavContainer, webRequest);
+
+		assertThat(servletResponse.getStatus()).isEqualTo(200);
+		assertThat(servletResponse.getContentType()).startsWith("multipart/form-data;boundary=");
+		assertThat(servletResponse.getContentAsString()).contains("name=\"field\"", "value");
+	}
+
+	@Test
+	void handleReturnValueMultipartWithWildcardTypeAndAcceptHeader() throws Exception {
+		servletRequest.addHeader("Accept", MediaType.MULTIPART_FORM_DATA_VALUE);
+
+		List<HttpMessageConverter<?>> converters = List.of(new FormHttpMessageConverter(),
+				new MultipartHttpMessageConverter(), new JacksonJsonHttpMessageConverter());
+
+		Method method = getClass().getDeclaredMethod("handleWildcard");
+		MethodParameter returnType = new MethodParameter(method, -1);
+		MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+		parts.add("field", "value");
+		ResponseEntity<?> returnValue = ResponseEntity.ok(parts);
+
+		HttpEntityMethodProcessor processor = new HttpEntityMethodProcessor(converters);
+		processor.handleReturnValue(returnValue, returnType, mavContainer, webRequest);
+
+		assertThat(servletResponse.getStatus()).isEqualTo(200);
+		assertThat(servletResponse.getContentType()).startsWith("multipart/form-data;boundary=");
+	}
+
+	@Test
 	void errorResponseInterceptorsWithRequest() throws Exception {
 		this.servletRequest.setRequestURI("/orders/42");
 		this.servletRequest.setQueryString("trace=on");
@@ -308,6 +351,10 @@ class HttpEntityMethodProcessorTests {
 	}
 
 	private ResponseEntity<CharSequence> handle() {
+		return null;
+	}
+
+	private ResponseEntity<?> handleWildcard() {
 		return null;
 	}
 

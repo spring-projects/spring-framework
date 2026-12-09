@@ -100,6 +100,17 @@ class MultipartHttpMessageConverterTests {
 	}
 
 	@Test
+	void canWriteDependsOnValueClass() {
+		MediaType mediaType = MULTIPART_FORM_DATA;
+		ResolvableType noneType = ResolvableType.NONE;
+		ResolvableType objectType = ResolvableType.forClass(Object.class);
+		assertThat(this.converter.canWrite(noneType, LinkedMultiValueMap.class, mediaType)).isTrue();
+		assertThat(this.converter.canWrite(objectType, LinkedMultiValueMap.class, mediaType)).isTrue();
+		assertThat(this.converter.canWrite(objectType, LinkedHashMap.class, mediaType)).isFalse();
+		assertThat(this.converter.canWrite(objectType, String.class, mediaType)).isFalse();
+	}
+
+	@Test
 	void setSupportedMediaTypes() {
 		this.converter.setSupportedMediaTypes(List.of(MULTIPART_FORM_DATA));
 		assertCannotWrite(MULTIPART_MIXED);

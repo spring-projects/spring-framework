@@ -319,6 +319,19 @@ class RestClientAdapterTests {
 				"Content-Length: 5", "test2");
 	}
 
+	@ParameterizedAdapterTest
+	void postMultipartWithObjectBodyType(MockWebServer server, Service service) throws Exception {
+		MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+		parts.add("field", "value");
+
+		service.postMultipartObject(parts);
+
+		RecordedRequest request = server.takeRequest();
+		assertThat(request.getHeaders().get("Content-Type")).startsWith("multipart/form-data;boundary=");
+		assertThat(request.getBody().utf8()).containsSubsequence(
+				"Content-Disposition: form-data; name=\"field\"", "value");
+	}
+
 	@ParameterizedAdapterTest // gh-34793
 	void postSet(MockWebServer server, Service service) throws InterruptedException {
 		Set<Person> persons = new LinkedHashSet<>();
@@ -447,6 +460,9 @@ class RestClientAdapterTests {
 
 		@PostExchange
 		void postMultipart(MultipartFile file, @RequestPart String anotherPart);
+
+		@PostExchange(contentType = MediaType.MULTIPART_FORM_DATA_VALUE)
+		void postMultipartObject(@RequestBody Object parts);
 
 		@PostExchange(url = "/persons", contentType = MediaType.APPLICATION_JSON_VALUE)
 		void postPersonSet(@RequestBody Set<Person> set);

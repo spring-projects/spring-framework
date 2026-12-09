@@ -377,7 +377,7 @@ public class MultipartHttpMessageConverter implements SmartHttpMessageConverter<
 
 	@Override
 	public boolean canWrite(ResolvableType targetType, Class<?> valueClass, @Nullable MediaType mediaType) {
-		if (!MultiValueMap.class.isAssignableFrom(targetType.toClass())) {
+		if (!MultiValueMap.class.isAssignableFrom(valueClass)) {
 			return false;
 		}
 		if (mediaType == null || MediaType.ALL.equals(mediaType)) {
