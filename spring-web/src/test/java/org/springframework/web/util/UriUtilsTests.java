@@ -5,6 +5,7 @@
 
 package org.springframework.web.util;
 
+import java.net.URI;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
@@ -132,6 +133,90 @@ class UriUtilsTests {
 		assertThat(UriUtils.extractFileExtension("/products;q=11/view.html;r=22?param=/path/a.do")).isEqualTo("html");
 		assertThat(UriUtils.extractFileExtension("/products;q=11/view.html;r=22;s=33?param=/path/a.do")).isEqualTo("html");
 		assertThat(UriUtils.extractFileExtension("/products/.html")).isEqualTo("html");
+	}
+
+	@Test
+	void formatUriStripsQuery() {
+		URI uri = URI.create("https://api.example.com:8443/path?q=1");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("https://api.example.com:8443/path");
+	}
+
+	@Test
+	void formatUriStripsUserInfo() {
+		URI uri = URI.create("https://admin:secret@host/api?token=abc");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("https://host/api");
+	}
+
+	@Test
+	void formatUriStripsFragment() {
+		URI uri = URI.create("https://host/page?q=1#section");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("https://host/page");
+	}
+
+	@Test
+	void formatUriRemainsPathEncodedWhenStrippingQuery() {
+		URI uri = URI.create("https://host/hello%20world?q=1");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("https://host/hello%20world");
+	}
+
+	@Test
+	void formatUriQuestionMarkInFragmentNotTreatedAsQuery() {
+		URI uri = URI.create("https://host/page#frag?param=value");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("https://host/page");
+	}
+
+	@Test
+	void formatUriIpv6Host() {
+		URI uri = URI.create("http://[::1]:8080/path?q=1");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("http://[::1]:8080/path");
+	}
+
+	@Test
+	void formatUriIpv6HostWithZoneId() {
+		URI uri = URI.create("http://user@[fe80::1%25eth0]:8080/path?q=1");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("http://[fe80::1%25eth0]:8080/path");
+	}
+
+	@Test
+	void formatUriRegistryBasedAuthorityStripsQuery() {
+		URI uri = URI.create("ws://my_host:8080/ws?q=1");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("ws://my_host:8080/ws");
+	}
+
+	@Test
+	void formatUriRegistryBasedAuthorityWithUserInfo() {
+		URI uri = URI.create("ws://admin:secret@my_host:8080/ws");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("ws://my_host:8080/ws");
+	}
+
+	@Test
+	void formatUriAuthorityWithMultipleAtSigns() {
+		URI uri = URI.create("http://user:p@ss@host:8080/path");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("http://host:8080/path");
+	}
+
+	@Test
+	void formatUriStripsUserInfoWithoutQuery() {
+		URI uri = URI.create("https://admin:secret@host:8443/api");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("https://host:8443/api");
+	}
+
+	@Test
+	void formatUriOpaqueUri() {
+		URI uri = URI.create("mailto:user@example.com?subject=hello");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("mailto:user@example.com?subject=hello");
+	}
+
+	@Test
+	void formatUriOpaqueUriStripsFragment() {
+		URI uri = URI.create("mailto:user@example.com#section");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("mailto:user@example.com");
+	}
+
+	@Test
+	void formatUriRelativeUri() {
+		URI uri = URI.create("/api/search?q=1");
+		assertThat(UriUtils.formatUri(uri)).isEqualTo("/api/search");
 	}
 
 }

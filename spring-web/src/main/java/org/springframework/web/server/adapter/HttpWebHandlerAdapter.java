@@ -326,7 +326,11 @@ public class HttpWebHandlerAdapter extends WebHandlerDecorator implements HttpHa
 	 * @return the String to display, never empty or {@code null}
 	 */
 	protected String formatRequest(ServerHttpRequest request) {
-		String rawQuery = request.getURI().getRawQuery();
+		return formatRequest(request, true);
+	}
+
+	private String formatRequest(ServerHttpRequest request, boolean includeQuery) {
+		String rawQuery = (includeQuery ? request.getURI().getRawQuery() : null);
 		String query = StringUtils.hasText(rawQuery) ? "?" + rawQuery : "";
 		return "HTTP " + request.getMethod() + " \"" + request.getPath() + query + "\"";
 	}
@@ -355,7 +359,7 @@ public class HttpWebHandlerAdapter extends WebHandlerDecorator implements HttpHa
 		// Try to set the response first before the "isDisconnectedClient" check.
 
 		if (response.setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR)) {
-			logger.error(logPrefix + "500 Server Error for " + formatRequest(request), ex);
+			logger.error(logPrefix + "500 Server Error for " + formatRequest(request, false), ex);
 			return Mono.empty();
 		}
 		else if (disconnectedClientHelper.checkAndLogClientDisconnectedException(ex)) {
@@ -364,7 +368,7 @@ public class HttpWebHandlerAdapter extends WebHandlerDecorator implements HttpHa
 		}
 		else {
 			// After the response is committed, propagate errors to the server...
-			logger.error(logPrefix + "Error [" + ex + "] for " + formatRequest(request) +
+			logger.error(logPrefix + "Error [" + ex + "] for " + formatRequest(request, false) +
 					", but ServerHttpResponse already committed (" + response.getStatusCode() + ")");
 			return Mono.error(ex);
 		}

@@ -59,6 +59,21 @@ class ExceptionHandlingWebHandlerTests {
 	}
 
 	@Test
+	void unresolvedExceptionCheckpointExcludesQuery() {
+		ServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("http://localhost:8080/path?q=123"));
+
+		Mono<Void> mono = createWebHandler(new UnresolvedExceptionHandler()).handle(exchange);
+
+		StepVerifier.create(mono)
+				.expectErrorSatisfies(ex -> assertThat(ex.getSuppressed())
+						.anySatisfy(suppressed -> assertThat(suppressed.getMessage())
+								.contains("HTTP GET \"/path\" [ExceptionHandlingWebHandler]")
+								.doesNotContain("token")))
+				.verify();
+	}
+
+	@Test
 	void unresolvedExceptionWithWebHttpHandlerAdapter() {
 		new HttpWebHandlerAdapter(createWebHandler(new UnresolvedExceptionHandler()))
 				.handle(this.exchange.getRequest(), this.exchange.getResponse()).block();

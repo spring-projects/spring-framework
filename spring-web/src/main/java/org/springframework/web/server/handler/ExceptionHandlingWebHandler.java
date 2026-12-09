@@ -13,7 +13,6 @@ import reactor.core.publisher.Mono;
 
 import org.springframework.http.HttpMethod;
 import org.springframework.http.server.reactive.ServerHttpRequest;
-import org.springframework.util.StringUtils;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebExceptionHandler;
 import org.springframework.web.server.WebHandler;
@@ -88,10 +87,8 @@ public class ExceptionHandlingWebHandler extends WebHandlerDecorator {
 		@Override
 		public Mono<Void> handle(ServerWebExchange exchange, Throwable ex) {
 			ServerHttpRequest request = exchange.getRequest();
-			String rawQuery = request.getURI().getRawQuery();
-			String query = StringUtils.hasText(rawQuery) ? "?" + rawQuery : "";
 			HttpMethod httpMethod = request.getMethod();
-			String description = "HTTP " + httpMethod + " \"" + request.getPath() + query + "\"";
+			String description = "HTTP " + httpMethod + " \"" + request.getPath() + "\"";
 			return Mono.<Void>error(ex).checkpoint(description + " [ExceptionHandlingWebHandler]");
 		}
 	}
