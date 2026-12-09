@@ -101,6 +101,17 @@ class FormHttpMessageConverterTests {
 	}
 
 	@Test
+	void canWriteDependsOnValueClass() {
+		MediaType mediaType = APPLICATION_FORM_URLENCODED;
+		ResolvableType noneType = ResolvableType.NONE;
+		ResolvableType objectType = ResolvableType.forClass(Object.class);
+		assertThat(this.converter.canWrite(noneType, LinkedMultiValueMap.class, mediaType)).isTrue();
+		assertThat(this.converter.canWrite(objectType, LinkedMultiValueMap.class, mediaType)).isTrue();
+		assertThat(this.converter.canWrite(objectType, HashMap.class, mediaType)).isTrue();
+		assertThat(this.converter.canWrite(objectType, String.class, mediaType)).isFalse();
+	}
+
+	@Test
 	void cannotWriteMultipart() {
 		assertCannotWrite(MULTIPART_FORM_DATA);
 		assertCannotWrite(MULTIPART_MIXED);

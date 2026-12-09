@@ -97,16 +97,16 @@ public class FormHttpMessageConverter implements SmartHttpMessageConverter<Objec
 
 	@Override
 	public boolean canRead(ResolvableType type, @Nullable MediaType mediaType) {
-		return canConvert(type, mediaType);
+		return canConvert(type.toClass(), mediaType);
 	}
 
 	@Override
 	public boolean canWrite(ResolvableType targetType, Class<?> valueClass, @Nullable MediaType mediaType) {
-		return canConvert(targetType, mediaType);
+		return canConvert(valueClass, mediaType);
 	}
 
-	private boolean canConvert(ResolvableType targetType, @Nullable MediaType mediaType) {
-		if (!Map.class.isAssignableFrom(targetType.toClass())) {
+	private boolean canConvert(Class<?> clazz, @Nullable MediaType mediaType) {
+		if (!Map.class.isAssignableFrom(clazz)) {
 			return false;
 		}
 		for (MediaType supportedMediaType : getSupportedMediaTypes()) {

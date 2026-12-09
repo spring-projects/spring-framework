@@ -325,6 +325,26 @@ class HttpEntityMethodProcessorTests {
 	}
 
 	@Test
+	void handleReturnValueFormWithWildcardType() throws Exception {
+		List<HttpMessageConverter<?>> converters = List.of(new FormHttpMessageConverter(),
+				new MultipartHttpMessageConverter(), new JacksonJsonHttpMessageConverter());
+
+		Method method = getClass().getDeclaredMethod("handleWildcard");
+		MethodParameter returnType = new MethodParameter(method, -1);
+		MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+		form.add("field", "value");
+		ResponseEntity<?> returnValue =
+				ResponseEntity.ok().contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form);
+
+		HttpEntityMethodProcessor processor = new HttpEntityMethodProcessor(converters);
+		processor.handleReturnValue(returnValue, returnType, mavContainer, webRequest);
+
+		assertThat(servletResponse.getStatus()).isEqualTo(200);
+		assertThat(servletResponse.getContentType()).startsWith("application/x-www-form-urlencoded");
+		assertThat(servletResponse.getContentAsString()).isEqualTo("field=value");
+	}
+
+	@Test
 	void errorResponseInterceptorsWithRequest() throws Exception {
 		this.servletRequest.setRequestURI("/orders/42");
 		this.servletRequest.setQueryString("trace=on");
