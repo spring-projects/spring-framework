@@ -39,6 +39,8 @@ public class SyncTaskExecutor extends ConcurrencyThrottleSupport implements Task
 	 * <p>The default is {@code false}, blocking the caller until the submission can
 	 * be accepted. Switch this to {@code true} for immediate rejection instead.
 	 * Alternatively, you may configure a {@link #setConcurrencyAccessTimeout timeout}.
+	 * <p>Note: Set either this flag or {@link #setConcurrencyAccessTimeout}, not both.
+	 * Otherwise, the last call is going to override former calls with its setting.
 	 * @since 7.0.3
 	 * @see #setConcurrencyLimit
 	 * @see #setConcurrencyAccessTimeout

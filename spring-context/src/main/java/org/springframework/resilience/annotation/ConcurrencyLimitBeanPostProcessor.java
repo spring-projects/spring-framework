@@ -119,7 +119,13 @@ public class ConcurrencyLimitBeanPostProcessor extends AbstractBeanFactoryAwareA
 							else {
 								Duration accessTimeout = parseDuration(annotation.accessTimeout());
 								if (accessTimeout != null) {
-									cti.setConcurrencyAccessTimeout(accessTimeout.toMillis());
+									if (accessTimeout.isNegative()) {
+										throw new IllegalStateException(
+												annotation + " must be configured with a valid accessTimeout");
+									}
+									// Round up sub-milli value if necessary
+									long millis = (accessTimeout.isZero() ? 0 : Math.max(accessTimeout.toMillis(), 1));
+									cti.setConcurrencyAccessTimeout(millis);
 								}
 							}
 							interceptor = cti;

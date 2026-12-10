@@ -97,7 +97,7 @@ class SyncTaskExecutorTests {
 		for (int i = 0; i < 2; i++) {
 			futures.add(CompletableFuture.runAsync(() -> executor.execute(target::concurrentOperation)));
 		}
-		Thread.sleep(10);
+		Thread.sleep(50);
 		for (int i = 2; i < 4; i++) {
 			futures.add(CompletableFuture.runAsync(() ->
 					assertThatExceptionOfType(TaskRejectedException.class).isThrownBy(() -> executor.execute(target::concurrentOperation))));
@@ -122,7 +122,7 @@ class SyncTaskExecutorTests {
 		for (int i = 0; i < 2; i++) {
 			futures.add(CompletableFuture.runAsync(() -> executor.execute(target::concurrentOperation)));
 		}
-		Thread.sleep(10);
+		Thread.sleep(50);
 		for (int i = 2; i < 4; i++) {
 			futures.add(CompletableFuture.runAsync(() ->
 					assertThatExceptionOfType(TaskRejectedException.class).isThrownBy(() -> executor.execute(target::concurrentOperation))));

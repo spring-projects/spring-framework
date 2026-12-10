@@ -146,8 +146,10 @@ public abstract class ConcurrencyThrottleSupport implements Serializable {
 
 	/**
 	 * Triggered by {@link #beforeAccess()} when the concurrency limit has been reached.
-	 * The default implementation blocks until the concurrency count allows for entering.
+	 * The default implementation blocks until the concurrency count allows for entering
+	 * or possibly rejects the wait depending on the configured access timeout.
 	 * @since 6.2.6
+	 * @see #setConcurrencyAccessTimeout
 	 * @see #onAccessRejected
 	 */
 	protected void onLimitReached() {
@@ -155,6 +157,7 @@ public abstract class ConcurrencyThrottleSupport implements Serializable {
 		if (timeout == 0) {
 			onAccessRejected("Concurrency limit reached: " + getConcurrencyLimit());
 		}
+		long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
 		boolean interrupted = false;
 		while (this.concurrencyCount >= this.concurrencyLimit) {
 			if (interrupted) {
@@ -167,9 +170,12 @@ public abstract class ConcurrencyThrottleSupport implements Serializable {
 			}
 			try {
 				if (timeout > 0) {
-					if (!this.concurrencyCondition.await(timeout, TimeUnit.MILLISECONDS)) {
+					long waitTime = deadline - System.nanoTime();
+					if (this.concurrencyCondition.awaitNanos(waitTime) <= 0 &&
+							this.concurrencyCount >= this.concurrencyLimit) {
 						onAccessRejected("Timeout reached while waiting for access within concurrency limit: " +
 								getConcurrencyLimit());
+						timeout = -1;  // onAccessRejected did not throw - fall back to blocking
 					}
 				}
 				else {

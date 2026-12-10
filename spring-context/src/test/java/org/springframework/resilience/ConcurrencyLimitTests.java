@@ -67,6 +67,7 @@ class ConcurrencyLimitTests {
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 		assertThat(target.current).hasValue(0);
+		assertThat(target.counter).hasValue(10);
 	}
 
 	@Test
@@ -131,11 +132,12 @@ class ConcurrencyLimitTests {
 			futures.add(CompletableFuture.runAsync(proxy::unboundedConcurrency));
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-		assertThat(target.current).hasValue(10);
+		assertThat(target.current).hasValue(0);
+		assertThat(target.counter).hasValue(10);
 	}
 
 	@Test
-	void withPostProcessorForMethodWithRejection() throws Exception{
+	void withPostProcessorForMethodWithRejection() throws Exception {
 		if (ForkJoinPool.getCommonPoolParallelism() < 4) {
 			return;  // not enough concurrency possible
 		}
@@ -147,7 +149,7 @@ class ConcurrencyLimitTests {
 		for (int i = 0; i < 2; i++) {
 			futures.add(CompletableFuture.runAsync(proxy::rejectingOperation));
 		}
-		Thread.sleep(10);
+		Thread.sleep(50);
 		for (int i = 2; i < 4; i++) {
 			futures.add(CompletableFuture.runAsync(() ->
 					assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::rejectingOperation)
@@ -155,11 +157,12 @@ class ConcurrencyLimitTests {
 							.extracting(InvocationRejectedException::getTarget).isSameAs(proxy)));
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-		assertThat(target.current).hasValue(2);
+		assertThat(target.current).hasValue(0);
+		assertThat(target.counter).hasValue(2);
 	}
 
 	@Test
-	void withPostProcessorForMethodWithAccessTimeout() throws Exception{
+	void withPostProcessorForMethodWithShortAccessTimeout() throws Exception {
 		if (ForkJoinPool.getCommonPoolParallelism() < 4) {
 			return;  // not enough concurrency possible
 		}
@@ -169,17 +172,40 @@ class ConcurrencyLimitTests {
 
 		List<CompletableFuture<?>> futures = new ArrayList<>(10);
 		for (int i = 0; i < 2; i++) {
-			futures.add(CompletableFuture.runAsync(proxy::accessTimeoutOperation));
+			futures.add(CompletableFuture.runAsync(proxy::shortAccessTimeoutOperation));
 		}
-		Thread.sleep(10);
+		Thread.sleep(50);
 		for (int i = 2; i < 4; i++) {
 			futures.add(CompletableFuture.runAsync(() ->
-					assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::accessTimeoutOperation)
-							.withMessageContaining(AnnotatedMethodBean.class.getName() + ".accessTimeoutOperation")
+					assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::shortAccessTimeoutOperation)
+							.withMessageContaining(AnnotatedMethodBean.class.getName() + ".shortAccessTimeoutOperation")
 							.extracting(InvocationRejectedException::getTarget).isSameAs(proxy)));
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-		assertThat(target.current).hasValue(2);
+		assertThat(target.current).hasValue(0);
+		assertThat(target.counter).hasValue(2);
+	}
+
+	@Test
+	void withPostProcessorForMethodWithLongAccessTimeout() throws Exception {
+		if (ForkJoinPool.getCommonPoolParallelism() < 4) {
+			return;  // not enough concurrency possible
+		}
+
+		AnnotatedMethodBean proxy = createProxy(AnnotatedMethodBean.class);
+		AnnotatedMethodBean target = (AnnotatedMethodBean) AopProxyUtils.getSingletonTarget(proxy);
+
+		List<CompletableFuture<?>> futures = new ArrayList<>(10);
+		for (int i = 0; i < 2; i++) {
+			futures.add(CompletableFuture.runAsync(proxy::longAccessTimeoutOperation));
+		}
+		Thread.sleep(50);
+		for (int i = 2; i < 4; i++) {
+			futures.add(CompletableFuture.runAsync(proxy::longAccessTimeoutOperation));
+		}
+		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+		assertThat(target.current).hasValue(0);
+		assertThat(target.counter).hasValue(4);
 	}
 
 	@Test
@@ -213,7 +239,7 @@ class ConcurrencyLimitTests {
 		List<CompletableFuture<?>> futures = new ArrayList<>(30);
 		futures.add(CompletableFuture.runAsync(proxy::concurrentOperation));
 		futures.add(CompletableFuture.runAsync(proxy::otherOperation));
-		Thread.sleep(10);
+		Thread.sleep(50);
 		futures.add(CompletableFuture.runAsync(() ->
 				assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::concurrentOperation)
 						.withMessageContaining(AnnotatedClassBeanWithRejection.class.getName())
@@ -321,6 +347,8 @@ class ConcurrencyLimitTests {
 
 		final AtomicInteger current = new AtomicInteger();
 
+		final AtomicInteger counter = new AtomicInteger();
+
 		@ConcurrencyLimit(2)
 		public void concurrentOperation() {
 			if (current.incrementAndGet() > 2) {
@@ -333,6 +361,7 @@ class ConcurrencyLimitTests {
 				throw new IllegalStateException(ex);
 			}
 			current.decrementAndGet();
+			counter.incrementAndGet();
 		}
 
 		@ConcurrencyLimit(limit = -1)
@@ -344,28 +373,53 @@ class ConcurrencyLimitTests {
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);
 			}
+			current.decrementAndGet();
+			counter.incrementAndGet();
 		}
 
 		@ConcurrencyLimit(limit = 2, policy = REJECT)
 		public void rejectingOperation() {
-			current.incrementAndGet();
+			if (current.incrementAndGet() > 2) {
+				throw new IllegalStateException();
+			}
 			try {
 				Thread.sleep(100);
 			}
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);
 			}
+			current.decrementAndGet();
+			counter.incrementAndGet();
 		}
 
 		@ConcurrencyLimit(limit = 2, accessTimeout = "10ms")
-		public void accessTimeoutOperation() {
-			current.incrementAndGet();
+		public void shortAccessTimeoutOperation() {
+			if (current.incrementAndGet() > 2) {
+				throw new IllegalStateException();
+			}
 			try {
 				Thread.sleep(100);
 			}
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);
 			}
+			current.decrementAndGet();
+			counter.incrementAndGet();
+		}
+
+		@ConcurrencyLimit(limit = 2, accessTimeout = "1s")
+		public void longAccessTimeoutOperation() {
+			if (current.incrementAndGet() > 2) {
+				throw new IllegalStateException();
+			}
+			try {
+				Thread.sleep(100);
+			}
+			catch (InterruptedException ex) {
+				throw new IllegalStateException(ex);
+			}
+			current.decrementAndGet();
+			counter.incrementAndGet();
 		}
 	}
 
