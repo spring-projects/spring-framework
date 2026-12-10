@@ -366,6 +366,8 @@ class StringUtilsTests {
 		assertThat(StringUtils.getFilenameExtension("myfile.txt")).isEqualTo("txt");
 		assertThat(StringUtils.getFilenameExtension("mypath/myfile.txt")).isEqualTo("txt");
 		assertThat(StringUtils.getFilenameExtension("/home/user/.m2/settings/myfile.txt")).isEqualTo("txt");
+		assertThat(StringUtils.getFilenameExtension(".hidden")).isEqualTo("hidden");
+		assertThat(StringUtils.getFilenameExtension("mypath/.hidden")).isEqualTo("hidden");
 	}
 
 	@Test
@@ -380,6 +382,8 @@ class StringUtilsTests {
 		assertThat(StringUtils.stripFilenameExtension("/home/user/.m2/settings/myfile")).isEqualTo("/home/user/.m2/settings/myfile");
 		assertThat(StringUtils.stripFilenameExtension("/home/user/.m2/settings/myfile.")).isEqualTo("/home/user/.m2/settings/myfile");
 		assertThat(StringUtils.stripFilenameExtension("/home/user/.m2/settings/myfile.txt")).isEqualTo("/home/user/.m2/settings/myfile");
+		assertThat(StringUtils.stripFilenameExtension(".hidden")).isEmpty();
+		assertThat(StringUtils.stripFilenameExtension("mypath/.hidden")).isEqualTo("mypath/");
 	}
 
 	@Test

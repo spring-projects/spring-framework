@@ -640,10 +640,13 @@ public abstract class StringUtils {
 	 * <li>{@code "my/path/myfile.txt"} &rarr; {@code "txt"}
 	 * <li>{@code "myfile.txt"} &rarr; {@code "txt"}
 	 * <li>{@code "my/path/myfile."} &rarr; {@code ""}
+	 * <li>{@code "my/path/.hidden"} &rarr; {@code "hidden"}
 	 * <li>{@code "myfile"} &rarr; {@code null}
 	 * <li>{@code ""} &rarr; {@code null}
 	 * <li>{@code null} &rarr; {@code null}
 	 * </ul>
+	 * <p>The extension is everything after the last dot in the filename,
+	 * including when the filename starts with that dot.
 	 * @param path the file path (may be {@code null})
 	 * @return the extracted filename extension (potentially an empty string), or
 	 * {@code null} if the provided path is {@code null} or does not contain a dot
@@ -671,6 +674,8 @@ public abstract class StringUtils {
 	/**
 	 * Strip the filename extension from the given Java resource path,
 	 * for example, "mypath/myfile.txt" &rarr; "mypath/myfile".
+	 * <p>The extension is everything after the last dot in the filename,
+	 * including when the filename starts with that dot.
 	 * @param path the file path
 	 * @return the path with stripped filename extension
 	 */
