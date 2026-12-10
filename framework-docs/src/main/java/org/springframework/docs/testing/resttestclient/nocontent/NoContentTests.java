@@ -26,18 +26,6 @@ public class NoContentTests {
 		// end::emptyBody[]
 	}
 
-	@Test
-	void ignoreBody() {
-		Person person = new Person("Jane");
-		// tag::ignoreBody[]
-		client.post().uri("/persons")
-				.body(person)
-				.exchange()
-				.expectStatus().isCreated()
-				.expectBody(Void.class);
-		// end::ignoreBody[]
-	}
-
 	record Person(String name) {
 
 	}

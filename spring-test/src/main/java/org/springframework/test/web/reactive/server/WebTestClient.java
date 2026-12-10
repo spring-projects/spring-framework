@@ -693,7 +693,15 @@ public interface WebTestClient {
 		S attributes(Consumer<Map<String, Object>> attributesConsumer);
 
 		/**
-		 * Perform the HTTP exchange and .
+		 * Perform the HTTP exchange.
+		 * <p>The returned spec may be used in one of two alternative ways:
+		 * <ul>
+		 * <li>Use methods on the spec to extend the request workflow with a
+		 * chain of response expectations
+		 * <li>Wrap the spec with
+		 * {@link org.springframework.test.web.reactive.server.assertj.WebTestClientResponse#from(ResponseSpec)}
+		 * and verify the response with AssertJ statements
+		 * </ul>
 		 * @return a spec for expectations on the response
 		 */
 		ResponseSpec exchange();
