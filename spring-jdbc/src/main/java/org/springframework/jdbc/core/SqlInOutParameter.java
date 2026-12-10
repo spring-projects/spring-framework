@@ -6,6 +6,7 @@
 package org.springframework.jdbc.core;
 
 import java.sql.ResultSet;
+import java.sql.SQLType;
 
 /**
  * Subclass of {@link SqlOutParameter} to represent an INOUT parameter.
@@ -19,6 +20,16 @@ import java.sql.ResultSet;
  * @since 2.0
  */
 public class SqlInOutParameter extends SqlOutParameter {
+
+	/**
+	 * Create a new SqlInOutParameter.
+	 * @param name the name of the parameter, as used in input and output maps
+	 * @param sqlType the SQL type from an enum such as {@link java.sql.JDBCType}
+	 * @since 7.1.1
+	 */
+	public SqlInOutParameter(String name, SQLType sqlType) {
+		super(name, sqlType);
+	}
 
 	/**
 	 * Create a new SqlInOutParameter.

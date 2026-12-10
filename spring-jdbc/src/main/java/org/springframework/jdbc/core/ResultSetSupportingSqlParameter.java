@@ -6,6 +6,7 @@
 package org.springframework.jdbc.core;
 
 import java.sql.ResultSet;
+import java.sql.SQLType;
 
 import org.jspecify.annotations.Nullable;
 
@@ -24,6 +25,16 @@ public class ResultSetSupportingSqlParameter extends SqlParameter {
 
 	private @Nullable RowMapper<?> rowMapper;
 
+
+	/**
+	 * Create a new ResultSetSupportingSqlParameter.
+	 * @param name the name of the parameter, as used in input and output maps
+	 * @param sqlType the SQL type from an enum such as {@link java.sql.JDBCType}
+	 * @since 7.1.1
+	 */
+	public ResultSetSupportingSqlParameter(String name, SQLType sqlType) {
+		super(name, sqlType);
+	}
 
 	/**
 	 * Create a new ResultSetSupportingSqlParameter.

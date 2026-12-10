@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.jdbc.support.JdbcUtils;
 import org.springframework.util.Assert;
 
 /**
@@ -45,7 +46,7 @@ public class SqlParameter {
 	 * @since 7.1.1
 	 */
 	public SqlParameter(SQLType sqlType) {
-		this.sqlType = sqlType.getVendorTypeNumber();
+		this.sqlType = JdbcUtils.asTypeNumber(sqlType);
 	}
 
 	/**
@@ -85,7 +86,7 @@ public class SqlParameter {
 	 */
 	public SqlParameter(String name, SQLType sqlType) {
 		this.name = name;
-		this.sqlType = sqlType.getVendorTypeNumber();
+		this.sqlType = JdbcUtils.asTypeNumber(sqlType);
 	}
 
 	/**

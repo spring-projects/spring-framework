@@ -226,7 +226,7 @@ public interface JdbcClient {
 		 * @param sqlType the associated SQL type
 		 * @return this statement specification (for chaining)
 		 * @since 7.1.1
-		 * @see org.springframework.jdbc.core.namedparam.MapSqlParameterSource#addValue(String, Object, int)
+		 * @see org.springframework.jdbc.core.namedparam.MapSqlParameterSource#addValue(String, Object, SQLType)
 		 */
 		StatementSpec param(String name, @Nullable Object value, SQLType sqlType);
 
@@ -576,7 +576,7 @@ public interface JdbcClient {
 		 * by explicit JDBC statement parameter index.
 		 * @param jdbcIndex the JDBC-style index (starting with 1)
 		 * @param value the parameter value to bind
-		 * @param sqlType the associated SQL type (see {@link java.sql.Types})
+		 * @param sqlType the associated SQL type as a {@link SQLType} instance
 		 * @return this batch entry (for chaining)
 		 * @since 7.1.1
 		 * @see StatementSpec#param(int, Object, SQLType)
@@ -609,7 +609,7 @@ public interface JdbcClient {
 		 * with each "x" name matching a ":x" placeholder in the SQL statement.
 		 * @param name the parameter name
 		 * @param value the parameter value to bind
-		 * @param sqlType the associated SQL type (see {@link java.sql.Types})
+		 * @param sqlType the associated SQL type as a {@link SQLType} instance
 		 * @return this batch entry (for chaining)
 		 * @since 7.1.1
 		 * @see StatementSpec#param(String, Object, SQLType)
