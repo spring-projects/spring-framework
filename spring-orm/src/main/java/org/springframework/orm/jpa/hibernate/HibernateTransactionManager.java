@@ -53,9 +53,16 @@ import org.springframework.util.Assert;
  * {@code SessionFactory.getCurrentSession()} is required for Hibernate
  * access code that needs to support this transaction handling mechanism,
  * with the SessionFactory being configured with {@link SpringSessionContext}.
+ * Typically used in combination with a {@link LocalSessionFactoryBean} setup.
  *
- * <p>Supports custom isolation levels, and timeouts that get applied as
- * Hibernate transaction timeouts.
+ * <p>This Hibernate-specific transaction manager can be an immediate alternative to
+ * {@link org.springframework.orm.jpa.JpaTransactionManager} for common JPA purposes,
+ * providing support for various Hibernate-specific transaction management features.
+ * It can work against {@link org.springframework.orm.jpa.LocalEntityManagerFactoryBean}/
+ * {@link org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean} for
+ * common JPA {@code EntityManager} access. Against a native Hibernate setup with
+ * {@link LocalSessionFactoryBean}, it also supports JPA-style {@code EntityManager}
+ * usage side-by-side with {@code SessionFactory.getCurrentSession()} usage.
  *
  * <p>This transaction manager is appropriate for applications that use a single
  * Hibernate SessionFactory for transactional data access, but it also supports
