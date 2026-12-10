@@ -1214,8 +1214,11 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 	/**
 	 * Validate the given connection after a refresh, typically initiated after
 	 * listener setup failure.
-	 * <p>The default implementation creates a test {@code Session} and a test
-	 * {@code MessageConsumer} which also validates {@code Destination} access.
+	 * <p>The default implementation creates a test {@code Session} and validates
+	 * {@code Destination} resolution for a given topic. Queue access is validated
+	 * through the creation of a temporary {@code MessageConsumer}; this is
+	 * skipped for topics since a topic subscription may create extra resources
+	 * (which might not be cleaned up immediately).
 	 * @param con the JMS Connection to validate
 	 * @throws ConnectionValidationException in case of any setup failure
 	 * @since 7.0.4
@@ -1238,7 +1241,7 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 			}
 		}
 		catch (JMSException ex) {
-			throw new ConnectionValidationException("Failed to create listener for specified destination", ex);
+			throw new ConnectionValidationException("Failed to validate connection for specified destination", ex);
 		}
 		finally {
 			JmsUtils.closeMessageConsumer(consumer);
