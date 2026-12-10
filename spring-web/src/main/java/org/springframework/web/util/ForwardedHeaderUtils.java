@@ -126,8 +126,6 @@ public abstract class ForwardedHeaderUtils {
 	 * <p>Parameter values are parsed more leniently than the strict "token"
 	 * production, allowing any character up to the next delimiter to
 	 * accept an unquoted host:port or IPv6 "node" value.
-	 * <p>Empty list elements before the first "forwarded-element" are
-	 * skipped, and parameters with an empty value are ignored.
 	 */
 	private static Map<String, String> parseFirstElement(String header) {
 		Map<String, String> pairs = new LinkedHashMap<>(4);

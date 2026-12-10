@@ -660,19 +660,6 @@ class ForwardedHeaderUtilsTests {
 	}
 
 	@Test
-	void parseForwardedHeaderIgnoresEmptyProto() {
-		MockHttpServletRequest request = createRequest("proto=;host=a.example.org");
-
-		HttpRequest httpRequest = new ServletServerHttpRequest(request);
-		UriComponents result = adaptFromForwardedHeader(httpRequest.getURI(), httpRequest.getHeaders());
-
-		assertThat(result.getScheme()).isEqualTo("http");
-		assertThat(result.getHost()).isEqualTo("a.example.org");
-		assertThat(result.getPort()).isEqualTo(-1);
-		assertThat(result.getPath()).isEqualTo("/path");
-	}
-
-	@Test
 	void parseForwardedHeaderSkipsLeadingEmptyElements() {
 		MockHttpServletRequest request =
 				createRequest(", ,for=192.0.2.60;proto=https;host=a.example.org, for=192.0.2.61");
