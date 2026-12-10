@@ -41,8 +41,14 @@ import org.springframework.util.ClassUtils;
  * SessionFactory setup through the "hibernate.current_session_context_class"
  * property, with the fully qualified name of this class as value.
  *
+ * <p>Note: This class is for use with {@link LocalSessionFactoryBean} which exposes
+ * the underlying SessionFactory as-is, not with a JPA setup which uses a proxied
+ * {@link jakarta.persistence.EntityManagerFactory}.
+ *
  * @author Juergen Hoeller
  * @since 7.0
+ * @see LocalSessionFactoryBean
+ * @see HibernateTransactionManager
  */
 @SuppressWarnings("serial")
 public class SpringSessionContext implements CurrentSessionContext {

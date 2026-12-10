@@ -15,12 +15,6 @@
 				<property name="generateDdl" value="true"/>
 			</bean>
 		</property>
-		<property name="jpaPropertyMap">
-			<props>
-				<prop key="hibernate.current_session_context_class">org.springframework.orm.jpa.hibernate.SpringSessionContext</prop>
-				<prop key="hibernate.cache.provider_class">org.hibernate.cache.HashtableCacheProvider</prop>
-			</props>
-		</property>
 		<property name="bootstrapExecutor">
 			<bean class="org.springframework.core.task.SimpleAsyncTaskExecutor"/>
 		</property>
