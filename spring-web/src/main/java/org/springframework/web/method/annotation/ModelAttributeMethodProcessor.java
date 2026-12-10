@@ -18,7 +18,6 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.ResolvableType;
-import org.springframework.http.HttpStatus;
 import org.springframework.util.Assert;
 import org.springframework.util.ObjectUtils;
 import org.springframework.validation.BindException;
@@ -27,6 +26,7 @@ import org.springframework.validation.Errors;
 import org.springframework.validation.SmartValidator;
 import org.springframework.validation.annotation.ValidationAnnotationUtils;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -35,7 +35,6 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.HandlerMethodReturnValueHandler;
 import org.springframework.web.method.support.ModelAndViewContainer;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Resolve {@code @ModelAttribute} annotated method arguments and handle
@@ -177,9 +176,11 @@ public class ModelAttributeMethodProcessor implements HandlerMethodArgumentResol
 		return attribute;
 	}
 
-	private static ResponseStatusException nestingDepthExceeded(Exception cause) {
-		return new ResponseStatusException(HttpStatus.BAD_REQUEST,
-				"Nesting depth of request parameter exceeds the maximum", cause);
+	private static ServletRequestBindingException nestingDepthExceeded(Exception cause) {
+		String message = "Nesting depth of request parameter exceeds the maximum";
+		ServletRequestBindingException ex = new ServletRequestBindingException(message, cause);
+		ex.getBody().setDetail(message);
+		return ex;
 	}
 
 	private static @Nullable Object wrapAsOptionalIfNecessary(MethodParameter parameter, @Nullable Object target) {

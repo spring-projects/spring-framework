@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.ConversionNotSupportedException;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.beans.testfixture.beans.TestBean;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.core.MethodParameter;
@@ -30,6 +31,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.HttpMessageNotWritableException;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.MapBindingResult;
 import org.springframework.validation.method.MethodValidationException;
@@ -447,6 +449,33 @@ class ResponseEntityExceptionHandlerTests {
 		assertThat(this.servletResponse.getHeader("someHeader")).isEqualTo("someHeaderValue");
 	}
 
+	@Test  // gh-37844
+	void nestingDepthExceededForModelAttributeWithinDispatcherServlet() throws Exception {
+		StaticWebApplicationContext ctx = new StaticWebApplicationContext();
+		ctx.registerSingleton("controller", ModelAttributeController.class);
+		ctx.registerSingleton("exceptionHandler", DefaultExceptionHandler.class);
+		// Support for rendering a ProblemDetail as JSON
+		ctx.registerBean("exceptionResolver", ExceptionHandlerExceptionResolver.class, () -> {
+			ExceptionHandlerExceptionResolver resolver = new ExceptionHandlerExceptionResolver();
+			resolver.setMessageConverters(List.of(new JacksonJsonHttpMessageConverter()));
+			return resolver;
+		});
+		ctx.refresh();
+
+		// The nesting depth of 6 exceeds the default maximum of 5 for web data binding.
+		this.servletRequest.addParameter("spouse.spouse.spouse.spouse.spouse.spouse.name", "test");
+
+		DispatcherServlet servlet = new DispatcherServlet(ctx);
+		servlet.init(new MockServletConfig());
+		servlet.service(this.servletRequest, this.servletResponse);
+
+		assertThat(this.servletResponse.getStatus()).isEqualTo(400);
+		assertThat(this.servletResponse.getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+		assertThat(this.servletResponse.getContentAsString())
+				.contains("\"status\":400")
+				.contains("\"detail\":\"Nesting depth of request parameter exceeds the maximum\"");
+	}
+
 	@Test
 	void controllerAdviceWithNestedExceptionWithinDispatcherServlet() throws Exception {
 		StaticWebApplicationContext ctx = new StaticWebApplicationContext();
@@ -504,6 +533,20 @@ class ResponseEntityExceptionHandlerTests {
 		public void handleRequest() {
 			throw new IllegalStateException(new ServletRequestBindingException("message"));
 		}
+	}
+
+
+	@Controller
+	private static class ModelAttributeController {
+
+		@RequestMapping("/")
+		public void handleRequest(TestBean testBean) {
+		}
+	}
+
+
+	@ControllerAdvice
+	private static class DefaultExceptionHandler extends ResponseEntityExceptionHandler {
 	}
 
 

@@ -14,14 +14,18 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.beans.BeanInstantiationException;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.beans.testfixture.beans.TestBean;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.SynthesizingMethodParameter;
 import org.springframework.format.support.DefaultFormattingConversionService;
+import org.springframework.http.HttpStatus;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.Errors;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.SessionAttributes;
@@ -47,6 +51,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Test fixture with {@link ModelAttributeMethodProcessor}.
@@ -292,6 +297,54 @@ class ModelAttributeMethodProcessorTests {
 		assertThat(((TestBeanWithConstructorArgs) resolved).file).isNull();
 	}
 
+	@Test  // gh-37844
+	void resolveArgumentWithNestingDepthExceededForPropertyBinding() throws Exception {
+		MockHttpServletRequest mockRequest = new MockHttpServletRequest();
+		// The nesting depth of 6 exceeds the default maximum of 5 for web data binding.
+		mockRequest.addParameter("spouse.spouse.spouse.spouse.spouse.spouse.name", "test");
+		ServletWebRequest requestWithParam = new ServletWebRequest(mockRequest);
+
+		WebDataBinderFactory factory = mock();
+		when(factory.createBinder(any(), any(), eq("testBean"), any())).thenAnswer(invocation -> {
+			WebRequestDataBinder binder = new WebRequestDataBinder(invocation.getArgument(1));
+			binder.setTargetType(ResolvableType.forMethodParameter(this.paramModelAttr));
+			return binder;
+		});
+
+		assertThatExceptionOfType(ServletRequestBindingException.class)
+				.isThrownBy(() -> this.processor.resolveArgument(
+						this.paramModelAttr, this.container, requestWithParam, factory))
+				.withMessage("Nesting depth of request parameter exceeds the maximum")
+				.withCauseExactlyInstanceOf(PropertyPathDepthExceededException.class)
+				.returns(HttpStatus.BAD_REQUEST, ServletRequestBindingException::getStatusCode)
+				.returns("Nesting depth of request parameter exceeds the maximum", ex -> ex.getBody().getDetail());
+	}
+
+	@Test  // gh-37844
+	void resolveArgumentWithNestingDepthExceededForConstructorBinding() throws Exception {
+		Method method = ModelAttributeHandler.class.getDeclaredMethod("node", Node.class);
+		MethodParameter parameter = new SynthesizingMethodParameter(method, 0);
+
+		MockHttpServletRequest mockRequest = new MockHttpServletRequest();
+		mockRequest.addParameter("next.value", "test");
+		ServletWebRequest requestWithParam = new ServletWebRequest(mockRequest);
+
+		WebDataBinderFactory factory = mock();
+		when(factory.createBinder(any(), any(), eq("node"), any())).thenAnswer(invocation -> {
+			WebRequestDataBinder binder = new WebRequestDataBinder(invocation.getArgument(1));
+			binder.setTargetType(ResolvableType.forMethodParameter(parameter));
+			binder.setMaxNestedConstructorDepth(0);
+			return binder;
+		});
+
+		assertThatExceptionOfType(ServletRequestBindingException.class)
+				.isThrownBy(() -> this.processor.resolveArgument(parameter, this.container, requestWithParam, factory))
+				.withMessage("Nesting depth of request parameter exceeds the maximum")
+				.withCauseExactlyInstanceOf(BeanInstantiationException.class)
+				.returns(HttpStatus.BAD_REQUEST, ServletRequestBindingException::getStatusCode)
+				.returns("Nesting depth of request parameter exceeds the maximum", ex -> ex.getBody().getDetail());
+	}
+
 	private void testGetAttributeFromModel(String expectedAttrName, MethodParameter param) throws Exception {
 		Object target = new TestBean();
 		this.container.addAttribute(expectedAttrName, target);
@@ -360,6 +413,14 @@ class ModelAttributeMethodProcessorTests {
 				TestBean notAnnotatedAttr,
 				TestBeanWithConstructorArgs beanWithConstructorArgs) {
 		}
+
+		@SuppressWarnings("unused")
+		public void node(Node node) {
+		}
+	}
+
+
+	record Node(@Nullable Node next, @Nullable String value) {
 	}
 
 
