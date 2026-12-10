@@ -67,6 +67,7 @@ class ConcurrencyLimitTests {
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 		assertThat(target.current).hasValue(0);
+		assertThat(target.counter).hasValue(10);
 	}
 
 	@Test
@@ -131,11 +132,12 @@ class ConcurrencyLimitTests {
 			futures.add(CompletableFuture.runAsync(proxy::unboundedConcurrency));
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-		assertThat(target.current).hasValue(10);
+		assertThat(target.current).hasValue(0);
+		assertThat(target.counter).hasValue(10);
 	}
 
 	@Test
-	void withPostProcessorForMethodWithRejection() throws Exception{
+	void withPostProcessorForMethodWithRejection() throws Exception {
 		if (ForkJoinPool.getCommonPoolParallelism() < 4) {
 			return;  // not enough concurrency possible
 		}
@@ -147,7 +149,7 @@ class ConcurrencyLimitTests {
 		for (int i = 0; i < 2; i++) {
 			futures.add(CompletableFuture.runAsync(proxy::rejectingOperation));
 		}
-		Thread.sleep(10);
+		Thread.sleep(50);
 		for (int i = 2; i < 4; i++) {
 			futures.add(CompletableFuture.runAsync(() ->
 					assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::rejectingOperation)
@@ -155,7 +157,8 @@ class ConcurrencyLimitTests {
 							.extracting(InvocationRejectedException::getTarget).isSameAs(proxy)));
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-		assertThat(target.current).hasValue(2);
+		assertThat(target.current).hasValue(0);
+		assertThat(target.counter).hasValue(2);
 	}
 
 	@Test
@@ -189,7 +192,7 @@ class ConcurrencyLimitTests {
 		List<CompletableFuture<?>> futures = new ArrayList<>(30);
 		futures.add(CompletableFuture.runAsync(proxy::concurrentOperation));
 		futures.add(CompletableFuture.runAsync(proxy::otherOperation));
-		Thread.sleep(10);
+		Thread.sleep(50);
 		futures.add(CompletableFuture.runAsync(() ->
 				assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::concurrentOperation)
 						.withMessageContaining(AnnotatedClassBeanWithRejection.class.getName())
@@ -297,6 +300,8 @@ class ConcurrencyLimitTests {
 
 		final AtomicInteger current = new AtomicInteger();
 
+		final AtomicInteger counter = new AtomicInteger();
+
 		@ConcurrencyLimit(2)
 		public void concurrentOperation() {
 			if (current.incrementAndGet() > 2) {
@@ -309,6 +314,7 @@ class ConcurrencyLimitTests {
 				throw new IllegalStateException(ex);
 			}
 			current.decrementAndGet();
+			counter.incrementAndGet();
 		}
 
 		@ConcurrencyLimit(limit = -1)
@@ -320,17 +326,23 @@ class ConcurrencyLimitTests {
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);
 			}
+			current.decrementAndGet();
+			counter.incrementAndGet();
 		}
 
 		@ConcurrencyLimit(limit = 2, policy = REJECT)
 		public void rejectingOperation() {
-			current.incrementAndGet();
+			if (current.incrementAndGet() > 2) {
+				throw new IllegalStateException();
+			}
 			try {
 				Thread.sleep(100);
 			}
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);
 			}
+			current.decrementAndGet();
+			counter.incrementAndGet();
 		}
 	}
 
