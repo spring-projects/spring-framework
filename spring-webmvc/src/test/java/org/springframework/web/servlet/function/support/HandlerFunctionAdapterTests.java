@@ -8,14 +8,20 @@ package org.springframework.web.servlet.function.support;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import reactor.core.publisher.Sinks;
 
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.ResourceHttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.context.request.async.StandardServletAsyncWebRequest;
@@ -56,6 +62,45 @@ class HandlerFunctionAdapterTests {
 				ServerRequest.create(this.servletRequest, List.of(new StringHttpMessageConverter())));
 	}
 
+
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void futureErrorDispatchesErrorHandlerFailure(boolean asyncResponse) throws Exception {
+		this.servletRequest.setAsyncSupported(true);
+		CompletableFuture<ServerResponse> future = new CompletableFuture<>();
+		IllegalStateException failure = new IllegalStateException("error handler failed");
+		HandlerFunction<ServerResponse> handler = HandlerFilterFunction.<ServerResponse>ofErrorHandler(
+						IllegalArgumentException.class::isInstance, (error, request) -> {
+							throw failure;
+						})
+				.apply(request -> asyncResponse ? ServerResponse.async(future) : ServerResponse.ok().body(future));
+
+		this.adapter.handle(this.servletRequest, this.servletResponse, handler);
+		future.completeExceptionally(new CompletionException(new IllegalArgumentException()));
+		MockAsyncContext asyncContext = (MockAsyncContext) this.servletRequest.getAsyncContext();
+		assertThat(asyncContext.getDispatchedPath()).isEqualTo("/");
+		assertThatThrownBy(() -> this.adapter.handle(this.servletRequest, this.servletResponse, handler))
+				.isSameAs(failure);
+	}
+
+	@Test
+	void futureBodyDispatchesWriteFailure() throws Exception {
+		this.servletRequest.setAsyncSupported(true);
+		this.servletRequest.setAttribute(RouterFunctions.REQUEST_ATTRIBUTE,
+				ServerRequest.create(this.servletRequest, List.of(new ResourceHttpMessageConverter())));
+		CompletableFuture<InputStreamResource> future = new CompletableFuture<>();
+		IllegalStateException failure = new IllegalStateException("cannot open resource");
+		HandlerFunction<ServerResponse> handler = request -> ServerResponse.ok().body(future);
+
+		this.adapter.handle(this.servletRequest, this.servletResponse, handler);
+		future.complete(new InputStreamResource(() -> {
+			throw failure;
+		}));
+		MockAsyncContext asyncContext = (MockAsyncContext) this.servletRequest.getAsyncContext();
+		assertThat(asyncContext.getDispatchedPath()).isEqualTo("/");
+		assertThatThrownBy(() -> this.adapter.handle(this.servletRequest, this.servletResponse, handler))
+				.isSameAs(failure);
+	}
 
 	@Test
 	void publisherErrorRendersFallbackViewOnDispatch() throws Exception {

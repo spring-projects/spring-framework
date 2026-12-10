@@ -375,7 +375,14 @@ final class DefaultEntityResponseBuilder<T> implements EntityResponse.Builder<T>
 					if (ex instanceof CompletionException && ex.getCause() != null) {
 						ex = ex.getCause();
 					}
-					ServerResponse errorResponse = errorResponse(ex, request);
+					ServerResponse errorResponse;
+					try {
+						errorResponse = errorResponse(ex, request);
+					}
+					catch (Throwable handlerFailure) {
+						result.setErrorResult(handlerFailure);
+						return;
+					}
 					if (errorResponse != null) {
 						result.setResult(errorResponse);
 					}
@@ -386,11 +393,12 @@ final class DefaultEntityResponseBuilder<T> implements EntityResponse.Builder<T>
 				else {
 					try {
 						tryWriteEntityWithMessageConverters(value, request, response, context);
-						result.setResult(null);
 					}
-					catch (ServletException | IOException writeException) {
+					catch (Throwable writeException) {
 						result.setErrorResult(writeException);
+						return;
 					}
+					result.setResult(null);
 				}
 			});
 			return result;
