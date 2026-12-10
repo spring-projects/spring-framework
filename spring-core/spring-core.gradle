@@ -14,8 +14,8 @@ multiRelease {
 	releaseVersions 21, 24
 }
 
-def javapoetVersion = "0.10.0"
-def objenesisVersion = "3.5"
+def javapoetVersion = libs.versions.javapoet.get()
+def objenesisVersion = libs.versions.objenesis.get()
 
 configurations {
 	java21Api.extendsFrom(api)
