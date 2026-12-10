@@ -314,6 +314,8 @@ public class DataBinder implements PropertyEditorRegistry, TypeConverter {
 	 * of 2, since the {@code address} and {@code country} properties must be
 	 * traversed in order to reach the {@code name} property.
 	 * <p>Default is {@link ConfigurablePropertyAccessor#DEFAULT_MAX_NESTED_PATH_DEPTH}.
+	 * Note, however, that subclasses may apply a lower default for specific
+	 * purposes, for example {@code WebDataBinder} for web data binding.
 	 * <p>Applies to the names of the property values supplied for setter and
 	 * field injection via {@link #bind(PropertyValues)}. As of 7.1.1,
 	 * constructor binding via {@link #construct} is subject to the
