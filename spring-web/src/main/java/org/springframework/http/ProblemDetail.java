@@ -292,4 +292,18 @@ public class ProblemDetail implements Serializable {
 		return problemDetail;
 	}
 
+	/**
+	 * Create a {@code ProblemDetail} instance with the type, title, and status
+	 * of the given {@link ProblemType}.
+	 * @param problemType the problem type to use
+	 * @since 7.2
+	 */
+	public static ProblemDetail forType(ProblemType problemType) {
+		Assert.notNull(problemType, "ProblemType is required");
+		ProblemDetail problemDetail = forStatus(problemType.getStatusCode());
+		problemDetail.setTitle(problemType.getTitle());
+		problemDetail.setType(problemType.getType());
+		return problemDetail;
+	}
+
 }
