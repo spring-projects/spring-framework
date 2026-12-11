@@ -630,6 +630,9 @@ public class DefaultLifecycleProcessor implements LifecycleProcessor, BeanFactor
 							.get(concurrentStartup, TimeUnit.MILLISECONDS);
 				}
 				catch (Exception ex) {
+					if (ex instanceof InterruptedException) {
+						Thread.currentThread().interrupt();
+					}
 					if (ex instanceof ExecutionException exEx) {
 						Throwable cause = exEx.getCause();
 						if (cause instanceof ApplicationContextException acEx) {

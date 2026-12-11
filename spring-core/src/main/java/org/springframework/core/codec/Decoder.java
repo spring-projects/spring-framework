@@ -94,6 +94,7 @@ public interface Decoder<T> {
 					new DecodingException("Failed to decode: " + (cause != null ? cause.getMessage() : ex), cause));
 		}
 		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
 			throw new DecodingException("Interrupted during decode", ex);
 		}
 	}

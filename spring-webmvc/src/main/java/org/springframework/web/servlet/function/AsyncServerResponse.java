@@ -83,7 +83,11 @@ public interface AsyncServerResponse extends ServerResponse {
 				ServerResponse completedResponse = futureResponse.get();
 				return new CompletedAsyncServerResponse(completedResponse);
 			}
-			catch (InterruptedException | ExecutionException ignored) {
+			catch (InterruptedException ex) {
+				Thread.currentThread().interrupt();
+				// fall through to use DefaultAsyncServerResponse
+			}
+			catch (ExecutionException ex) {
 				// fall through to use DefaultAsyncServerResponse
 			}
 		}
