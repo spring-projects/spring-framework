@@ -5,6 +5,7 @@
 
 package org.springframework.web;
 
+import java.net.URI;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -21,8 +22,10 @@ import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ProblemType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
@@ -58,6 +61,7 @@ import static org.mockito.Mockito.when;
  * {@link ErrorResponse} hierarchy.
  *
  * @author Rossen Stoyanchev
+ * @author Sukhrob Tokhirov
  */
 class ErrorResponseExceptionTests {
 
@@ -435,6 +439,55 @@ class ErrorResponseExceptionTests {
 		}
 	}
 
+	@Test
+	void errorResponseExceptionWithProblemType() {
+		ErrorResponseException ex = new ErrorResponseException(OrderProblem.NOT_FOUND);
+
+		assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+		assertThat(ex.getBody().getType()).isEqualTo(OrderProblem.NOT_FOUND.getType());
+		assertThat(ex.getBody().getTitle()).isEqualTo("Order not found");
+		assertThat(ex.getBody().getStatus()).isEqualTo(404);
+		assertThat(ex.getMessage()).contains("order-not-found");
+		assertThat(ex.getCause()).isNull();
+		assertDetail(ex, null);
+		assertDetailMessageCode(ex, null, null);
+	}
+
+	@Test
+	void errorResponseExceptionWithProblemTypeAndCause() {
+		IllegalStateException cause = new IllegalStateException("No such order");
+		ErrorResponseException ex = new ErrorResponseException(OrderProblem.NOT_FOUND, cause);
+
+		assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+		assertThat(ex.getBody().getType()).isEqualTo(OrderProblem.NOT_FOUND.getType());
+		assertThat(ex.getCause()).isSameAs(cause);
+	}
+
+	@Test
+	void errorResponseExceptionWithProblemTypeKeepsValuesWithoutMessages() {
+		ErrorResponseException ex = new ErrorResponseException(OrderProblem.NOT_FOUND);
+
+		ProblemDetail problemDetail = ex.updateAndGetBody(new StaticMessageSource(), Locale.UK);
+
+		assertThat(problemDetail.getType()).isEqualTo(OrderProblem.NOT_FOUND.getType());
+		assertThat(problemDetail.getTitle()).isEqualTo("Order not found");
+	}
+
+	@Test
+	void errorResponseExceptionWithProblemTypeAndMessageSource() {
+		StaticMessageSource messageSource = new StaticMessageSource();
+		messageSource.addMessage(ErrorResponse.getDefaultTypeMessageCode(ErrorResponseException.class),
+				Locale.UK, "https://example.org/problems/generic");
+		messageSource.addMessage(ErrorResponse.getDefaultTitleMessageCode(ErrorResponseException.class),
+				Locale.UK, "Generic title");
+
+		ErrorResponseException ex = new ErrorResponseException(OrderProblem.NOT_FOUND);
+		ProblemDetail problemDetail = ex.updateAndGetBody(messageSource, Locale.UK);
+
+		assertThat(problemDetail.getType()).isEqualTo(URI.create("https://example.org/problems/generic"));
+		assertThat(problemDetail.getTitle()).isEqualTo("Generic title");
+	}
+
 	private void assertStatus(ErrorResponse ex, HttpStatus status) {
 		ProblemDetail body = ex.getBody();
 		assertThat(ex.getStatusCode()).isEqualTo(status);
@@ -514,6 +567,28 @@ class ErrorResponseExceptionTests {
 
 			assertThat(BindErrorUtils.resolve(errors, this.messageSource, Locale.UK)).hasSize(4)
 					.containsValues("Bean A message", "Bean B message", "name is required", "age is below minimum");
+		}
+	}
+
+
+	private enum OrderProblem implements ProblemType {
+
+		NOT_FOUND;
+
+
+		@Override
+		public URI getType() {
+			return URI.create("https://example.org/problems/order-not-found");
+		}
+
+		@Override
+		public HttpStatusCode getStatusCode() {
+			return HttpStatus.NOT_FOUND;
+		}
+
+		@Override
+		public String getTitle() {
+			return "Order not found";
 		}
 	}
 

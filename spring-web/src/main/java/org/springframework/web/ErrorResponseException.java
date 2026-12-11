@@ -13,6 +13,7 @@ import org.springframework.core.NestedRuntimeException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ProblemType;
 
 /**
  * {@link RuntimeException} that implements {@link ErrorResponse} to expose
@@ -53,6 +54,22 @@ public class ErrorResponseException extends NestedRuntimeException implements Er
 	 */
 	public ErrorResponseException(HttpStatusCode status, @Nullable Throwable cause) {
 		this(status, ProblemDetail.forStatus(status), cause);
+	}
+
+	/**
+	 * Constructor with a {@link ProblemType}.
+	 * @since 7.2
+	 */
+	public ErrorResponseException(ProblemType problemType) {
+		this(problemType, null);
+	}
+
+	/**
+	 * Constructor with a {@link ProblemType} and an optional cause.
+	 * @since 7.2
+	 */
+	public ErrorResponseException(ProblemType problemType, @Nullable Throwable cause) {
+		this(problemType.getStatusCode(), ProblemDetail.forType(problemType), cause);
 	}
 
 	/**

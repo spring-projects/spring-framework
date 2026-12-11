@@ -16,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ProblemType;
 
 /**
  * Representation of a complete RFC 9457 error response including status,
@@ -209,6 +210,12 @@ public interface ErrorResponse {
 	 */
 	static Builder builder(Throwable ex, ProblemDetail problemDetail) {
 		return new DefaultErrorResponseBuilder(ex, problemDetail);
+	}
+
+	static Builder builder(Throwable ex, ProblemType problemType, String detail) {
+		ProblemDetail problemDetail = ProblemDetail.forType(problemType);
+		problemDetail.setDetail(detail);
+		return builder(ex, problemDetail);
 	}
 
 
