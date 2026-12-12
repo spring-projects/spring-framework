@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.datasource;
@@ -24,6 +13,7 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,6 +37,8 @@ class TransactionExecutionListenerIntegrationTests {
 
 	private final List<Connection> connections = new ArrayList<>();
 
+	private final List<TransactionExecution> failedTransactions = new ArrayList<>();
+
 	private final DelegatingDataSource dataSource = new DelegatingDataSource(this.database) {
 		@Override
 		public Connection getConnection() throws SQLException {
@@ -65,11 +57,12 @@ class TransactionExecutionListenerIntegrationTests {
 
 	@BeforeEach
 	void createTable() {
+		this.transaction.setName("outer");
 		this.jdbc.execute("create table entries (id integer)");
 	}
 
 	@AfterEach
-	void verifyCleanup() throws SQLException {
+	void verifyListenerFailureAndCleanup() throws SQLException {
 		try {
 			assertThat(TransactionSynchronizationManager.getResourceMap()).isEmpty();
 			assertThat(TransactionSynchronizationManager.isSynchronizationActive()).isFalse();
@@ -77,6 +70,8 @@ class TransactionExecutionListenerIntegrationTests {
 			for (Connection connection : this.connections) {
 				assertThat(connection.isClosed()).isTrue();
 			}
+			assertThat(this.failedTransactions).singleElement().satisfies(transaction ->
+					assertThat(transaction.isCompleted()).isTrue());
 		}
 		finally {
 			TransactionSynchronizationManager.unbindResourceIfPossible(this.dataSource);
@@ -94,7 +89,7 @@ class TransactionExecutionListenerIntegrationTests {
 	@ParameterizedTest
 	@ValueSource(strings = {"beforeBegin", "afterBegin", "beforeCommit", "afterCommit"})
 	void commitWithFailingListener(String callback) {
-		this.manager.addListener(failingListener(callback, false));
+		failOn(this.transaction, callback);
 
 		this.transaction.executeWithoutResult(status -> this.jdbc.update("insert into entries values (1)"));
 
@@ -104,7 +99,7 @@ class TransactionExecutionListenerIntegrationTests {
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
 	void rollbackWithFailingListenerDoesNotCommitChanges(boolean rollbackOnly) {
-		this.manager.addListener(failingListener("beforeRollback", false));
+		failOn(this.transaction, "beforeRollback");
 		RuntimeException businessFailure = new IllegalStateException("Business failure");
 
 		if (rollbackOnly) {
@@ -126,8 +121,8 @@ class TransactionExecutionListenerIntegrationTests {
 	@ParameterizedTest
 	@ValueSource(strings = {"beforeBegin", "afterBegin", "beforeRollback", "afterRollback"})
 	void nestedRollbackWithFailingListenerPreservesOuterTransaction(String callback) {
-		this.manager.addListener(failingListener(callback, true));
 		TransactionTemplate nested = nestedTransaction(TransactionDefinition.PROPAGATION_NESTED);
+		failOn(nested, callback);
 		RuntimeException businessFailure = new IllegalStateException("Business failure");
 
 		this.transaction.executeWithoutResult(outer -> {
@@ -148,8 +143,8 @@ class TransactionExecutionListenerIntegrationTests {
 	@ParameterizedTest
 	@ValueSource(strings = {"beforeCommit", "afterCommit"})
 	void nestedCommitWithFailingListenerPreservesOuterTransaction(String callback) {
-		this.manager.addListener(failingListener(callback, true));
 		TransactionTemplate nested = nestedTransaction(TransactionDefinition.PROPAGATION_NESTED);
+		failOn(nested, callback);
 
 		this.transaction.executeWithoutResult(outer -> {
 			this.jdbc.update("insert into entries values (1)");
@@ -160,10 +155,13 @@ class TransactionExecutionListenerIntegrationTests {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {"beforeBegin", "afterBegin", "beforeCommit", "afterCommit"})
-	void requiresNewWithFailingListenerRestoresOuterTransaction(String callback) {
-		this.manager.addListener(failingListener(callback, true));
+	@CsvSource({
+		"beforeBegin, false", "afterBegin, false", "beforeCommit, false", "afterCommit, false",
+		"beforeBegin, true", "afterBegin, true", "beforeCommit, true", "afterCommit, true"
+	})
+	void requiresNewCommitsIndependentlyDespiteListenerFailure(String callback, boolean rollbackOuter) {
 		TransactionTemplate inner = nestedTransaction(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+		failOn(inner, callback);
 
 		this.transaction.executeWithoutResult(outer -> {
 			Object resource = TransactionSynchronizationManager.getResource(this.dataSource);
@@ -175,9 +173,14 @@ class TransactionExecutionListenerIntegrationTests {
 			assertThat(TransactionSynchronizationManager.getResource(this.dataSource)).isSameAs(resource);
 			assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
 			this.jdbc.update("insert into entries values (3)");
+			assertThat(outer.isRollbackOnly()).isFalse();
+			if (rollbackOuter) {
+				outer.setRollbackOnly();
+			}
 		});
 
-		assertThat(this.jdbc.queryForList("select id from entries order by id", Integer.class)).containsExactly(1, 2, 3);
+		assertThat(this.jdbc.queryForList("select id from entries order by id", Integer.class))
+				.isEqualTo(rollbackOuter ? List.of(2) : List.of(1, 2, 3));
 	}
 
 	private TransactionTemplate nestedTransaction(int propagation) {
@@ -187,16 +190,17 @@ class TransactionExecutionListenerIntegrationTests {
 		return nested;
 	}
 
-	private static TransactionExecutionListener failingListener(String callback, boolean innerOnly) {
-		return mock(TransactionExecutionListener.class, invocation -> {
+	private void failOn(TransactionTemplate target, String callback) {
+		this.manager.addListener(mock(TransactionExecutionListener.class, invocation -> {
 			if (invocation.getMethod().getName().equals(callback)) {
 				TransactionExecution transaction = invocation.getArgument(0);
-				if (!innerOnly || "inner".equals(transaction.getTransactionName())) {
+				if (transaction.getTransactionName().equals(target.getName())) {
+					this.failedTransactions.add(transaction);
 					throw new IllegalStateException("Listener failure");
 				}
 			}
 			return null;
-		});
+		}));
 	}
 
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.transaction.reactive;
@@ -44,15 +33,18 @@ import static org.mockito.Mockito.verify;
 
 class ReactiveTransactionExecutionListenerTests {
 
+	private final List<Invocation> invocations = new ArrayList<>();
+
+
 	@ParameterizedTest
 	@MethodSource("listenerFailures")
-	void listenerFailureDoesNotAffectTransaction(Callback callback, Throwable listenerFailure) {
+	void listenerFailureDoesNotAffectTransaction(String callback, Throwable listenerFailure) {
 		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(false, true);
 		tm.logger = mock();
-		List<Invocation> invocations = addListeners(tm, callback, listenerFailure);
-		boolean rollback = (callback == Callback.BEFORE_ROLLBACK || callback == Callback.AFTER_ROLLBACK);
+		addListeners(tm, callback, listenerFailure);
+		boolean rollback = callback.endsWith("Rollback");
 
-		tm.getReactiveTransaction(new DefaultTransactionDefinition())
+		tm.getReactiveTransaction(null)
 				.flatMap(transaction -> rollback ? tm.rollback(transaction) : tm.commit(transaction))
 				.contextWrite(TransactionContextManager.createTransactionContext())
 				.as(StepVerifier::create)
@@ -62,12 +54,11 @@ class ReactiveTransactionExecutionListenerTests {
 		assertThat(tm.commit).isEqualTo(!rollback);
 		assertThat(tm.rollback).isEqualTo(rollback);
 		assertThat(tm.cleanup).isTrue();
-		assertThat(invocations.get(0).transaction().isCompleted()).isTrue();
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN,
-				rollback ? Callback.BEFORE_ROLLBACK : Callback.BEFORE_COMMIT,
-				rollback ? Callback.AFTER_ROLLBACK : Callback.AFTER_COMMIT);
-		assertThat(invocations).extracting(Invocation::failure).containsOnlyNulls();
-		verify(tm.logger).error("TransactionExecutionListener." + callback.methodName + " threw exception", listenerFailure);
+		assertThat(this.invocations.get(0).transaction().isCompleted()).isTrue();
+		assertCallbacks(null, "beforeBegin", "afterBegin",
+				rollback ? "beforeRollback" : "beforeCommit",
+				rollback ? "afterRollback" : "afterCommit");
+		verify(tm.logger).error("TransactionExecutionListener." + callback + " threw exception", listenerFailure);
 	}
 
 	@ParameterizedTest
@@ -82,9 +73,9 @@ class ReactiveTransactionExecutionListenerTests {
 				return Mono.error(beginFailure);
 			}
 		};
-		List<Invocation> invocations = addListeners(tm, Callback.AFTER_BEGIN, listenerFailure);
+		addListeners(tm, "afterBegin", listenerFailure);
 
-		tm.getReactiveTransaction(new DefaultTransactionDefinition())
+		tm.getReactiveTransaction(null)
 				.contextWrite(TransactionContextManager.createTransactionContext())
 				.as(StepVerifier::create)
 				.verifyErrorSatisfies(ex -> assertThat(ex).isSameAs(beginFailure));
@@ -93,39 +84,32 @@ class ReactiveTransactionExecutionListenerTests {
 		assertThat(tm.commit).isFalse();
 		assertThat(tm.rollback).isFalse();
 		assertThat(tm.cleanup).isFalse();
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN);
-		assertCallbackFailure(invocations, Callback.AFTER_BEGIN, beginFailure);
+		assertCallbacks(beginFailure, "beforeBegin", "afterBegin");
 	}
 
 	@ParameterizedTest
 	@MethodSource("callbackExceptions")
 	void commitFailureIsNotReplacedByListenerFailure(Throwable listenerFailure) {
 		TransactionSystemException commitFailure = new TransactionSystemException("commit failed");
-		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(false, message -> commitFailure, null);
-		List<Invocation> invocations = addListeners(tm, Callback.AFTER_COMMIT, listenerFailure);
+		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(
+				false, message -> commitFailure, null);
+		addListeners(tm, "afterCommit", listenerFailure);
 
-		tm.getReactiveTransaction(new DefaultTransactionDefinition()).flatMap(tm::commit)
-				.contextWrite(TransactionContextManager.createTransactionContext())
-				.as(StepVerifier::create)
-				.verifyErrorSatisfies(ex -> assertThat(ex).isSameAs(commitFailure));
+		verifyCommitFailure(tm, commitFailure);
 
-		assertThat(tm.commit).isTrue();
 		assertThat(tm.rollback).isFalse();
-		assertThat(tm.cleanup).isTrue();
-		assertThat(invocations.get(0).transaction().isCompleted()).isTrue();
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN,
-				Callback.BEFORE_COMMIT, Callback.AFTER_COMMIT);
-		assertCallbackFailure(invocations, Callback.AFTER_COMMIT, commitFailure);
+		assertCallbacks(commitFailure, "beforeBegin", "afterBegin", "beforeCommit", "afterCommit");
 	}
 
 	@ParameterizedTest
 	@MethodSource("callbackExceptions")
 	void rollbackFailureIsNotReplacedByListenerFailure(Throwable listenerFailure) {
 		TransactionSystemException rollbackFailure = new TransactionSystemException("rollback failed");
-		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(false, null, message -> rollbackFailure);
-		List<Invocation> invocations = addListeners(tm, Callback.AFTER_ROLLBACK, listenerFailure);
+		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(
+				false, null, message -> rollbackFailure);
+		addListeners(tm, "afterRollback", listenerFailure);
 
-		tm.getReactiveTransaction(new DefaultTransactionDefinition()).flatMap(tm::rollback)
+		tm.getReactiveTransaction(null).flatMap(tm::rollback)
 				.contextWrite(TransactionContextManager.createTransactionContext())
 				.as(StepVerifier::create)
 				.verifyErrorSatisfies(ex -> assertThat(ex).isSameAs(rollbackFailure));
@@ -133,10 +117,8 @@ class ReactiveTransactionExecutionListenerTests {
 		assertThat(tm.commit).isFalse();
 		assertThat(tm.rollback).isTrue();
 		assertThat(tm.cleanup).isTrue();
-		assertThat(invocations.get(0).transaction().isCompleted()).isTrue();
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN,
-				Callback.BEFORE_ROLLBACK, Callback.AFTER_ROLLBACK);
-		assertCallbackFailure(invocations, Callback.AFTER_ROLLBACK, rollbackFailure);
+		assertThat(this.invocations.get(0).transaction().isCompleted()).isTrue();
+		assertCallbacks(rollbackFailure, "beforeBegin", "afterBegin", "beforeRollback", "afterRollback");
 	}
 
 	@ParameterizedTest
@@ -144,39 +126,26 @@ class ReactiveTransactionExecutionListenerTests {
 	void unexpectedRollbackIsNotReplacedByListenerFailure(Throwable listenerFailure) {
 		UnexpectedRollbackException failure = new UnexpectedRollbackException("commit rolled back");
 		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(false, message -> failure, null);
-		List<Invocation> invocations = addListeners(tm, Callback.AFTER_ROLLBACK, listenerFailure);
+		addListeners(tm, "afterRollback", listenerFailure);
 
-		tm.getReactiveTransaction(new DefaultTransactionDefinition()).flatMap(tm::commit)
-				.contextWrite(TransactionContextManager.createTransactionContext())
-				.as(StepVerifier::create)
-				.verifyErrorSatisfies(ex -> assertThat(ex).isSameAs(failure));
+		verifyCommitFailure(tm, failure);
 
-		assertThat(tm.commit).isTrue();
 		assertThat(tm.rollback).isFalse();
-		assertThat(tm.cleanup).isTrue();
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN,
-				Callback.BEFORE_COMMIT, Callback.AFTER_ROLLBACK);
-		assertCallbackFailure(invocations, Callback.AFTER_ROLLBACK, null);
+		assertCallbacks(null, "beforeBegin", "afterBegin", "beforeCommit", "afterRollback");
 	}
 
 	@ParameterizedTest
 	@MethodSource("callbackExceptions")
 	void commitExceptionSurvivesRollbackListenerFailure(Throwable listenerFailure) {
 		IllegalStateException commitFailure = new IllegalStateException("commit failed");
-		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(false, message -> commitFailure, null);
-		List<Invocation> invocations = addListeners(tm, Callback.AFTER_ROLLBACK, listenerFailure);
+		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(
+				false, message -> commitFailure, null);
+		addListeners(tm, "afterRollback", listenerFailure);
 
-		tm.getReactiveTransaction(new DefaultTransactionDefinition()).flatMap(tm::commit)
-				.contextWrite(TransactionContextManager.createTransactionContext())
-				.as(StepVerifier::create)
-				.verifyErrorSatisfies(ex -> assertThat(ex).isSameAs(commitFailure));
+		verifyCommitFailure(tm, commitFailure);
 
-		assertThat(tm.commit).isTrue();
 		assertThat(tm.rollback).isTrue();
-		assertThat(tm.cleanup).isTrue();
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN,
-				Callback.BEFORE_COMMIT, Callback.AFTER_ROLLBACK);
-		assertCallbackFailure(invocations, Callback.AFTER_ROLLBACK, null);
+		assertCallbacks(null, "beforeBegin", "afterBegin", "beforeCommit", "afterRollback");
 	}
 
 	@ParameterizedTest
@@ -186,26 +155,19 @@ class ReactiveTransactionExecutionListenerTests {
 		TransactionSystemException rollbackFailure = new TransactionSystemException("rollback failed");
 		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(
 				false, message -> commitFailure, message -> rollbackFailure);
-		List<Invocation> invocations = addListeners(tm, Callback.AFTER_ROLLBACK, listenerFailure);
+		addListeners(tm, "afterRollback", listenerFailure);
 
-		tm.getReactiveTransaction(new DefaultTransactionDefinition()).flatMap(tm::commit)
-				.contextWrite(TransactionContextManager.createTransactionContext())
-				.as(StepVerifier::create)
-				.verifyErrorSatisfies(ex -> assertThat(ex).isSameAs(rollbackFailure));
+		verifyCommitFailure(tm, rollbackFailure);
 
-		assertThat(tm.commit).isTrue();
 		assertThat(tm.rollback).isTrue();
-		assertThat(tm.cleanup).isTrue();
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN,
-				Callback.BEFORE_COMMIT, Callback.AFTER_ROLLBACK);
-		assertCallbackFailure(invocations, Callback.AFTER_ROLLBACK, rollbackFailure);
+		assertCallbacks(rollbackFailure, "beforeBegin", "afterBegin", "beforeCommit", "afterRollback");
 	}
 
 	@ParameterizedTest
 	@MethodSource("beginListenerFailures")
-	void requiresNewRestoresOuterTransactionAfterListenerFailure(Callback callback, Throwable listenerFailure) {
+	void requiresNewRestoresOuterTransactionAfterListenerFailure(String callback, Throwable listenerFailure) {
 		SuspendingTransactionManager tm = new SuspendingTransactionManager(null);
-		List<Invocation> invocations = addListeners(tm, callback, listenerFailure);
+		addListeners(tm, callback, listenerFailure);
 		DefaultTransactionDefinition definition =
 				new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
@@ -219,9 +181,7 @@ class ReactiveTransactionExecutionListenerTests {
 		assertThat(tm.cleanup).isTrue();
 		assertThat(tm.suspends).isEqualTo(1);
 		assertThat(tm.resumes).isEqualTo(1);
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN,
-				Callback.BEFORE_COMMIT, Callback.AFTER_COMMIT);
-		assertThat(invocations).extracting(Invocation::failure).containsOnlyNulls();
+		assertCallbacks(null, "beforeBegin", "afterBegin", "beforeCommit", "afterCommit");
 	}
 
 	@ParameterizedTest
@@ -229,7 +189,7 @@ class ReactiveTransactionExecutionListenerTests {
 	void requiresNewRestoresOuterTransactionAfterBeginAndListenerFailure(Throwable listenerFailure) {
 		CannotCreateTransactionException beginFailure = new CannotCreateTransactionException("begin failed");
 		SuspendingTransactionManager tm = new SuspendingTransactionManager(beginFailure);
-		List<Invocation> invocations = addListeners(tm, Callback.AFTER_BEGIN, listenerFailure);
+		addListeners(tm, "afterBegin", listenerFailure);
 		DefaultTransactionDefinition definition =
 				new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
@@ -243,15 +203,14 @@ class ReactiveTransactionExecutionListenerTests {
 		assertThat(tm.cleanup).isFalse();
 		assertThat(tm.suspends).isEqualTo(1);
 		assertThat(tm.resumes).isEqualTo(1);
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN);
-		assertCallbackFailure(invocations, Callback.AFTER_BEGIN, beginFailure);
+		assertCallbacks(beginFailure, "beforeBegin", "afterBegin");
 	}
 
 	@ParameterizedTest
 	@MethodSource("rollbackListenerFailures")
-	void cancellationRollsBackDespiteListenerFailure(Callback callback, Throwable listenerFailure) {
+	void cancellationRollsBackDespiteListenerFailure(String callback, Throwable listenerFailure) {
 		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(false, true);
-		List<Invocation> invocations = addListeners(tm, callback, listenerFailure);
+		addListeners(tm, callback, listenerFailure);
 		TransactionalOperator operator = TransactionalOperator.create(tm);
 		AtomicBoolean subscribed = new AtomicBoolean();
 		AtomicBoolean cancelled = new AtomicBoolean();
@@ -269,17 +228,15 @@ class ReactiveTransactionExecutionListenerTests {
 		assertThat(tm.commit).isFalse();
 		assertThat(tm.rollback).isTrue();
 		assertThat(tm.cleanup).isTrue();
-		assertThat(invocations.get(0).transaction().isCompleted()).isTrue();
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN,
-				Callback.BEFORE_ROLLBACK, Callback.AFTER_ROLLBACK);
-		assertThat(invocations).extracting(Invocation::failure).containsOnlyNulls();
+		assertThat(this.invocations.get(0).transaction().isCompleted()).isTrue();
+		assertCallbacks(null, "beforeBegin", "afterBegin", "beforeRollback", "afterRollback");
 	}
 
 	@ParameterizedTest
 	@MethodSource("rollbackListenerFailures")
-	void applicationFailureIsNotReplacedByRollbackListenerFailure(Callback callback, Throwable listenerFailure) {
+	void applicationFailureIsNotReplacedByRollbackListenerFailure(String callback, Throwable listenerFailure) {
 		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(false, true);
-		List<Invocation> invocations = addListeners(tm, callback, listenerFailure);
+		addListeners(tm, callback, listenerFailure);
 		TransactionalOperator operator = TransactionalOperator.create(tm);
 		IllegalArgumentException applicationFailure = new IllegalArgumentException("application failed");
 
@@ -290,9 +247,7 @@ class ReactiveTransactionExecutionListenerTests {
 		assertThat(tm.commit).isFalse();
 		assertThat(tm.rollback).isTrue();
 		assertThat(tm.cleanup).isTrue();
-		assertCallbackOrder(invocations, Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN,
-				Callback.BEFORE_ROLLBACK, Callback.AFTER_ROLLBACK);
-		assertThat(invocations).extracting(Invocation::failure).containsOnlyNulls();
+		assertCallbacks(null, "beforeBegin", "afterBegin", "beforeRollback", "afterRollback");
 	}
 
 	@Test
@@ -300,7 +255,7 @@ class ReactiveTransactionExecutionListenerTests {
 		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(false, true);
 		IllegalStateException failure = new IllegalStateException("synchronization failed");
 
-		tm.getReactiveTransaction(new DefaultTransactionDefinition())
+		tm.getReactiveTransaction(null)
 				.flatMap(transaction -> TransactionSynchronizationManager.forCurrentTransaction()
 						.doOnNext(synchronizationManager -> synchronizationManager.registerSynchronization(
 								new TransactionSynchronization() {
@@ -321,17 +276,17 @@ class ReactiveTransactionExecutionListenerTests {
 
 
 	private static Stream<Arguments> listenerFailures() {
-		return Arrays.stream(Callback.values())
+		return Stream.of("beforeBegin", "afterBegin", "beforeCommit", "afterCommit", "beforeRollback", "afterRollback")
 				.flatMap(callback -> callbackExceptions().map(failure -> Arguments.of(callback, failure)));
 	}
 
 	private static Stream<Arguments> beginListenerFailures() {
-		return Stream.of(Callback.BEFORE_BEGIN, Callback.AFTER_BEGIN)
+		return Stream.of("beforeBegin", "afterBegin")
 				.flatMap(callback -> callbackExceptions().map(failure -> Arguments.of(callback, failure)));
 	}
 
 	private static Stream<Arguments> rollbackListenerFailures() {
-		return Stream.of(Callback.BEFORE_ROLLBACK, Callback.AFTER_ROLLBACK)
+		return Stream.of("beforeRollback", "afterRollback")
 				.flatMap(callback -> callbackExceptions().map(failure -> Arguments.of(callback, failure)));
 	}
 
@@ -339,34 +294,50 @@ class ReactiveTransactionExecutionListenerTests {
 		return Stream.of(new IllegalStateException("listener failed"), new AssertionError("listener failed"));
 	}
 
-	private List<Invocation> addListeners(
-			ReactiveTestTransactionManager tm, Callback callback, Throwable listenerFailure) {
+	private void verifyCommitFailure(ReactiveTestTransactionManager tm, Throwable failure) {
+		tm.getReactiveTransaction(null).flatMap(tm::commit)
+				.contextWrite(TransactionContextManager.createTransactionContext())
+				.as(StepVerifier::create)
+				.verifyErrorSatisfies(ex -> assertThat(ex).isSameAs(failure));
 
-		List<Invocation> invocations = new ArrayList<>();
-		tm.addListener(new RecordingListener("throwing", invocations, callback, listenerFailure));
-		tm.addListener(new RecordingListener("following", invocations, null, listenerFailure));
-		return invocations;
+		assertThat(tm.commit).isTrue();
+		assertThat(tm.cleanup).isTrue();
+		assertThat(this.invocations.get(0).transaction().isCompleted()).isTrue();
 	}
 
-	private void assertCallbackOrder(List<Invocation> invocations, Callback... callbacks) {
+	private void addListeners(ReactiveTestTransactionManager tm, String callback, Throwable failure) {
+		tm.addListener(recordingListener("first", callback, failure));
+		tm.addListener(recordingListener("second", null, null));
+	}
+
+	private TransactionExecutionListener recordingListener(
+			String name, @Nullable String failOn, @Nullable Throwable listenerFailure) {
+
+		return mock(TransactionExecutionListener.class, invocation -> {
+			String callback = invocation.getMethod().getName();
+			TransactionExecution transaction = invocation.getArgument(0);
+			Throwable failure = (invocation.getArguments().length == 2 ? invocation.getArgument(1) : null);
+			this.invocations.add(new Invocation(name, callback, transaction, failure));
+			if (listenerFailure != null && callback.equals(failOn)) {
+				throw listenerFailure;
+			}
+			return null;
+		});
+	}
+
+	private void assertCallbacks(@Nullable Throwable finalFailure, String... callbacks) {
 		List<String> expected = Arrays.stream(callbacks)
-				.flatMap(callback -> Stream.of("throwing:" + callback, "following:" + callback))
+				.flatMap(callback -> Stream.of("first:" + callback, "second:" + callback))
 				.toList();
-		assertThat(invocations).extracting(invocation -> invocation.listener() + ":" + invocation.callback())
+		assertThat(this.invocations).extracting(invocation -> invocation.listener() + ":" + invocation.callback())
 				.containsExactlyElementsOf(expected);
-		TransactionExecution transaction = invocations.get(0).transaction();
-		assertThat(invocations).allSatisfy(invocation ->
-				assertThat(invocation.transaction()).isSameAs(transaction));
-	}
-
-	private void assertCallbackFailure(
-			List<Invocation> invocations, Callback callback, @Nullable Throwable failure) {
-
-		assertThat(invocations).filteredOn(invocation -> invocation.callback() == callback)
-				.hasSize(2)
-				.allSatisfy(invocation -> assertThat(invocation.failure()).isSameAs(failure));
-		assertThat(invocations).filteredOn(invocation -> invocation.callback() != callback)
-				.allSatisfy(invocation -> assertThat(invocation.failure()).isNull());
+		TransactionExecution transaction = this.invocations.get(0).transaction();
+		String lastCallback = callbacks[callbacks.length - 1];
+		assertThat(this.invocations).allSatisfy(invocation -> {
+			assertThat(invocation.transaction()).isSameAs(transaction);
+			Throwable expectedFailure = (invocation.callback().equals(lastCallback) ? finalFailure : null);
+			assertThat(invocation.failure()).isSameAs(expectedFailure);
+		});
 	}
 
 	private Mono<Void> withOuterTransaction(SuspendingTransactionManager tm, Mono<Void> operation) {
@@ -391,83 +362,8 @@ class ReactiveTransactionExecutionListenerTests {
 	}
 
 
-	private enum Callback {
-
-		BEFORE_BEGIN("beforeBegin"), AFTER_BEGIN("afterBegin"),
-		BEFORE_COMMIT("beforeCommit"), AFTER_COMMIT("afterCommit"),
-		BEFORE_ROLLBACK("beforeRollback"), AFTER_ROLLBACK("afterRollback");
-
-		private final String methodName;
-
-		Callback(String methodName) {
-			this.methodName = methodName;
-		}
-	}
-
-
-	private record Invocation(String listener, Callback callback,
+	private record Invocation(String listener, String callback,
 			TransactionExecution transaction, @Nullable Throwable failure) {
-	}
-
-
-	private static final class RecordingListener implements TransactionExecutionListener {
-
-		private final String name;
-
-		private final List<Invocation> invocations;
-
-		private final @Nullable Callback failOn;
-
-		private final Throwable listenerFailure;
-
-		RecordingListener(String name, List<Invocation> invocations,
-				@Nullable Callback failOn, Throwable listenerFailure) {
-
-			this.name = name;
-			this.invocations = invocations;
-			this.failOn = failOn;
-			this.listenerFailure = listenerFailure;
-		}
-
-		@Override
-		public void beforeBegin(TransactionExecution transaction) {
-			invoke(Callback.BEFORE_BEGIN, transaction, null);
-		}
-
-		@Override
-		public void afterBegin(TransactionExecution transaction, @Nullable Throwable beginFailure) {
-			invoke(Callback.AFTER_BEGIN, transaction, beginFailure);
-		}
-
-		@Override
-		public void beforeCommit(TransactionExecution transaction) {
-			invoke(Callback.BEFORE_COMMIT, transaction, null);
-		}
-
-		@Override
-		public void afterCommit(TransactionExecution transaction, @Nullable Throwable commitFailure) {
-			invoke(Callback.AFTER_COMMIT, transaction, commitFailure);
-		}
-
-		@Override
-		public void beforeRollback(TransactionExecution transaction) {
-			invoke(Callback.BEFORE_ROLLBACK, transaction, null);
-		}
-
-		@Override
-		public void afterRollback(TransactionExecution transaction, @Nullable Throwable rollbackFailure) {
-			invoke(Callback.AFTER_ROLLBACK, transaction, rollbackFailure);
-		}
-
-		private void invoke(Callback callback, TransactionExecution transaction, @Nullable Throwable failure) {
-			this.invocations.add(new Invocation(this.name, callback, transaction, failure));
-			if (callback == this.failOn) {
-				if (this.listenerFailure instanceof RuntimeException runtimeException) {
-					throw runtimeException;
-				}
-				throw (Error) this.listenerFailure;
-			}
-		}
 	}
 
 

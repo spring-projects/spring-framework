@@ -1,24 +1,12 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.transaction.support;
 
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,9 +27,12 @@ import static org.assertj.core.api.Assertions.assertThatRuntimeException;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class TransactionExecutionListenerTests {
@@ -55,7 +46,7 @@ class TransactionExecutionListenerTests {
 	@ParameterizedTest
 	@MethodSource("failingCallbacks")
 	void listenerFailureDoesNotInterruptTransactionOrOtherListeners(String callback, Throwable failure) {
-		TrackingTransactionManager manager = new TrackingTransactionManager();
+		TestTransactionManager manager = spy(new TestTransactionManager(false, true));
 		manager.logger = mock();
 		TransactionExecutionListener first = mock();
 		TransactionExecutionListener failing = failingListener(callback, failure);
@@ -76,7 +67,7 @@ class TransactionExecutionListenerTests {
 		assertThat(manager.begin).isTrue();
 		assertThat(manager.commit).isEqualTo(!rollback);
 		assertThat(manager.rollback).isEqualTo(rollback);
-		assertThat(manager.cleanup).isTrue();
+		verify(manager).doCleanupAfterCompletion(any());
 		assertThat(status.isCompleted()).isTrue();
 		assertCallbacksInOrder(status, rollback, first, failing, last);
 		verify(manager.logger).error("TransactionExecutionListener." + callback + " threw exception", failure);
@@ -91,12 +82,10 @@ class TransactionExecutionListenerTests {
 
 	@Test
 	void beginFailureIsNotReplacedByListenerFailure() {
-		TrackingTransactionManager manager = new TrackingTransactionManager();
+		TestTransactionManager manager = spy(new TestTransactionManager(false, true));
 		RuntimeException failure = new TransactionSystemException("Begin failure");
-		manager.beginFailure = failure;
-		manager.addListener(failingListener("afterBegin", new IllegalStateException("Listener failure")));
-		TransactionExecutionListener observer = mock();
-		manager.addListener(observer);
+		doThrow(failure).when(manager).doBegin(any(), any());
+		TransactionExecutionListener observer = addListeners(manager, "afterBegin");
 
 		assertThatRuntimeException().isThrownBy(() -> manager.getTransaction(null)).isSameAs(failure);
 
@@ -108,14 +97,12 @@ class TransactionExecutionListenerTests {
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
 	void commitFailureIsNotReplacedByListenerFailure(boolean rollbackOnCommitFailure) {
-		TrackingTransactionManager manager = new TrackingTransactionManager();
+		TestTransactionManager manager = spy(new TestTransactionManager(false, true));
 		RuntimeException failure = new TransactionSystemException("Commit failure");
-		manager.commitFailure = failure;
+		doThrow(failure).when(manager).doCommit(any());
 		manager.setRollbackOnCommitFailure(rollbackOnCommitFailure);
 		String callback = (rollbackOnCommitFailure ? "afterRollback" : "afterCommit");
-		manager.addListener(failingListener(callback, new IllegalStateException("Listener failure")));
-		TransactionExecutionListener observer = mock();
-		manager.addListener(observer);
+		TransactionExecutionListener observer = addListeners(manager, callback);
 		TransactionStatus status = manager.getTransaction(null);
 
 		assertThatRuntimeException().isThrownBy(() -> manager.commit(status)).isSameAs(failure);
@@ -127,24 +114,22 @@ class TransactionExecutionListenerTests {
 			verify(observer).afterCommit(status, failure);
 		}
 		assertThat(manager.rollback).isEqualTo(rollbackOnCommitFailure);
-		assertThat(manager.cleanup).isTrue();
+		verify(manager).doCleanupAfterCompletion(any());
 		assertThat(status.isCompleted()).isTrue();
 	}
 
 	@Test
 	void rollbackFailureIsNotReplacedByListenerFailure() {
-		TrackingTransactionManager manager = new TrackingTransactionManager();
+		TestTransactionManager manager = spy(new TestTransactionManager(false, true));
 		RuntimeException failure = new TransactionSystemException("Rollback failure");
-		manager.rollbackFailure = failure;
-		manager.addListener(failingListener("afterRollback", new IllegalStateException("Listener failure")));
-		TransactionExecutionListener observer = mock();
-		manager.addListener(observer);
+		doThrow(failure).when(manager).doRollback(any());
+		TransactionExecutionListener observer = addListeners(manager, "afterRollback");
 		TransactionStatus status = manager.getTransaction(null);
 
 		assertThatRuntimeException().isThrownBy(() -> manager.rollback(status)).isSameAs(failure);
 
 		verify(observer).afterRollback(status, failure);
-		assertThat(manager.cleanup).isTrue();
+		verify(manager).doCleanupAfterCompletion(any());
 		assertThat(status.isCompleted()).isTrue();
 	}
 
@@ -153,16 +138,10 @@ class TransactionExecutionListenerTests {
 		SavepointManager savepointManager = mock();
 		RuntimeException failure = new TransactionSystemException("Savepoint failure");
 		when(savepointManager.createSavepoint()).thenThrow(failure);
-		TestTransactionManager manager = new TestTransactionManager(true, true) {
-			@Override
-			protected Object doGetTransaction() {
-				return savepointManager;
-			}
-		};
+		TestTransactionManager manager = spy(new TestTransactionManager(true, true));
+		when(manager.doGetTransaction()).thenReturn(savepointManager);
 		manager.setNestedTransactionAllowed(true);
-		manager.addListener(failingListener("afterBegin", new IllegalStateException("Listener failure")));
-		TransactionExecutionListener observer = mock();
-		manager.addListener(observer);
+		TransactionExecutionListener observer = addListeners(manager, "afterBegin");
 		DefaultTransactionDefinition definition =
 				new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_NESTED);
 
@@ -173,44 +152,40 @@ class TransactionExecutionListenerTests {
 
 	@Test
 	void unexpectedRollbackIsNotReplacedByListenerFailure() {
-		TrackingTransactionManager manager = new TrackingTransactionManager();
+		TestTransactionManager manager = spy(new TestTransactionManager(false, true));
 		RuntimeException failure = new UnexpectedRollbackException("Commit rolled back");
-		manager.commitFailure = failure;
-		manager.addListener(failingListener("afterRollback", new IllegalStateException("Listener failure")));
-		TransactionExecutionListener observer = mock();
-		manager.addListener(observer);
+		doThrow(failure).when(manager).doCommit(any());
+		TransactionExecutionListener observer = addListeners(manager, "afterRollback");
 		TransactionStatus status = manager.getTransaction(null);
 
 		assertThatRuntimeException().isThrownBy(() -> manager.commit(status)).isSameAs(failure);
 
 		verify(observer).afterRollback(status, null);
-		assertThat(manager.cleanup).isTrue();
+		verify(manager).doCleanupAfterCompletion(any());
 		assertThat(status.isCompleted()).isTrue();
 	}
 
 	@Test
 	void rollbackAfterCommitFailureIsNotReplacedByListenerFailure() {
-		TrackingTransactionManager manager = new TrackingTransactionManager();
-		manager.commitFailure = new IllegalStateException("Commit failure");
+		TestTransactionManager manager = spy(new TestTransactionManager(false, true));
+		doThrow(new IllegalStateException("Commit failure")).when(manager).doCommit(any());
 		RuntimeException failure = new TransactionSystemException("Rollback failure");
-		manager.rollbackFailure = failure;
-		manager.addListener(failingListener("afterRollback", new IllegalStateException("Listener failure")));
-		TransactionExecutionListener observer = mock();
-		manager.addListener(observer);
+		doThrow(failure).when(manager).doRollback(any());
+		TransactionExecutionListener observer = addListeners(manager, "afterRollback");
 		TransactionStatus status = manager.getTransaction(null);
 
 		assertThatRuntimeException().isThrownBy(() -> manager.commit(status)).isSameAs(failure);
 
 		verify(observer).afterRollback(status, failure);
-		assertThat(manager.rollback).isTrue();
-		assertThat(manager.cleanup).isTrue();
+		verify(manager).doRollback(any());
+		verify(manager).doCleanupAfterCompletion(any());
 		assertThat(status.isCompleted()).isTrue();
 	}
 
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
 	void synchronizationFailuresStillPropagate(boolean beforeCommit) {
-		TrackingTransactionManager manager = new TrackingTransactionManager();
+		TestTransactionManager manager = spy(new TestTransactionManager(false, true));
 		manager.setTransactionSynchronization(AbstractPlatformTransactionManager.SYNCHRONIZATION_ALWAYS);
 		RuntimeException failure = new IllegalStateException("Synchronization failure");
 
@@ -232,7 +207,14 @@ class TransactionExecutionListenerTests {
 
 		assertThat(manager.commit).isEqualTo(!beforeCommit);
 		assertThat(manager.rollback).isEqualTo(beforeCommit);
-		assertThat(manager.cleanup).isTrue();
+		verify(manager).doCleanupAfterCompletion(any());
+	}
+
+	private static TransactionExecutionListener addListeners(TestTransactionManager manager, String callback) {
+		manager.addListener(failingListener(callback, new IllegalStateException("Listener failure")));
+		TransactionExecutionListener observer = mock();
+		manager.addListener(observer);
+		return observer;
 	}
 
 	private static TransactionExecutionListener failingListener(String callback, Throwable failure) {
@@ -270,53 +252,7 @@ class TransactionExecutionListenerTests {
 				order.verify(listener).afterCommit(status, null);
 			}
 		}
-		order.verifyNoMoreInteractions();
-	}
-
-
-	@SuppressWarnings("serial")
-	private static class TrackingTransactionManager extends TestTransactionManager {
-
-		@Nullable RuntimeException beginFailure;
-
-		@Nullable RuntimeException commitFailure;
-
-		@Nullable RuntimeException rollbackFailure;
-
-		boolean cleanup;
-
-		TrackingTransactionManager() {
-			super(false, true);
-		}
-
-		@Override
-		protected void doBegin(Object transaction, TransactionDefinition definition) {
-			if (this.beginFailure != null) {
-				throw this.beginFailure;
-			}
-			super.doBegin(transaction, definition);
-		}
-
-		@Override
-		protected void doCommit(DefaultTransactionStatus status) {
-			super.doCommit(status);
-			if (this.commitFailure != null) {
-				throw this.commitFailure;
-			}
-		}
-
-		@Override
-		protected void doRollback(DefaultTransactionStatus status) {
-			super.doRollback(status);
-			if (this.rollbackFailure != null) {
-				throw this.rollbackFailure;
-			}
-		}
-
-		@Override
-		protected void doCleanupAfterCompletion(Object transaction) {
-			this.cleanup = true;
-		}
+		verifyNoMoreInteractions((Object[]) listeners);
 	}
 
 }
