@@ -105,6 +105,7 @@ public class SyncInvocableHandlerMethod extends HandlerMethod {
 			failure = ex.getCause();
 		}
 		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
 			failure = ex;
 		}
 		throw (new ServerErrorException(

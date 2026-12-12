@@ -64,7 +64,11 @@ final class DefaultAsyncServerResponse extends ErrorHandlingServerResponse imple
 				return this.futureResponse.get();
 			}
 		}
-		catch (InterruptedException | ExecutionException | TimeoutException ex) {
+		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Failed to get future response", ex);
+		}
+		catch (ExecutionException | TimeoutException ex) {
 			throw new IllegalStateException("Failed to get future response", ex);
 		}
 	}
