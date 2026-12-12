@@ -171,8 +171,6 @@ public class ProblemDetail implements Serializable {
 
 	/**
 	 * Setter for the {@link #getInstance() problem instance}.
-	 * <p>By default, when {@code ProblemDetail} is returned from an
-	 * {@code @ExceptionHandler} method, this is initialized to the request path.
 	 * @param instance the problem instance
 	 */
 	public void setInstance(@Nullable URI instance) {
