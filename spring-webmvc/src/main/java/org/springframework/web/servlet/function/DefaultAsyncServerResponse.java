@@ -138,20 +138,7 @@ final class DefaultAsyncServerResponse extends ErrorHandlingServerResponse imple
 				if (ex instanceof CompletionException && ex.getCause() != null) {
 					ex = ex.getCause();
 				}
-				ServerResponse errorResponse;
-				try {
-					errorResponse = errorResponse(ex, request);
-				}
-				catch (Throwable handlerFailure) {
-					result.setErrorResult(handlerFailure);
-					return;
-				}
-				if (errorResponse != null) {
-					result.setResult(errorResponse);
-				}
-				else {
-					result.setErrorResult(ex);
-				}
+				handleAsyncError(ex, request, result);
 			}
 			else {
 				result.setResult(value);
