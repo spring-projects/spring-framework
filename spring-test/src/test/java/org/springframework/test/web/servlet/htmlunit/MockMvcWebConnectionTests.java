@@ -7,6 +7,7 @@ package org.springframework.test.web.servlet.htmlunit;
 
 import java.io.IOException;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 
 import org.htmlunit.FailingHttpStatusCodeException;
 import org.htmlunit.Page;
@@ -16,12 +17,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.context.request.async.DeferredResult;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -89,6 +92,17 @@ class MockMvcWebConnectionTests {
 	}
 
 	@Test
+	void asyncException() {
+		this.webClient.setWebConnection(new MockMvcWebConnection(this.mockMvc, this.webClient));
+		assertThatExceptionOfType(FailingHttpStatusCodeException.class)
+				.isThrownBy(() -> this.webClient.getPage("http://localhost/asyncError"))
+				.satisfies(ex -> {
+					assertThat(ex.getStatusCode()).isEqualTo(409);
+					assertThat(ex.getStatusMessage()).isEqualTo("Already submitted");
+				});
+	}
+
+	@Test
 	void infiniteForward() {
 		this.webClient.setWebConnection(new MockMvcWebConnection(this.mockMvc, this.webClient, ""));
 		assertThatIllegalStateException()
@@ -127,6 +141,12 @@ class MockMvcWebConnectionTests {
 		@GetMapping("/nestedAsync")
 		Callable<DeferredResult<ResponseEntity<String>>> nestedAsync() {
 			return this::async;
+		}
+
+		@GetMapping("/asyncError")
+		CompletableFuture<String> asyncError() {
+			return CompletableFuture.failedFuture(
+					new ResponseStatusException(HttpStatus.CONFLICT, "Already submitted"));
 		}
 	}
 
