@@ -228,6 +228,22 @@ class LinkedCaseInsensitiveMapTests {
 	}
 
 	@Test
+	void removeAllFromKeySetWithOwnKeySet() {
+		map.put("key1", "v1");
+		map.put("key2", "v2");
+		assertThat(map.keySet().removeAll(map.keySet())).isTrue();
+		assertThat(map).isEmpty();
+	}
+
+	@Test
+	void removeAllFromKeySetWithNullValueAndCollectionSizeGreaterThanOrEqualMapSize() {
+		map.put("key1", null);
+		map.put("key2", "v2");
+		assertThat(map.keySet().removeAll(Set.of("KEY1", "KEY3"))).isTrue();
+		assertThat(map.keySet()).containsExactly("key2");
+	}
+
+	@Test
 	void removeFromKeySetViaIterator() {
 		map.put("key", "value");
 		nextAndRemove(map.keySet().iterator());
@@ -303,6 +319,14 @@ class LinkedCaseInsensitiveMapTests {
 		toRemove = Set.of(Map.entry("KEY1", "v1"), Map.entry("KEY3", "v3"), Map.entry("KEY4", "v"));
 		assertThat(map.entrySet().removeAll(toRemove)).isTrue();
 		assertThat(map).containsExactly(Map.entry("key2", "v2"));
+	}
+
+	@Test
+	void removeAllFromEntrySetWithOwnEntrySet() {
+		map.put("key1", "v1");
+		map.put("key2", "v2");
+		assertThat(map.entrySet().removeAll(map.entrySet())).isTrue();
+		assertThat(map).isEmpty();
 	}
 
 	@Test

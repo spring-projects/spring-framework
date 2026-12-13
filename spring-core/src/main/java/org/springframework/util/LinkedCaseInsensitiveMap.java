@@ -15,7 +15,6 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.Spliterator;
 import java.util.function.BiConsumer;
@@ -376,11 +375,12 @@ public class LinkedCaseInsensitiveMap<V extends @Nullable Object> implements Map
 		}
 
 		@Override
-		public boolean removeAll(Collection<?> c) {
-			Objects.requireNonNull(c);
+		public boolean removeAll(Collection<?> elements) {
 			boolean modified = false;
-			for (Object e : c) {
-				modified |= remove(e);
+			// Iterate over a snapshot, since the given collection
+			// may be a view of this map (for example, its own key set).
+			for (Object element : elements.toArray()) {
+				modified |= remove(element);
 			}
 			return modified;
 		}
@@ -491,11 +491,12 @@ public class LinkedCaseInsensitiveMap<V extends @Nullable Object> implements Map
 		}
 
 		@Override
-		public boolean removeAll(Collection<?> c) {
-			Objects.requireNonNull(c);
+		public boolean removeAll(Collection<?> elements) {
 			boolean modified = false;
-			for (Object e : c) {
-				modified |= remove(e);
+			// Iterate over a snapshot, since the given collection
+			// may be a view of this map (for example, its own key set).
+			for (Object element : elements.toArray()) {
+				modified |= remove(element);
 			}
 			return modified;
 		}
