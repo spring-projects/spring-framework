@@ -7,8 +7,8 @@ package org.springframework.messaging.rsocket;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
@@ -28,7 +28,7 @@ import org.springframework.util.ObjectUtils;
  */
 public class LeakAwareNettyDataBufferFactory extends NettyDataBufferFactory {
 
-	private final List<DataBufferLeakInfo> created = new ArrayList<>();
+	private final List<DataBufferLeakInfo> created = new CopyOnWriteArrayList<>();
 
 
 	public LeakAwareNettyDataBufferFactory(ByteBufAllocator byteBufAllocator) {
