@@ -55,9 +55,10 @@ public class ConfigurableWebBindingInitializer implements WebBindingInitializer 
 	 * <p>If "true", a null path location will be populated with a default object value and traversed
 	 * instead of resulting in an exception. This flag also enables auto-growth of collection elements
 	 * when accessing an out-of-bounds index.
-	 * <p>Default is "true" on a standard DataBinder. Note that this feature is only supported
-	 * for bean property access (DataBinder's default mode), not for field access.
+	 * <p>Default is "true" on a standard DataBinder. Note that this feature is supported
+	 * for bean property access (DataBinder's default mode) and field access.
 	 * @see org.springframework.validation.DataBinder#initBeanPropertyAccess()
+	 * @see org.springframework.validation.DataBinder#initDirectFieldAccess()
 	 * @see org.springframework.validation.DataBinder#setAutoGrowNestedPaths
 	 */
 	public void setAutoGrowNestedPaths(boolean autoGrowNestedPaths) {
@@ -74,7 +75,9 @@ public class ConfigurableWebBindingInitializer implements WebBindingInitializer 
 	/**
 	 * Set whether to use direct field access instead of bean property access.
 	 * <p>Default is {@code false}, using bean property access.
-	 * Switch this to {@code true} in order to enforce direct field access.
+	 * Switch this to {@code true} in order to enforce direct field access,
+	 * which binds to fields regardless of their visibility and bypasses
+	 * setter methods.
 	 * <p><b>NOTE: This is an advanced option for trusted scenarios.</b>
 	 * Do not use direct field access for data binding from untrusted sources.
 	 * @see org.springframework.validation.DataBinder#initDirectFieldAccess()

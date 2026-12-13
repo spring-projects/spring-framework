@@ -64,6 +64,10 @@ import org.springframework.validation.annotation.ValidationAnnotationUtils;
  * Binder that allows applying property values to a target object via constructor
  * and setter injection, and also supports validation and binding result analysis.
  *
+ * <p>Property values are applied via JavaBeans setters by default. As an
+ * alternative, property values can be applied directly to the fields of the
+ * target object: see the {@link #initDirectFieldAccess()} method.
+ *
  * <p>The binding process can be customized by specifying allowed field patterns,
  * required fields, custom editors, etc.
  *
@@ -114,6 +118,7 @@ import org.springframework.validation.annotation.ValidationAnnotationUtils;
  * @see #registerCustomEditor
  * @see #setMessageCodesResolver
  * @see #setBindingErrorProcessor
+ * @see #initDirectFieldAccess
  * @see #construct
  * @see #bind
  * @see #getBindingResult
@@ -265,6 +270,7 @@ public class DataBinder implements PropertyEditorRegistry, TypeConverter {
 	 * applicable to constructor binding via {@link #construct}.
 	 * @since 3.0
 	 * @see #initBeanPropertyAccess()
+	 * @see #initDirectFieldAccess()
 	 * @see org.springframework.beans.BeanWrapper#setAutoGrowNestedPaths
 	 */
 	public void setAutoGrowNestedPaths(boolean autoGrowNestedPaths) {
@@ -290,6 +296,7 @@ public class DataBinder implements PropertyEditorRegistry, TypeConverter {
 	 * {@link #construct}; not applicable to map properties.
 	 * @since 3.1
 	 * @see #initBeanPropertyAccess()
+	 * @see #initDirectFieldAccess()
 	 * @see org.springframework.beans.BeanWrapper#setAutoGrowCollectionLimit
 	 */
 	public void setAutoGrowCollectionLimit(int autoGrowCollectionLimit) {
@@ -414,10 +421,33 @@ public class DataBinder implements PropertyEditorRegistry, TypeConverter {
 	/**
 	 * Initialize direct field access for this DataBinder,
 	 * as alternative to the default bean property access.
+	 * <p>With direct field access, {@link #bind(PropertyValues)} applies
+	 * property values directly to the fields of the target object and of any
+	 * nested objects, matching the names of the property values against field
+	 * names instead of JavaBeans property names. Fields are matched regardless
+	 * of their visibility, including fields declared in superclasses. Setter
+	 * and getter methods are not invoked, which means that any logic in such
+	 * methods is bypassed. Field values are also read directly from fields when
+	 * exposed through the {@link #getBindingResult() BindingResult}.
+	 * <p>Direct field access does not affect constructor binding via
+	 * {@link #construct}. Other settings &mdash; such as
+	 * {@linkplain #setAllowedFields allowed fields},
+	 * {@linkplain #setRequiredFields required fields},
+	 * {@linkplain #setAutoGrowNestedPaths auto-growing of nested paths}, and the
+	 * {@linkplain #setMaxNestedPathDepth maximum nesting depth} &mdash; apply
+	 * in the same manner as with bean property access.
+	 * <p>This method must be invoked before this DataBinder is initialized
+	 * &mdash; for example, before registering custom editors, accessing the
+	 * {@code BindingResult}, or binding &mdash; and results in an
+	 * {@link IllegalStateException} otherwise.
+	 * <p>Note that direct field access is not suitable for a target object
+	 * that is a proxy, since state is typically held in the fields of the
+	 * proxied object rather than in the proxy itself.
 	 * <p><b>NOTE: This is an advanced option for trusted scenarios.</b>
 	 * Do not use direct field access for data binding from untrusted sources.
 	 * @see #initBeanPropertyAccess()
 	 * @see #createDirectFieldBindingResult()
+	 * @see org.springframework.beans.DirectFieldAccessor
 	 */
 	public void initDirectFieldAccess() {
 		Assert.state(this.bindingResult == null,

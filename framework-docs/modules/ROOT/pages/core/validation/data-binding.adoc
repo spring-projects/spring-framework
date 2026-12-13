@@ -10,6 +10,8 @@ input:
   public data constructor, looking up constructor argument values in the user input.
 - <<data-binding-property-binding,Property binding>> - bind user input to setters,
   matching keys from the user input to properties of the target object structure.
+  As an alternative to setters, user input can be bound directly to fields via
+  <<data-binding-direct-field-access,direct field access>>.
 
 You can apply both constructor and property binding or only one.
 
@@ -337,6 +339,56 @@ TIP: Rather than binding to a self-populating `List` implementation -- such as S
 `AutoPopulatingList` (deprecated as of Spring Framework 7.1) or `LazyList` from Apache
 Commons Collections -- rely on the built-in auto-grow support, which can be disabled or
 limited as described above.
+
+
+[[data-binding-direct-field-access]]
+=== Direct Field Access
+
+By default, a `DataBinder` applies property binding through a `BeanWrapper`, which
+invokes JavaBeans setter methods. As an alternative, you can invoke
+`initDirectFieldAccess()` on a `DataBinder` to bind directly to the fields of the target
+object through a `DirectFieldAccessor` instead. This can be useful for target classes
+that do not expose setter methods.
+
+[source,java,indent=0,subs="verbatim,quotes"]
+----
+	DataBinder binder = new DataBinder(target);
+	binder.initDirectFieldAccess();
+	binder.bind(propertyValues);
+----
+
+With direct field access:
+
+* Keys from the user input are matched against field names rather than JavaBeans property
+  names, using the same <<data-binding-conventions,property path syntax>> for nested
+  objects, arrays, collections, and maps.
+* Fields are matched regardless of their visibility, including fields declared in
+  superclasses.
+* Setter and getter methods are not invoked, which means that any logic in such methods
+  -- for example, validation or normalization of a value -- is bypassed.
+* Type conversion, `allowedFields`, `requiredFields`,
+  <<data-binding-nested-path-depth,the maximum nesting depth>>, and
+  <<data-binding-auto-grow,auto-growing>> apply in the same manner as with setter binding.
+* <<data-binding-constructor-binding,Constructor binding>> is not affected.
+
+`initDirectFieldAccess()` must be invoked before the `DataBinder` is otherwise used --
+for example, before registering custom editors or binding. For Spring MVC and WebFlux,
+direct field access can be enabled within an `@InitBinder` method or globally via the
+`directFieldAccess` flag in `ConfigurableWebBindingInitializer`.
+
+Note that direct field access is not suitable for a target object that is a proxy, since
+state is typically held in the fields of the proxied object rather than in the proxy
+itself.
+
+[WARNING]
+====
+Direct field access is an advanced option for trusted scenarios. Since it bypasses the
+public API of the target class and can reach fields that are not exposed through
+setters, do not use direct field access for data binding from untrusted sources such as
+web requests. See
+xref:web/webmvc/mvc-data-binding.adoc#mvc-data-binding-design[Model Design] for guidance
+on safe data binding.
+====
 
 
 [[data-binding-conversion]]

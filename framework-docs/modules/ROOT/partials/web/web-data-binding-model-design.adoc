@@ -67,6 +67,15 @@ you can also narrow it through attributes on `ControllerAdvice`:
 	}
 ----
 
+WARNING: `DataBinder` can alternatively be configured to bind directly to fields instead
+of invoking setters, via `initDirectFieldAccess()` on `DataBinder` or the
+`directFieldAccess` flag in `ConfigurableWebBindingInitializer`. Direct field access
+matches fields regardless of their visibility and bypasses setter methods. Consequently,
+it is an advanced option for trusted scenarios and should not be used for binding
+untrusted input such as web requests. See
+xref:core/validation/data-binding.adoc#data-binding-direct-field-access[Direct Field Access]
+for details.
+
 For web data binding, the nesting depth of a property path used for setter binding is
 limited to 5 by default -- for example, `order.customer.address.country.region.name` has
 a nesting depth of 5. A request with a property path that exceeds the limit and begins
