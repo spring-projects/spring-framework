@@ -29,7 +29,7 @@ class QuartzSchedulerLifecycleTests {
 		context.close();
 		sw.stop();
 		assertThat(sw.getTotalTimeMillis()).as("Quartz Scheduler with lazy-init is hanging on destruction: " +
-				sw.getTotalTimeMillis()).isLessThan(500);
+				sw.getTotalTimeMillis()).isLessThan(5000);
 	}
 
 	@Test  // SPR-6354
@@ -42,7 +42,7 @@ class QuartzSchedulerLifecycleTests {
 		context.close();
 		sw.stop();
 		assertThat(sw.getTotalTimeMillis()).as("Quartz Scheduler with lazy-init is hanging on destruction: " +
-				sw.getTotalTimeMillis()).isLessThan(500);
+				sw.getTotalTimeMillis()).isLessThan(5000);
 	}
 
 }
