@@ -5,30 +5,32 @@
 
 package org.springframework.scheduling.quartz;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 /**
  * @author Rob Harrop
  */
 public class QuartzTestBean {
 
-	private int importCount;
+	private final AtomicInteger importCount = new AtomicInteger();
 
-	private int exportCount;
+	private final AtomicInteger exportCount = new AtomicInteger();
 
 
 	public void doImport() {
-		++importCount;
+		importCount.incrementAndGet();
 	}
 
 	public void doExport() {
-		++exportCount;
+		exportCount.incrementAndGet();
 	}
 
 	public int getImportCount() {
-		return importCount;
+		return importCount.get();
 	}
 
 	public int getExportCount() {
-		return exportCount;
+		return exportCount.get();
 	}
 
 }

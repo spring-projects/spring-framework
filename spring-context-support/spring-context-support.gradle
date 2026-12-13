@@ -22,6 +22,7 @@ dependencies {
 	testImplementation(testFixtures(project(":spring-tx")))
 	testImplementation("io.projectreactor:reactor-core")
 	testImplementation("jakarta.annotation:jakarta.annotation-api")
+	testImplementation("org.awaitility:awaitility")
 	testImplementation("org.hsqldb:hsqldb")
 	testRuntimeOnly("org.eclipse.angus:angus-mail")
 	testRuntimeOnly("org.ehcache:ehcache")
