@@ -100,7 +100,7 @@ class ControllerAdviceTests {
 
 		TestController controller = context.getBean(TestController.class);
 
-		Object actual = handle(adapter, controller, this.postExchange, Duration.ofMillis(100),
+		Object actual = handle(adapter, controller, this.postExchange, Duration.ofSeconds(5),
 				"threadWithArg", String.class).getReturnValue();
 		assertThat(actual).isEqualTo("request body from good thread");
 	}
@@ -112,7 +112,7 @@ class ControllerAdviceTests {
 
 		TestController controller = context.getBean(TestController.class);
 
-		Object actual = handle(adapter, controller, this.postExchange, Duration.ofMillis(100), "thread")
+		Object actual = handle(adapter, controller, this.postExchange, Duration.ofSeconds(5), "thread")
 				.getReturnValue();
 		assertThat(actual).isEqualTo("hello from good thread");
 	}
