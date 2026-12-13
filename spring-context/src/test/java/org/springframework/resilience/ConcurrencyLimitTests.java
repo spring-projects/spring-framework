@@ -8,7 +8,9 @@ package org.springframework.resilience;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -149,12 +151,19 @@ class ConcurrencyLimitTests {
 		for (int i = 0; i < 2; i++) {
 			futures.add(CompletableFuture.runAsync(proxy::rejectingOperation));
 		}
-		Thread.sleep(50);
+		assertThat(target.started.await(5, TimeUnit.SECONDS)).isTrue();
+		List<CompletableFuture<?>> rejected = new ArrayList<>(2);
 		for (int i = 2; i < 4; i++) {
-			futures.add(CompletableFuture.runAsync(() ->
+			rejected.add(CompletableFuture.runAsync(() ->
 					assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::rejectingOperation)
 							.withMessageContaining(AnnotatedMethodBean.class.getName() + ".rejectingOperation")
 							.extracting(InvocationRejectedException::getTarget).isSameAs(proxy)));
+		}
+		try {
+			CompletableFuture.allOf(rejected.toArray(new CompletableFuture[0])).join();
+		}
+		finally {
+			target.release.countDown();
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 		assertThat(target.current).hasValue(0);
@@ -174,12 +183,19 @@ class ConcurrencyLimitTests {
 		for (int i = 0; i < 2; i++) {
 			futures.add(CompletableFuture.runAsync(proxy::shortAccessTimeoutOperation));
 		}
-		Thread.sleep(50);
+		assertThat(target.started.await(5, TimeUnit.SECONDS)).isTrue();
+		List<CompletableFuture<?>> rejected = new ArrayList<>(2);
 		for (int i = 2; i < 4; i++) {
-			futures.add(CompletableFuture.runAsync(() ->
+			rejected.add(CompletableFuture.runAsync(() ->
 					assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::shortAccessTimeoutOperation)
 							.withMessageContaining(AnnotatedMethodBean.class.getName() + ".shortAccessTimeoutOperation")
 							.extracting(InvocationRejectedException::getTarget).isSameAs(proxy)));
+		}
+		try {
+			CompletableFuture.allOf(rejected.toArray(new CompletableFuture[0])).join();
+		}
+		finally {
+			target.release.countDown();
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 		assertThat(target.current).hasValue(0);
@@ -239,17 +255,24 @@ class ConcurrencyLimitTests {
 		List<CompletableFuture<?>> futures = new ArrayList<>(30);
 		futures.add(CompletableFuture.runAsync(proxy::concurrentOperation));
 		futures.add(CompletableFuture.runAsync(proxy::otherOperation));
-		Thread.sleep(50);
-		futures.add(CompletableFuture.runAsync(() ->
+		assertThat(target.started.await(5, TimeUnit.SECONDS)).isTrue();
+		List<CompletableFuture<?>> rejected = new ArrayList<>(2);
+		rejected.add(CompletableFuture.runAsync(() ->
 				assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::concurrentOperation)
 						.withMessageContaining(AnnotatedClassBeanWithRejection.class.getName())
 						.extracting(InvocationRejectedException::getTarget).isSameAs(proxy)));
-		futures.add(CompletableFuture.runAsync(() ->
+		rejected.add(CompletableFuture.runAsync(() ->
 				assertThatExceptionOfType(InvocationRejectedException.class).isThrownBy(proxy::otherOperation)
 						.withMessageContaining(AnnotatedClassBeanWithRejection.class.getName())
 						.extracting(InvocationRejectedException::getTarget).isSameAs(proxy)));
 		for (int i = 0; i < 4; i++) {
 			futures.add(CompletableFuture.runAsync(proxy::overrideOperation));
+		}
+		try {
+			CompletableFuture.allOf(rejected.toArray(new CompletableFuture[0])).join();
+		}
+		finally {
+			target.release.countDown();
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 		assertThat(target.current).hasValue(0);
@@ -347,6 +370,10 @@ class ConcurrencyLimitTests {
 
 		final AtomicInteger current = new AtomicInteger();
 
+		final CountDownLatch started = new CountDownLatch(2);
+
+		final CountDownLatch release = new CountDownLatch(1);
+
 		final AtomicInteger counter = new AtomicInteger();
 
 		@ConcurrencyLimit(2)
@@ -382,8 +409,9 @@ class ConcurrencyLimitTests {
 			if (current.incrementAndGet() > 2) {
 				throw new IllegalStateException();
 			}
+			started.countDown();
 			try {
-				Thread.sleep(100);
+				release.await(5, TimeUnit.SECONDS);
 			}
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);
@@ -397,8 +425,9 @@ class ConcurrencyLimitTests {
 			if (current.incrementAndGet() > 2) {
 				throw new IllegalStateException();
 			}
+			started.countDown();
 			try {
-				Thread.sleep(100);
+				release.await(5, TimeUnit.SECONDS);
 			}
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);
@@ -532,14 +561,19 @@ class ConcurrencyLimitTests {
 
 		final AtomicInteger current = new AtomicInteger();
 
+		final CountDownLatch started = new CountDownLatch(2);
+
+		final CountDownLatch release = new CountDownLatch(1);
+
 		final AtomicInteger currentOverride = new AtomicInteger();
 
 		public void concurrentOperation() {
 			if (current.incrementAndGet() > 2) {
 				throw new IllegalStateException();
 			}
+			started.countDown();
 			try {
-				Thread.sleep(100);
+				release.await(5, TimeUnit.SECONDS);
 			}
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);
@@ -551,8 +585,9 @@ class ConcurrencyLimitTests {
 			if (current.incrementAndGet() > 2) {
 				throw new IllegalStateException();
 			}
+			started.countDown();
 			try {
-				Thread.sleep(100);
+				release.await(5, TimeUnit.SECONDS);
 			}
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);

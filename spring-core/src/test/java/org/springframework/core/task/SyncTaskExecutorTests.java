@@ -9,7 +9,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -95,12 +97,19 @@ class SyncTaskExecutorTests {
 		ConcurrentClass target = new ConcurrentClass();
 		List<CompletableFuture<?>> futures = new ArrayList<>(10);
 		for (int i = 0; i < 2; i++) {
-			futures.add(CompletableFuture.runAsync(() -> executor.execute(target::concurrentOperation)));
+			futures.add(CompletableFuture.runAsync(() -> executor.execute(target::blockingOperation)));
 		}
-		Thread.sleep(50);
+		assertThat(target.started.await(5, TimeUnit.SECONDS)).isTrue();
+		List<CompletableFuture<?>> rejected = new ArrayList<>(2);
 		for (int i = 2; i < 4; i++) {
-			futures.add(CompletableFuture.runAsync(() ->
+			rejected.add(CompletableFuture.runAsync(() ->
 					assertThatExceptionOfType(TaskRejectedException.class).isThrownBy(() -> executor.execute(target::concurrentOperation))));
+		}
+		try {
+			CompletableFuture.allOf(rejected.toArray(new CompletableFuture[0])).join();
+		}
+		finally {
+			target.release.countDown();
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 		assertThat(target.current).hasValue(0);
@@ -120,12 +129,19 @@ class SyncTaskExecutorTests {
 		ConcurrentClass target = new ConcurrentClass();
 		List<CompletableFuture<?>> futures = new ArrayList<>(10);
 		for (int i = 0; i < 2; i++) {
-			futures.add(CompletableFuture.runAsync(() -> executor.execute(target::concurrentOperation)));
+			futures.add(CompletableFuture.runAsync(() -> executor.execute(target::blockingOperation)));
 		}
-		Thread.sleep(50);
+		assertThat(target.started.await(5, TimeUnit.SECONDS)).isTrue();
+		List<CompletableFuture<?>> rejected = new ArrayList<>(2);
 		for (int i = 2; i < 4; i++) {
-			futures.add(CompletableFuture.runAsync(() ->
+			rejected.add(CompletableFuture.runAsync(() ->
 					assertThatExceptionOfType(TaskRejectedException.class).isThrownBy(() -> executor.execute(target::concurrentOperation))));
+		}
+		try {
+			CompletableFuture.allOf(rejected.toArray(new CompletableFuture[0])).join();
+		}
+		finally {
+			target.release.countDown();
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 		assertThat(target.current).hasValue(0);
@@ -139,12 +155,31 @@ class SyncTaskExecutorTests {
 
 		final AtomicInteger counter = new AtomicInteger();
 
+		final CountDownLatch started = new CountDownLatch(2);
+
+		final CountDownLatch release = new CountDownLatch(1);
+
 		public void concurrentOperation() {
 			if (current.incrementAndGet() > 2) {
 				throw new IllegalStateException();
 			}
 			try {
 				Thread.sleep(100);
+			}
+			catch (InterruptedException ex) {
+				throw new IllegalStateException(ex);
+			}
+			current.decrementAndGet();
+			counter.incrementAndGet();
+		}
+
+		public void blockingOperation() {
+			if (current.incrementAndGet() > 2) {
+				throw new IllegalStateException();
+			}
+			started.countDown();
+			try {
+				release.await(5, TimeUnit.SECONDS);
 			}
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);
