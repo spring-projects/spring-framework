@@ -172,19 +172,21 @@ class SimpleAsyncTaskExecutorTests {
 	@Test
 	void taskTerminationTimeoutWithLateInterrupt() throws InterruptedException {
 		AtomicBoolean interrupted = new AtomicBoolean();
+		CountDownLatch started = new CountDownLatch(1);
 		Future<?> future;
 		try (SimpleAsyncTaskExecutor executor = new SimpleAsyncTaskExecutor()) {
 			executor.setTaskTerminationTimeout(200);
 			future = executor.submit(() -> {
+				started.countDown();
 				try {
-					Thread.sleep(500);
+					Thread.sleep(5000);
 				}
 				catch (InterruptedException ex) {
 					Thread.currentThread().interrupt();
 					interrupted.set(true);
 				}
 			});
-			Thread.sleep(100);
+			assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 		}
 		assertThatNoException().isThrownBy(future::get);
 		assertThat(interrupted).isTrue();
@@ -193,20 +195,22 @@ class SimpleAsyncTaskExecutorTests {
 	@Test
 	void taskTerminationTimeoutWithEarlyInterrupt() throws InterruptedException {
 		AtomicBoolean interrupted = new AtomicBoolean();
+		CountDownLatch started = new CountDownLatch(1);
 		Future<?> future;
 		try (SimpleAsyncTaskExecutor executor = new SimpleAsyncTaskExecutor()) {
 			executor.setTaskTerminationTimeout(500);
 			executor.setCancelRemainingTasksOnClose(true);
 			future = executor.submit(() -> {
+				started.countDown();
 				try {
-					Thread.sleep(200);
+					Thread.sleep(5000);
 				}
 				catch (InterruptedException ex) {
 					Thread.currentThread().interrupt();
 					interrupted.set(true);
 				}
 			});
-			Thread.sleep(100);
+			assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 		}
 		assertThatNoException().isThrownBy(future::get);
 		assertThat(interrupted).isTrue();
@@ -215,19 +219,21 @@ class SimpleAsyncTaskExecutorTests {
 	@Test
 	void cancelRemainingTasksOnClose() throws InterruptedException {
 		AtomicBoolean interrupted = new AtomicBoolean();
+		CountDownLatch started = new CountDownLatch(1);
 		Future<?> future;
 		try (SimpleAsyncTaskExecutor executor = new SimpleAsyncTaskExecutor()) {
 			executor.setCancelRemainingTasksOnClose(true);
 			future = executor.submit(() -> {
+				started.countDown();
 				try {
-					Thread.sleep(200);
+					Thread.sleep(5000);
 				}
 				catch (InterruptedException ex) {
 					Thread.currentThread().interrupt();
 					interrupted.set(true);
 				}
 			});
-			Thread.sleep(100);
+			assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 		}
 		assertThatNoException().isThrownBy(future::get);
 		assertThat(interrupted).isTrue();
