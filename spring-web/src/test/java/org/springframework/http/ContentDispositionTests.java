@@ -196,6 +196,12 @@ class ContentDispositionTests {
 		}
 
 		@Test
+		void parseSingleQuoteParameterValue() {
+			ContentDisposition cd = ContentDisposition.parse("form-data; name=\"");
+			assertThat(cd.getName()).isEqualTo("\"");
+		}
+
+		@Test
 		void parseWithExtraSemicolons() {
 			assertThat(parse("form-data; name=\"foo\";; ; filename=\"foo.txt\";"))
 					.isEqualTo(ContentDisposition.formData()

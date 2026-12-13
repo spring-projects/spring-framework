@@ -238,7 +238,8 @@ public final class ContentDisposition {
 			int eqIndex = part.indexOf('=');
 			if (eqIndex != -1) {
 				String attribute = part.substring(0, eqIndex).toLowerCase(Locale.ROOT);
-				String value = (part.startsWith("\"", eqIndex + 1) && part.endsWith("\"") ?
+				String value = (part.length() > eqIndex + 2 &&
+						part.startsWith("\"", eqIndex + 1) && part.endsWith("\"") ?
 						part.substring(eqIndex + 2, part.length() - 1) :
 						part.substring(eqIndex + 1));
 				if (attribute.equals("name") ) {
