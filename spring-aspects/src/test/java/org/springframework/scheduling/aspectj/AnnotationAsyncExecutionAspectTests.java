@@ -10,6 +10,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -170,23 +171,24 @@ class AnnotationAsyncExecutionAspectTests {
 
 		int submitCompleteCounter;
 
+		private Future<?> lastSubmittedTask;
+
 		@Override
 		public <T> Future<T> submit(Callable<T> task) {
 			submitStartCounter++;
 			Future<T> future = super.submit(task);
 			submitCompleteCounter++;
-			synchronized (this) {
-				notifyAll();
-			}
+			this.lastSubmittedTask = future;
 			return future;
 		}
 
-		public synchronized void waitForCompletion() {
+		public void waitForCompletion() {
+			assertThat(this.lastSubmittedTask).as("No task has been submitted").isNotNull();
 			try {
-				wait(WAIT_TIME);
+				this.lastSubmittedTask.get(WAIT_TIME, TimeUnit.MILLISECONDS);
 			}
-			catch (InterruptedException ex) {
-				throw new AssertionError("Didn't finish the async job in " + WAIT_TIME + " milliseconds");
+			catch (Exception ex) {
+				throw new AssertionError("Didn't finish the async job in " + WAIT_TIME + " milliseconds", ex);
 			}
 		}
 	}
