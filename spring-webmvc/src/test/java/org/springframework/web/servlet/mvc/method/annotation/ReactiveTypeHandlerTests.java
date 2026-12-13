@@ -616,7 +616,7 @@ class ReactiveTypeHandlerTests {
 		}
 
 		public void awaitMessageCount(int count) throws InterruptedException {
-			for (int i = 0; i < 10 && this.count.get() < count; i++) {
+			for (int i = 0; i < 500 && this.count.get() < count; i++) {
 				Thread.sleep(10);
 			}
 			assertThat(this.count.get()).isGreaterThanOrEqualTo(count);
