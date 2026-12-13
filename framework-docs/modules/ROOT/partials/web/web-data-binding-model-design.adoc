@@ -66,3 +66,12 @@ you can also narrow it through attributes on `ControllerAdvice`:
 		}
 	}
 ----
+
+WARNING: `DataBinder` can alternatively be configured to bind directly to fields instead
+of invoking setters, via `initDirectFieldAccess()` on `DataBinder` or the
+`directFieldAccess` flag in `ConfigurableWebBindingInitializer`. Direct field access
+matches fields regardless of their visibility and bypasses setter methods. Consequently,
+it is an advanced option for trusted scenarios and should not be used for binding
+untrusted input such as web requests. See
+xref:core/validation/data-binding.adoc#data-binding-direct-field-access[Direct Field Access]
+for details.
