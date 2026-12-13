@@ -25,6 +25,8 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.springframework.beans.factory.config.RuntimeBeanReference;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -83,6 +85,14 @@ class BeanFactoryUtilsTests {
 		this.listableBeanFactory = child;
 	}
 
+
+	@ParameterizedTest
+	@CsvSource({"'', ''", "bean, bean", "&bean, bean", "&&bean, bean",
+			"&, ''", "&&, ''", "&&&, ''"})
+	void transformedBeanName(String name, String expectedName) {
+		assertThat(BeanFactoryUtils.transformedBeanName(name)).isEqualTo(expectedName);
+		assertThat(BeanFactoryUtils.transformedBeanName(name)).isEqualTo(expectedName);
+	}
 
 	@Test
 	void hierarchicalCountBeansWithNonHierarchicalFactory() {

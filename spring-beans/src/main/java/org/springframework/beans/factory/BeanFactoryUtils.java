@@ -92,7 +92,7 @@ public abstract class BeanFactoryUtils {
 			do {
 				beanName = beanName.substring(1);  // length of '&'
 			}
-			while (beanName.charAt(0) == BeanFactory.FACTORY_BEAN_PREFIX_CHAR);
+			while (!beanName.isEmpty() && beanName.charAt(0) == BeanFactory.FACTORY_BEAN_PREFIX_CHAR);
 			return beanName;
 		});
 	}
