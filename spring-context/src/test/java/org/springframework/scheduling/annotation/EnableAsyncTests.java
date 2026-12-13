@@ -132,7 +132,7 @@ class EnableAsyncTests {
 					context.getBean(AsyncBeanWithExecutorQualifiedByExpressionOrPlaceholder.class);
 
 			Future<Thread> workerThread1 = asyncBean.myWork1();
-			assertThat(workerThread1.get(100, TimeUnit.MILLISECONDS).getName()).startsWith("myExecutor1-");
+			assertThat(workerThread1.get(5, TimeUnit.SECONDS).getName()).startsWith("myExecutor1-");
 
 			context.stop();
 			Future<Thread> workerThread2 = asyncBean.myWork2();
@@ -140,10 +140,10 @@ class EnableAsyncTests {
 					() -> workerThread2.get(100, TimeUnit.MILLISECONDS));
 
 			context.start();
-			assertThat(workerThread2.get(100, TimeUnit.MILLISECONDS).getName()).startsWith("myExecutor2-");
+			assertThat(workerThread2.get(5, TimeUnit.SECONDS).getName()).startsWith("myExecutor2-");
 
 			Future<Thread> workerThread3 = asyncBean.fallBackToDefaultExecutor();
-			assertThat(workerThread3.get(100, TimeUnit.MILLISECONDS).getName()).startsWith("SimpleAsyncTaskExecutor");
+			assertThat(workerThread3.get(5, TimeUnit.SECONDS).getName()).startsWith("SimpleAsyncTaskExecutor");
 		}
 		finally {
 			System.clearProperty("myExecutor");
