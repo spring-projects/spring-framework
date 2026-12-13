@@ -553,20 +553,20 @@ class RetryInterceptorTests {
 			throw new IOException(Integer.toString(counter));
 		}
 
-		@Retryable(timeout = 20, delay = 0)
+		@Retryable(timeout = 200, delay = 0)
 		public void retryOperationWithTimeoutExceededAfterFirstRetry() throws Exception {
 			counter++;
 			if (counter == 2) {
-				Thread.sleep(100);
+				Thread.sleep(500);
 			}
 			throw new IOException(Integer.toString(counter));
 		}
 
-		@Retryable(timeout = 20, delay = 0)
+		@Retryable(timeout = 200, delay = 0)
 		public void retryOperationWithTimeoutExceededAfterSecondRetry() throws Exception {
 			counter++;
 			if (counter == 3) {
-				Thread.sleep(100);
+				Thread.sleep(500);
 			}
 			throw new IOException(Integer.toString(counter));
 		}
