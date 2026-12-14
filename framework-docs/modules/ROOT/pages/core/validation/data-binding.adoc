@@ -380,6 +380,18 @@ Note that direct field access is not suitable for a target object that is a prox
 state is typically held in the fields of the proxied object rather than in the proxy
 itself.
 
+[NOTE]
+====
+Binding to `final` fields is discouraged. Although direct field access can currently
+modify a `final` instance field in a regular class, the Java runtime does not permit
+this for the fields of record classes. Furthermore, as of Java 26 the Java runtime
+issues a warning when a `final` field is modified via reflection, and future Java
+versions will prevent such modifications by default (see
+https://openjdk.org/jeps/500[JEP 500]). Fields that are intended as binding targets
+should therefore not be declared `final`. Alternatively, consider using
+<<data-binding-constructor-binding,constructor binding>> for immutable target objects.
+====
+
 [WARNING]
 ====
 Direct field access is an advanced option for trusted scenarios. Since it bypasses the

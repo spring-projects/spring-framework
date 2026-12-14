@@ -443,6 +443,11 @@ public class DataBinder implements PropertyEditorRegistry, TypeConverter {
 	 * <p>Note that direct field access is not suitable for a target object
 	 * that is a proxy, since state is typically held in the fields of the
 	 * proxied object rather than in the proxy itself.
+	 * <p>Binding to {@code final} fields is discouraged: recent Java versions
+	 * issue a warning when a {@code final} field is modified via reflection,
+	 * and future Java versions will prevent such modifications by default.
+	 * Consider {@linkplain #construct constructor binding} for immutable
+	 * target objects instead.
 	 * <p><b>NOTE: This is an advanced option for trusted scenarios.</b>
 	 * Do not use direct field access for data binding from untrusted sources.
 	 * @see #initBeanPropertyAccess()

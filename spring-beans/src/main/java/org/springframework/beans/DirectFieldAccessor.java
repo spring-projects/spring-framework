@@ -28,6 +28,11 @@ import org.springframework.util.ReflectionUtils;
  * <p>A DirectFieldAccessor's default for the "extractOldValueForEditor" setting
  * is "true", since a field can always be read without side effects.
  *
+ * <p>Setting the value of a {@code final} field is discouraged: recent Java
+ * versions issue a warning when a {@code final} field is modified via
+ * reflection, and future Java versions will prevent such modifications by
+ * default.
+ *
  * @author Juergen Hoeller
  * @author Stephane Nicoll
  * @since 2.0
