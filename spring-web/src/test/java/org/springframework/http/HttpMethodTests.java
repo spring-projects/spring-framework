@@ -6,8 +6,11 @@
 package org.springframework.http;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
  * @author Arjen Poutsma
@@ -56,6 +59,19 @@ class HttpMethodTests {
 		HttpMethod other = HttpMethod.valueOf("foo");
 		assertThat(foo).isNotSameAs(other);
 		assertThat(foo).isEqualTo(other);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "PROPFIND", "M-SEARCH", "foo.bar", "X_Y~1", "!#$%&'*+-.^_`|~" })
+	void valueOfAcceptsTokens(String value) {
+		assertThat(HttpMethod.valueOf(value).name()).isEqualTo(value);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", " ", "GE T", "FOO\n", "FOO\r", "FOO\t", "FO(O", "FOO/", "FO\"O" })
+	void valueOfRejectsNonTokens(String value) {
+		assertThatIllegalArgumentException().isThrownBy(() -> HttpMethod.valueOf(value))
+				.withMessageContaining("Invalid HTTP method");
 	}
 
 	@Test

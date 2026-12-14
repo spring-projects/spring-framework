@@ -88,6 +88,8 @@ public final class HttpMethod implements Comparable<HttpMethod>, Serializable {
 
 
 	private HttpMethod(String name) {
+		Assert.isTrue(isToken(name), () -> "Invalid HTTP method: '" + name +
+				"' is not a valid token, see RFC 9110, section 5.6.2");
 		this.name = name;
 	}
 
@@ -121,6 +123,8 @@ public final class HttpMethod implements Comparable<HttpMethod>, Serializable {
 	 * {@linkplain #equals(Object) equal} and do not {@linkplain #matches(String) match}.
 	 * @param method the method value as a String
 	 * @return the corresponding {@code HttpMethod}
+	 * @throws IllegalArgumentException if the given value is not a valid
+	 * method token as defined in <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2">RFC 9110</a>
 	 */
 	public static HttpMethod valueOf(String method) {
 		Assert.notNull(method, "Method must not be null");
@@ -136,6 +140,24 @@ public final class HttpMethod implements Comparable<HttpMethod>, Serializable {
 			case "QUERY" -> QUERY;
 			default -> new HttpMethod(method);
 		};
+	}
+
+	/**
+	 * Determine whether the given value is a valid token, per RFC 9110.
+	 */
+	private static boolean isToken(String value) {
+		if (value.isEmpty()) {
+			return false;
+		}
+		for (int i = 0; i < value.length(); i++) {
+			char ch = value.charAt(i);
+			boolean valid = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+					(ch >= '0' && ch <= '9') || (ch < 128 && "!#$%&'*+-.^_`|~".indexOf(ch) >= 0);
+			if (!valid) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 
