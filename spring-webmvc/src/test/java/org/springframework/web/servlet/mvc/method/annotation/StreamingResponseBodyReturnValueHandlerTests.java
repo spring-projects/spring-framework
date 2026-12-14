@@ -88,7 +88,7 @@ class StreamingResponseBodyReturnValueHandlerTests {
 	}
 
 
-	@Test
+	@Test // gh-37687
 	void streamingResponseBodyFlushCommitsResponse() throws Exception {
 		CountDownLatch latch = new CountDownLatch(1);
 		AtomicBoolean committedAfterFlush = new AtomicBoolean();
