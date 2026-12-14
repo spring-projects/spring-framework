@@ -261,7 +261,7 @@ public class MockHttpServletRequest implements HttpServletRequest {
 	 * @see #MockHttpServletRequest(ServletContext, String, String)
 	 */
 	public MockHttpServletRequest() {
-		this(null, "", "");
+		this(null, "GET", "");
 	}
 
 	/**
@@ -284,7 +284,7 @@ public class MockHttpServletRequest implements HttpServletRequest {
 	 * @see #MockHttpServletRequest(ServletContext, String, String)
 	 */
 	public MockHttpServletRequest(@Nullable ServletContext servletContext) {
-		this(servletContext, "", "");
+		this(servletContext, "GET", "");
 	}
 
 	/**
