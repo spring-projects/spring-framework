@@ -136,6 +136,8 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	 */
 	public static final String STRICT_LOCKING_PROPERTY_NAME = "spring.locking.strict";
 
+	private static final NamedBeanHolder<NullBean> NON_UNIQUE_MARKER = new NamedBeanHolder<>("", new NullBean());
+
 	private static @Nullable Class<?> jakartaInjectProviderClass;
 
 	static {
@@ -545,6 +547,9 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	private <T> @Nullable T resolveBean(ResolvableType requiredType, @Nullable Object @Nullable [] args, boolean nonUniqueAsNull) {
 		NamedBeanHolder<T> namedBean = resolveNamedBean(requiredType, args, nonUniqueAsNull);
 		if (namedBean != null) {
+			if (namedBean == NON_UNIQUE_MARKER) {
+				return null;
+			}
 			return namedBean.getBeanInstance();
 		}
 		BeanFactory parent = getParentBeanFactory();
@@ -1564,8 +1569,8 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	}
 
 	@SuppressWarnings("unchecked")
-	private <T> @Nullable NamedBeanHolder<T> resolveNamedBean(
-			ResolvableType requiredType, @Nullable Object @Nullable [] args, boolean nonUniqueAsNull) throws BeansException {
+	private <T> @Nullable NamedBeanHolder<T> resolveNamedBean(ResolvableType requiredType,
+			@Nullable Object @Nullable [] args, boolean nonUniqueAsMarker) throws BeansException {
 
 		Assert.notNull(requiredType, "Required type must not be null");
 		String[] candidateNames = getBeanNamesForType(requiredType);
@@ -1613,7 +1618,10 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 				}
 				return new NamedBeanHolder<>(candidateName, (T) beanInstance);
 			}
-			if (!nonUniqueAsNull) {
+			if (nonUniqueAsMarker) {
+				return (NamedBeanHolder<T>) NON_UNIQUE_MARKER;
+			}
+			else {
 				throw new NoUniqueBeanDefinitionException(requiredType, candidates.keySet());
 			}
 		}
