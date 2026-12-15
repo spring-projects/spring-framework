@@ -5,6 +5,10 @@
 
 package org.springframework.web.servlet.resource;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -12,10 +16,12 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 
 import org.springframework.cache.Cache;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.servlet.resource.GzipSupport.GzippedFiles;
@@ -106,6 +112,22 @@ class EncodedResourceResolverTests {
 		assertThat(resolved.getDescription()).isEqualTo(getResource(file).getDescription());
 		assertThat(resolved.getFilename()).isEqualTo(getResource(file).getFilename());
 		assertThat(resolved).isNotInstanceOf(HttpResource.class);
+	}
+
+	@Test  // gh-37210
+	void resolveWithServerPreferredCoding(@TempDir Path tempDir) throws IOException {
+		Files.writeString(tempDir.resolve("foo.js"), "plain");
+		Files.writeString(tempDir.resolve("foo.js.gz"), "gzip");
+		Files.writeString(tempDir.resolve("foo.js.br"), "brotli");
+		List<Resource> locations = List.of(new FileSystemResource(tempDir.toAbsolutePath() + "/"));
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addHeader("Accept-Encoding", "gzip, deflate, br, zstd");
+		Resource actual = this.resolver.resolveResource(request, "foo.js", locations);
+
+		assertThat(actual.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("brotli");
+		assertThat(actual).isInstanceOf(HttpResource.class);
+		HttpHeaders headers = ((HttpResource) actual).getResponseHeaders();
+		assertThat(headers.getFirst(HttpHeaders.CONTENT_ENCODING)).isEqualTo("br");
 	}
 
 	@Test  // SPR-13149
