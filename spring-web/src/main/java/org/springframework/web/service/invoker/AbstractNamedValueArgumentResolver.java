@@ -143,7 +143,7 @@ public abstract class AbstractNamedValueArgumentResolver implements HttpServiceA
 
 		if (supportsMultiValues) {
 			if (ObjectUtils.isArray(value)) {
-				value = Arrays.asList((Object[]) value);
+				value = Arrays.asList(ObjectUtils.toObjectArray(value));
 			}
 			if (value instanceof Collection<?> elements) {
 				parameter = parameter.nested();
