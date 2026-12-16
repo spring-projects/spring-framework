@@ -5,6 +5,8 @@
 
 package org.springframework.web.servlet.view.json;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -14,6 +16,7 @@ import java.util.Set;
 import com.fasterxml.jackson.annotation.JsonFilter;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonView;
+import jakarta.servlet.ServletOutputStream;
 import org.junit.jupiter.api.Test;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ContextFactory;
@@ -38,10 +41,12 @@ import org.springframework.http.MediaType;
 import org.springframework.ui.ModelMap;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.servlet.View;
+import org.springframework.web.testfixture.servlet.DelegatingServletOutputStream;
 import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
 import org.springframework.web.testfixture.servlet.MockHttpServletResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIOException;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -281,6 +286,41 @@ class JacksonJsonViewTests {
 		assertThat(content).contains("\"property1\":\"value\"");
 		assertThat(content).doesNotContain("\"property2\":\"value\"");
 		assertThat(content).doesNotContain(FilterProvider.class.getName());
+	}
+
+	@Test
+	void renderWithIOExceptionOnFlush() {
+		IOException ioException = new IOException("Broken pipe");
+		Map<String, Object> model = Map.of("foo", "bar");
+
+		assertThatIOException()
+				.isThrownBy(() -> view.render(model, request, failingResponse(ioException)))
+				.isSameAs(ioException);
+	}
+
+	@Test
+	void renderWithIOExceptionDuringSerialization() {
+		IOException ioException = new IOException("Broken pipe");
+		// Large enough for the generator to write to the stream within a serializer
+		Map<String, Object> model = Map.of("foo", "a".repeat(100_000));
+
+		assertThatIOException()
+				.isThrownBy(() -> view.render(model, request, failingResponse(ioException)))
+				.isSameAs(ioException);
+	}
+
+	private static MockHttpServletResponse failingResponse(IOException ex) {
+		return new MockHttpServletResponse() {
+			@Override
+			public ServletOutputStream getOutputStream() {
+				return new DelegatingServletOutputStream(new OutputStream() {
+					@Override
+					public void write(int b) throws IOException {
+						throw ex;
+					}
+				});
+			}
+		};
 	}
 
 	private void validateResult() throws Exception {

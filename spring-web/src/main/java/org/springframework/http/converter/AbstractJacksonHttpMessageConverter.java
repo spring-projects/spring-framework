@@ -431,6 +431,10 @@ public abstract class AbstractJacksonHttpMessageConverter<T extends ObjectMapper
 			throw new HttpMessageConversionException("Type definition error: " + ex.getType(), ex);
 		}
 		catch (JacksonException ex) {
+			// I/O error wrapped by Jackson, as a DatabindException if within a serializer
+			if (ex.getCause() instanceof IOException ioEx) {
+				throw ioEx;
+			}
 			throw new HttpMessageNotWritableException("Could not write JSON: " + ex.getOriginalMessage(), ex);
 		}
 	}
