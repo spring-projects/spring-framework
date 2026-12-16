@@ -10,6 +10,8 @@ import java.util.function.BiConsumer;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -180,14 +182,6 @@ class ContentDispositionTests {
 		}
 
 		@Test
-		void parseBackslashInLastPosition() {
-			ContentDisposition cd = ContentDisposition.parse("form-data; name=\"foo\"; filename=\"bar\\\"");
-			assertThat(cd.getName()).isEqualTo("foo");
-			assertThat(cd.getFilename()).isEqualTo("bar\\");
-			assertThat(cd.toString()).isEqualTo("form-data; name=\"foo\"; filename=\"bar\\\\\"");
-		}
-
-		@Test
 		void parseWindowsPath() {
 			ContentDisposition cd = ContentDisposition.parse("form-data; name=\"foo\"; filename=\"D:\\foo\\bar.txt\"");
 			assertThat(cd.getName()).isEqualTo("foo");
@@ -225,6 +219,18 @@ class ContentDispositionTests {
 		@Test
 		void parseInvalidParameter() {
 			assertThatIllegalArgumentException().isThrownBy(() -> parse("foo;bar"));
+		}
+
+		@ParameterizedTest
+		@ValueSource(strings = {
+				"form-data; name=\"",
+				"form-data; name=\"foo",
+				"form-data; name=foo\"",
+				"form-data; name=\"foo\"; filename=\"bar\\\"",
+				"form-data; filename=\"bar\\\"; name=\"foo\""
+		})
+		void parseUnbalancedQuotes(String input) {
+			assertThatIllegalArgumentException().isThrownBy(() -> parse(input));
 		}
 
 

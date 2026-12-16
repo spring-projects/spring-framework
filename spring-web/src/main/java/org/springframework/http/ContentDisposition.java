@@ -332,6 +332,9 @@ public final class ContentDisposition {
 					escaped = (!escaped && ch == '\\');
 					nextIndex++;
 				}
+				if (quoted) {
+					throw new IllegalArgumentException("Content-Disposition header has unbalanced quotes");
+				}
 				String part = headerValue.substring(index + 1, nextIndex).trim();
 				if (!part.isEmpty()) {
 					parts.add(part);
