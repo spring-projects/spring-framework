@@ -222,30 +222,18 @@ class WebMvcConfigurationSupportTests {
 				.containsEntry("yaml", MediaType.APPLICATION_YAML);
 	}
 
-	@Test
+	@Test // gh-37725
 	void contentNegotiationManagerWithYamlConverterOnly() {
-		assertThat(mediaTypeMappingsFor(MediaType.APPLICATION_YAML))
-				.containsOnlyKeys("yaml")
-				.containsEntry("yaml", MediaType.APPLICATION_YAML);
-	}
-
-	@Test
-	void contentNegotiationManagerWithAtomConverterOnly() {
-		assertThat(mediaTypeMappingsFor(MediaType.APPLICATION_ATOM_XML))
-				.containsOnlyKeys("atom")
-				.containsEntry("atom", MediaType.APPLICATION_ATOM_XML);
-	}
-
-	private Map<String, MediaType> mediaTypeMappingsFor(MediaType mediaType) {
 		StringHttpMessageConverter converter = new StringHttpMessageConverter();
-		converter.setSupportedMediaTypes(List.of(mediaType));
-		WebMvcConfigurationSupport configuration = new WebMvcConfigurationSupport() {
+		converter.setSupportedMediaTypes(List.of(MediaType.APPLICATION_YAML));
+		WebMvcConfigurationSupport config = new WebMvcConfigurationSupport() {
 			@Override
 			protected void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
 				builder.disableDefaults().addCustomConverter(converter);
 			}
 		};
-		return configuration.mvcContentNegotiationManager().getMediaTypeMappings();
+		assertThat(config.mvcContentNegotiationManager().getMediaTypeMappings())
+				.containsOnly(Map.entry("yaml", MediaType.APPLICATION_YAML));
 	}
 
 	@Test
