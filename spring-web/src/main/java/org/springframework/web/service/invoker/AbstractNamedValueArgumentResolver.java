@@ -179,9 +179,15 @@ public abstract class AbstractNamedValueArgumentResolver implements HttpServiceA
 		if (this.conversionService != null && !(value instanceof String)) {
 			Object beforeValue = value;
 			parameter = parameter.nestedIfOptional();
+			TypeDescriptor sourceType = new TypeDescriptor(parameter);
 			Class<?> type = parameter.getNestedParameterType();
+			if (type.isArray()) {
+				// In contrast to MethodParameter#getNestedParameterType(), a TypeDescriptor
+				// resolves the component type for a nested array parameter.
+				type = sourceType.getType();
+			}
 			value = (type != Object.class && !type.isArray() ?
-					this.conversionService.convert(value, new TypeDescriptor(parameter), STRING_TARGET_TYPE) :
+					this.conversionService.convert(value, sourceType, STRING_TARGET_TYPE) :
 					this.conversionService.convert(value, String.class));
 			if (!StringUtils.hasText((String) value) && !required && beforeValue == null) {
 				value = null;

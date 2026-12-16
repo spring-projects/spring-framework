@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.annotation.AliasFor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.NumberFormat;
 import org.springframework.format.support.DefaultFormattingConversionService;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -91,6 +92,30 @@ class NamedValueArgumentResolverTests {
 	void primitiveArrayTestValue() {
 		this.service.executePrimitiveArray(new int[] {1, 2, 3});
 		assertTestValue("testValues", "1", "2", "3");
+	}
+
+	@Test  // gh-37893
+	void listWithNumberFormat() {
+		this.service.executeListWithNumberFormat(List.of(1, 2, 3));
+		assertTestValue("testValues", "001", "002", "003");
+	}
+
+	@Test  // gh-37893
+	void arrayWithNumberFormat() {
+		this.service.executeArrayWithNumberFormat(1, 2, 3);
+		assertTestValue("testValues", "001", "002", "003");
+	}
+
+	@Test  // gh-37893
+	void primitiveArrayWithNumberFormat() {
+		this.service.executePrimitiveArrayWithNumberFormat(1, 2, 3);
+		assertTestValue("testValues", "001", "002", "003");
+	}
+
+	@Test  // gh-37893
+	void arrayWithDateTimeFormat() {
+		this.service.executeArrayWithDateTimeFormat(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 17));
+		assertTestValue("testValues", "16.12.2026", "17.12.2026");
 	}
 
 	@Test
@@ -196,6 +221,18 @@ class NamedValueArgumentResolverTests {
 
 		@GetExchange
 		void executePrimitiveArray(@TestValue int[] testValues);
+
+		@GetExchange
+		void executeListWithNumberFormat(@TestValue @NumberFormat(pattern = "000") List<Integer> testValues);
+
+		@GetExchange
+		void executeArrayWithNumberFormat(@TestValue @NumberFormat(pattern = "000") Integer... testValues);
+
+		@GetExchange
+		void executePrimitiveArrayWithNumberFormat(@TestValue @NumberFormat(pattern = "000") int... testValues);
+
+		@GetExchange
+		void executeArrayWithDateTimeFormat(@TestValue @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate... testValues);
 
 		@GetExchange
 		void executeNamed(@TestValue(name = "valueRenamed") String value);
