@@ -88,6 +88,12 @@ class NamedValueArgumentResolverTests {
 	}
 
 	@Test
+	void primitiveArrayTestValue() {
+		this.service.executePrimitiveArray(new int[] {1, 2, 3});
+		assertTestValue("testValues", "1", "2", "3");
+	}
+
+	@Test
 	void namedTestValue() {
 		this.service.executeNamed("test");
 		assertTestValue("valueRenamed", "test");
@@ -187,6 +193,9 @@ class NamedValueArgumentResolverTests {
 
 		@GetExchange
 		void executeArray(@TestValue Object... testValues);
+
+		@GetExchange
+		void executePrimitiveArray(@TestValue int[] testValues);
 
 		@GetExchange
 		void executeNamed(@TestValue(name = "valueRenamed") String value);
