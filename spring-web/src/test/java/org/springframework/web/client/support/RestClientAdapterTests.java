@@ -351,6 +351,25 @@ class RestClientAdapterTests {
 	}
 
 	@Test
+	void putWithCookiesAndDefaultCookie() throws Exception {
+		prepareResponse(builder -> builder.code(200));
+
+		RestClient restClient = RestClient.builder()
+				.baseUrl(this.anotherServer.url("/").toString())
+				.defaultCookie("defaultCookie", "test0")
+				.build();
+
+		RestClientAdapter adapter = RestClientAdapter.create(restClient);
+		Service service = HttpServiceProxyFactory.builderFor(adapter).build().createClient(Service.class);
+
+		service.putWithCookies("test1", "test2");
+
+		RecordedRequest request = this.anotherServer.takeRequest();
+		assertThat(request.getHeaders().get("Cookie"))
+				.isEqualTo("defaultCookie=test0; firstCookie=test1; secondCookie=test2");
+	}
+
+	@Test
 	void getInputStream() throws Exception {
 		prepareResponse(builder ->
 				builder.setHeader("Content-Type", "text/plain").body("Hello Spring 2!"));
