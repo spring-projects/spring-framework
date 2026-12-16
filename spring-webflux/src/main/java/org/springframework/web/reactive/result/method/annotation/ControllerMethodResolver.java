@@ -122,6 +122,8 @@ class ControllerMethodResolver {
 
 	private final Map<Class<?>, SessionAttributesHandler> sessionAttributesHandlerCache = new ConcurrentHashMap<>(64);
 
+	private final Map<HandlerMethod, InvocableHandlerMethod> invocableRequestMappingMethodCache =
+			new ConcurrentHashMap<>(64);
 
 
 	ControllerMethodResolver(
@@ -315,11 +317,15 @@ class ControllerMethodResolver {
 	 * {@code @RequestMapping} method initialized with argument resolvers.
 	 */
 	public InvocableHandlerMethod getRequestMappingMethod(HandlerMethod handlerMethod) {
-		InvocableHandlerMethod invocable = new InvocableHandlerMethod(handlerMethod);
-		invocable.setArgumentResolvers(this.requestMappingResolvers);
-		invocable.setReactiveAdapterRegistry(this.reactiveAdapterRegistry);
-		invocable.setMethodValidator(this.methodValidator);
-		invocable.setInvocationScheduler(getSchedulerFor(handlerMethod));
+		InvocableHandlerMethod invocable = this.invocableRequestMappingMethodCache.get(handlerMethod);
+		if (invocable == null) {
+			invocable = new InvocableHandlerMethod(handlerMethod);
+			invocable.setArgumentResolvers(this.requestMappingResolvers);
+			invocable.setReactiveAdapterRegistry(this.reactiveAdapterRegistry);
+			invocable.setMethodValidator(this.methodValidator);
+			invocable.setInvocationScheduler(getSchedulerFor(handlerMethod));
+			this.invocableRequestMappingMethodCache.put(handlerMethod, invocable);
+		}
 		return invocable;
 	}
 

@@ -66,7 +66,7 @@ class RequestMappingIntegrationTests extends AbstractRequestMappingIntegrationTe
 		assertThat(getRestClient().get().uri("/").retrieve().body(String.class)).isEqualTo("root");
 
 		assertThat(getApplicationContext().getBean(TestExecutor.class).invocationCount.get()).isEqualTo(4);
-		assertThat(getApplicationContext().getBean(TestPredicate.class).invocationCount.get()).isEqualTo(4);
+		assertThat(getApplicationContext().getBean(TestPredicate.class).invocationCount.get()).isEqualTo(3);
 	}
 
 	@ParameterizedHttpServerTest
