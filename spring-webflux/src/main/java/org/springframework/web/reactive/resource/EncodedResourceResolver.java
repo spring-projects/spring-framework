@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
@@ -173,6 +174,8 @@ public class EncodedResourceResolver extends AbstractResourceResolver {
 
 	/**
 	 * Parse the accepted encodings from the given HTTP exchange request.
+	 * <p>A coding whose quality value is {@code 0} is omitted. That value
+	 * means the client does not accept the coding.
 	 */
 	static List<String> parseAcceptEncoding(ServerWebExchange exchange) {
 		String header = exchange.getRequest().getHeaders().getFirst("Accept-Encoding");
@@ -181,11 +184,61 @@ public class EncodedResourceResolver extends AbstractResourceResolver {
 		}
 		header = header.toLowerCase(Locale.ROOT);
 		return Arrays.stream(StringUtils.tokenizeToStringArray(header, ","))
-				.map(token -> {
-					int index = token.indexOf(';');
-					return (index >= 0 ? token.substring(0, index) : token).trim();
-				})
+				.map(EncodedResourceResolver::acceptedCoding)
+				.filter(Objects::nonNull)
 				.toList();
+	}
+
+	private static @Nullable String acceptedCoding(String token) {
+		int semicolon = token.indexOf(';');
+		String coding = (semicolon >= 0 ? token.substring(0, semicolon) : token).trim();
+		if (!StringUtils.hasText(coding) || hasZeroQuality(token)) {
+			return null;
+		}
+		return coding;
+	}
+
+	private static boolean hasZeroQuality(String token) {
+		int semicolon = token.indexOf(';');
+		if (semicolon < 0) {
+			return false;
+		}
+		String parameters = token.substring(semicolon + 1);
+		for (String parameter : StringUtils.tokenizeToStringArray(parameters, ";")) {
+			int equals = parameter.indexOf('=');
+			if (equals <= 0) {
+				continue;
+			}
+			String name = parameter.substring(0, equals).trim();
+			String value = parameter.substring(equals + 1).trim();
+			if ("q".equals(name) && isZeroQuality(value)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether {@code value} is a zero quality, as in {@code 0}, {@code 0.0},
+	 * or {@code 0.000}.
+	 */
+	private static boolean isZeroQuality(String value) {
+		int length = value.length();
+		if (length == 0 || length > 5 || value.charAt(0) != '0') {
+			return false;
+		}
+		if (length == 1) {
+			return true;
+		}
+		if (value.charAt(1) != '.') {
+			return false;
+		}
+		for (int i = 2; i < length; i++) {
+			if (value.charAt(i) != '0') {
+				return false;
+			}
+		}
+		return true;
 	}
 
 

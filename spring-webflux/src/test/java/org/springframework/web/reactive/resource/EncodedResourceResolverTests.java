@@ -144,6 +144,42 @@ class EncodedResourceResolverTests {
 		assertThat(headers.getFirst(HttpHeaders.CONTENT_ENCODING)).isEqualTo("br");
 	}
 
+	@Test
+	void resolveUnencodedWhenGzipQualityIsZero(@TempDir Path tempDir) throws IOException {
+		Files.writeString(tempDir.resolve("foo.js"), "plain");
+		Files.writeString(tempDir.resolve("foo.js.gz"), "gzip");
+		List<Resource> locations = List.of(new FileSystemResource(tempDir.toAbsolutePath() + "/"));
+
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("").header("Accept-Encoding", "gzip;q=0"));
+		Resource actual = this.resolver.resolveResource(exchange, "foo.js", locations).block(TIMEOUT);
+
+		assertThat(actual.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("plain");
+		assertThat(actual).isNotInstanceOf(HttpResource.class);
+
+		exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("").header("Accept-Encoding", "gzip"));
+		actual = this.resolver.resolveResource(exchange, "foo.js", locations).block(TIMEOUT);
+
+		assertThat(actual.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("gzip");
+		assertThat(actual).isInstanceOf(HttpResource.class);
+	}
+
+	@Test
+	void resolveGzippedWhenBrotliQualityIsZero(@TempDir Path tempDir) throws IOException {
+		Files.writeString(tempDir.resolve("foo.js"), "plain");
+		Files.writeString(tempDir.resolve("foo.js.gz"), "gzip");
+		Files.writeString(tempDir.resolve("foo.js.br"), "brotli");
+		List<Resource> locations = List.of(new FileSystemResource(tempDir.toAbsolutePath() + "/"));
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("").header("Accept-Encoding", "br;q=0.000, gzip;q=1"));
+		Resource actual = this.resolver.resolveResource(exchange, "foo.js", locations).block(TIMEOUT);
+
+		assertThat(actual.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("gzip");
+		HttpHeaders headers = ((HttpResource) actual).getResponseHeaders();
+		assertThat(headers.getFirst(HttpHeaders.CONTENT_ENCODING)).isEqualTo("gzip");
+	}
+
 	@Test  // SPR-13149
 	void resolveWithNullRequest() {
 
