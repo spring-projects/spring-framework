@@ -15,7 +15,7 @@ import org.springframework.util.Assert;
 
 /**
  * {@code HttpHandler} delegating requests to one of several {@code HttpHandler}'s
- * based on simple, prefix-based mappings.
+ * based on simple, prefix-based mappings that match on full path segments.
  *
  * <p>This is intended as a coarse-grained mechanism for delegating requests to
  * one of several applications -- each represented by an {@code HttpHandler}, with
@@ -55,7 +55,7 @@ public class ContextPathCompositeHandler implements HttpHandler {
 		// Remove underlying context path first (for example, Servlet container)
 		String path = request.getPath().pathWithinApplication().value();
 		return this.handlerMap.entrySet().stream()
-				.filter(entry -> path.startsWith(entry.getKey()))
+				.filter(entry -> matchesContextPath(path, entry.getKey()))
 				.findFirst()
 				.map(entry -> {
 					String contextPath = request.getPath().contextPath().value() + entry.getKey();
@@ -66,6 +66,16 @@ public class ContextPathCompositeHandler implements HttpHandler {
 					response.setStatusCode(HttpStatus.NOT_FOUND);
 					return response.setComplete();
 				});
+	}
+
+	private static boolean matchesContextPath(String path, String contextPath) {
+		// Root mapping matches any path
+		if (contextPath.equals("/")) {
+			return true;
+		}
+		int contextPathLength = contextPath.length();
+		return (path.startsWith(contextPath) &&
+				(path.length() == contextPathLength || path.charAt(contextPathLength) == '/'));
 	}
 
 }

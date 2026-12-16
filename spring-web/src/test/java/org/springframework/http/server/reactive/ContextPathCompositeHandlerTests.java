@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -77,6 +78,41 @@ class ContextPathCompositeHandlerTests {
 	}
 
 	@Test
+	void matchWithTrailingSlash() {
+		TestHttpHandler handler = new TestHttpHandler();
+		Map<String, HttpHandler> map = Collections.singletonMap("/path", handler);
+
+		testHandle("/path/", map);
+
+		assertInvoked(handler, "/path");
+	}
+
+	@Test
+	void matchSkipsPartialSegmentMatch() {
+		TestHttpHandler handler1 = new TestHttpHandler();
+		TestHttpHandler handler2 = new TestHttpHandler();
+
+		Map<String, HttpHandler> map = new LinkedHashMap<>();
+		map.put("/api", handler1);
+		map.put("/apiX", handler2);
+
+		testHandle("/apiX/foo", map);
+
+		assertInvoked(handler2, "/apiX");
+		assertNotInvoked(handler1);
+	}
+
+	@Test
+	void matchWithRootContextPath() {
+		TestHttpHandler handler = new TestHttpHandler();
+		Map<String, HttpHandler> map = Collections.singletonMap("/", handler);
+
+		testHandle("/any/path", map);
+
+		assertInvoked(handler, "");
+	}
+
+	@Test
 	void matchWithNativeContextPath() {
 		MockServerHttpRequest request = MockServerHttpRequest
 				.get("/yet/another/path")
@@ -105,6 +141,18 @@ class ContextPathCompositeHandlerTests {
 
 		assertNotInvoked(handler1, handler2);
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void notFoundWithPartialSegmentMatch() {
+		TestHttpHandler handler = new TestHttpHandler();
+		Map<String, HttpHandler> map = Collections.singletonMap("/path", handler);
+
+		for (String path : new String[] {"/path1/more", "/path.1", "/pathX"}) {
+			ServerHttpResponse response = testHandle(path, map);
+			assertNotInvoked(handler);
+			assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+		}
 	}
 
 	@Test // SPR-17144
