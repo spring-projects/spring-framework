@@ -6,6 +6,7 @@
 package org.springframework.http.converter.json;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.reflect.Type;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -39,11 +40,13 @@ import org.springframework.core.ResolvableType;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.web.testfixture.http.MockHttpInputMessage;
 import org.springframework.web.testfixture.http.MockHttpOutputMessage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIOException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.Assertions.within;
@@ -620,10 +623,55 @@ class JacksonJsonHttpMessageConverterTests {
 	}
 
 	@Test
+	void writeWithIOExceptionOnFlush() {
+		IOException ioException = new IOException("Broken pipe");
+		MyBean body = new MyBean();
+		body.setString("Foo");
+		assertThatIOException()
+				.isThrownBy(() -> this.converter.write(body, null, failingOutputMessage(ioException)))
+				.isSameAs(ioException);
+	}
+
+	@Test
+	void writeWithIOExceptionDuringSerialization() {
+		IOException ioException = new IOException("Broken pipe");
+		MyBean body = new MyBean();
+		// Large enough for the generator to write to the stream within a serializer
+		body.setString("a".repeat(100_000));
+		assertThatIOException()
+				.isThrownBy(() -> this.converter.write(body, null, failingOutputMessage(ioException)))
+				.isSameAs(ioException);
+	}
+
+	@Test
+	void writeWithFailingGetter() {
+		BeanWithFailingGetter body = new BeanWithFailingGetter();
+		MockHttpOutputMessage outputMessage = new MockHttpOutputMessage();
+		assertThatExceptionOfType(HttpMessageNotWritableException.class)
+				.isThrownBy(() -> this.converter.write(body, null, outputMessage))
+				.withRootCauseInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
 	void readEmptyAsNull() throws IOException {
 		MockHttpInputMessage inputMessage = new MockHttpInputMessage("null".getBytes(StandardCharsets.UTF_8));
 		inputMessage.getHeaders().setContentType(new MediaType("application", "json"));
 		assertThat(this.converter.read(Map.class, inputMessage)).isNull();
+	}
+
+
+	private static MockHttpOutputMessage failingOutputMessage(IOException ex) {
+		return new MockHttpOutputMessage() {
+			@Override
+			public OutputStream getBody() {
+				return new OutputStream() {
+					@Override
+					public void write(int b) throws IOException {
+						throw ex;
+					}
+				};
+			}
+		};
 	}
 
 
@@ -808,6 +856,13 @@ class JacksonJsonHttpMessageConverterTests {
 
 		public String getProperty2() {
 			return property2;
+		}
+	}
+
+	public static class BeanWithFailingGetter {
+
+		public String getValue() {
+			throw new IllegalStateException("Failure");
 		}
 	}
 
