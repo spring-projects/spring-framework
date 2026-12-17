@@ -21,7 +21,11 @@ import org.springframework.jdbc.core.test.ConstructorPersonWithGenerics;
 import org.springframework.jdbc.core.test.ConstructorPersonWithSetters;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -120,6 +124,69 @@ class SimplePropertyRowMapperTests extends AbstractRowMapperTests {
 		ResultSet rs = resultSetWithDuplicateIdColumn();
 		RecordOrder order = new SimplePropertyRowMapper<>(RecordOrder.class).mapRow(rs, 0);
 		assertThat(order).isEqualTo(new RecordOrder(1L, "book"));
+		verify(rs, never()).findColumn(anyString());
+	}
+
+	@Test
+	void mapRowResolvesConstructorColumnViaMetadata() throws Exception {
+		ResultSet rs = mock();
+		ResultSetMetaData rsmd = mock();
+		when(rs.getMetaData()).thenReturn(rsmd);
+		when(rsmd.getColumnCount()).thenReturn(1);
+		when(rsmd.getColumnLabel(1)).thenReturn("first_name");
+		when(rs.getString(1)).thenReturn("John");
+
+		FirstNameRecord person = new SimplePropertyRowMapper<>(FirstNameRecord.class).mapRow(rs, 0);
+		assertThat(person.firstName()).isEqualTo("John");
+		verify(rs, never()).findColumn(anyString());
+	}
+
+	@Test
+	void mapRowPrefersUnderscoredConstructorColumnOverDirectMatch() throws Exception {
+		ResultSet rs = mock();
+		ResultSetMetaData rsmd = mock();
+		when(rs.getMetaData()).thenReturn(rsmd);
+		when(rsmd.getColumnCount()).thenReturn(2);
+		when(rsmd.getColumnLabel(1)).thenReturn("firstName");
+		when(rsmd.getColumnLabel(2)).thenReturn("first_name");
+		when(rs.getString(1)).thenReturn("direct");
+		when(rs.getString(2)).thenReturn("underscored");
+
+		FirstNameRecord person = new SimplePropertyRowMapper<>(FirstNameRecord.class).mapRow(rs, 0);
+		assertThat(person.firstName()).isEqualTo("underscored");
+		verify(rs, never()).findColumn(anyString());
+	}
+
+	@Test
+	void mapRowFallsBackToFindColumnForConstructorParameter() throws Exception {
+		ResultSet rs = mock();
+		ResultSetMetaData rsmd = mock();
+		when(rs.getMetaData()).thenReturn(rsmd);
+		when(rsmd.getColumnCount()).thenReturn(1);
+		when(rsmd.getColumnLabel(1)).thenReturn("unrelated");
+		when(rs.findColumn("first_name")).thenThrow(new SQLException());
+		when(rs.findColumn("firstName")).thenReturn(1);
+		when(rs.getString(1)).thenReturn("John");
+
+		FirstNameRecord person = new SimplePropertyRowMapper<>(FirstNameRecord.class).mapRow(rs, 0);
+		assertThat(person.firstName()).isEqualTo("John");
+		verify(rs).findColumn("first_name");
+		verify(rs).findColumn("firstName");
+	}
+
+	@Test
+	void mapRowPropagatesFindColumnExceptionForMissingConstructorParameter() throws Exception {
+		ResultSet rs = mock();
+		ResultSetMetaData rsmd = mock();
+		SQLException ex = new SQLException("No such column");
+		when(rs.getMetaData()).thenReturn(rsmd);
+		when(rsmd.getColumnCount()).thenReturn(1);
+		when(rsmd.getColumnLabel(1)).thenReturn("unrelated");
+		when(rs.findColumn("first_name")).thenThrow(new SQLException());
+		when(rs.findColumn("firstName")).thenThrow(ex);
+
+		assertThatExceptionOfType(SQLException.class).isThrownBy(() ->
+				new SimplePropertyRowMapper<>(FirstNameRecord.class).mapRow(rs, 0)).isSameAs(ex);
 	}
 
 	@Test
@@ -251,6 +318,10 @@ class SimplePropertyRowMapperTests extends AbstractRowMapperTests {
 
 
 	record RecordPerson(String name, long age, Date birth_date, BigDecimal balance) {
+	}
+
+
+	record FirstNameRecord(String firstName) {
 	}
 
 

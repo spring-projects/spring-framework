@@ -12,7 +12,9 @@ import java.lang.reflect.Method;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,6 +30,7 @@ import org.springframework.jdbc.support.JdbcUtils;
 import org.springframework.util.Assert;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.ReflectionUtils;
+import org.springframework.util.StringUtils;
 
 /**
  * {@link RowMapper} implementation that converts a row into a new instance
@@ -78,6 +81,10 @@ public class SimplePropertyRowMapper<T> implements RowMapper<T> {
 
 	private final TypeDescriptor[] constructorParameterTypes;
 
+	private final Map<String, Integer> underscoredParameterIndexes;
+
+	private final Map<String, Integer> lowerCaseParameterIndexes;
+
 	private final Map<String, Object> propertyDescriptors = new ConcurrentHashMap<>();
 
 
@@ -106,7 +113,13 @@ public class SimplePropertyRowMapper<T> implements RowMapper<T> {
 		this.constructorParameterNames = (paramCount > 0 ?
 				BeanUtils.getParameterNames(this.mappedConstructor) : new String[0]);
 		this.constructorParameterTypes = new TypeDescriptor[paramCount];
+		this.underscoredParameterIndexes = new HashMap<>(paramCount);
+		this.lowerCaseParameterIndexes = new HashMap<>(paramCount);
 		for (int i = 0; i < paramCount; i++) {
+			String name = this.constructorParameterNames[i];
+			this.underscoredParameterIndexes.putIfAbsent(
+					JdbcUtils.convertPropertyNameToUnderscoreName(name), i);
+			this.lowerCaseParameterIndexes.putIfAbsent(lowerCaseName(name), i);
 			this.constructorParameterTypes[i] = new TypeDescriptor(new MethodParameter(this.mappedConstructor, i));
 		}
 	}
@@ -116,17 +129,12 @@ public class SimplePropertyRowMapper<T> implements RowMapper<T> {
 	public T mapRow(ResultSet rs, int rowNumber) throws SQLException {
 		@Nullable Object[] args = new Object[this.constructorParameterNames.length];
 		Set<Integer> usedIndex = new HashSet<>();
+		ResultSetMetaData rsmd = rs.getMetaData();
+		int columnCount = rsmd.getColumnCount();
+		int[] columnIndexes = (args.length > 0 ?
+				findColumnIndexes(rs, rsmd, columnCount) : new int[0]);
 		for (int i = 0; i < args.length; i++) {
-			String name = this.constructorParameterNames[i];
-			int index;
-			try {
-				// Try common underscored name match first
-				index = rs.findColumn(JdbcUtils.convertPropertyNameToUnderscoreName(name));
-			}
-			catch (SQLException ex) {
-				// Try direct name match (typically with camelCase) instead
-				index = rs.findColumn(name);
-			}
+			int index = columnIndexes[i];
 			TypeDescriptor td = this.constructorParameterTypes[i];
 			Object value = JdbcUtils.getResultSetValue(rs, index, td.getType());
 			usedIndex.add(index);
@@ -134,8 +142,6 @@ public class SimplePropertyRowMapper<T> implements RowMapper<T> {
 		}
 		T mappedObject = BeanUtils.instantiateClass(this.mappedConstructor, args);
 
-		ResultSetMetaData rsmd = rs.getMetaData();
-		int columnCount = rsmd.getColumnCount();
 		for (int index = 1; index <= columnCount; index++) {
 			if (!usedIndex.contains(index)) {
 				Object desc = getDescriptor(JdbcUtils.lookupColumnName(rsmd, index));
@@ -158,6 +164,45 @@ public class SimplePropertyRowMapper<T> implements RowMapper<T> {
 		}
 
 		return mappedObject;
+	}
+
+	private int[] findColumnIndexes(ResultSet rs, ResultSetMetaData rsmd, int columnCount)
+			throws SQLException {
+		int[] underscoredMatches = new int[this.constructorParameterNames.length];
+		int[] directMatches = new int[this.constructorParameterNames.length];
+		for (int index = 1; index <= columnCount; index++) {
+			String column = lowerCaseName(JdbcUtils.lookupColumnName(rsmd, index));
+			Integer param = this.underscoredParameterIndexes.get(column);
+			if (param != null && underscoredMatches[param] == 0) {
+				underscoredMatches[param] = index;
+			}
+			param = this.lowerCaseParameterIndexes.get(column);
+			if (param != null && directMatches[param] == 0) {
+				directMatches[param] = index;
+			}
+		}
+		for (int i = 0; i < this.constructorParameterNames.length; i++) {
+			if (underscoredMatches[i] == 0) {
+				underscoredMatches[i] = (directMatches[i] != 0 ? directMatches[i] :
+						findColumn(rs, this.constructorParameterNames[i]));
+			}
+		}
+		return underscoredMatches;
+	}
+
+	private int findColumn(ResultSet rs, @Nullable String name) throws SQLException {
+		try {
+			// Try common underscored name match first
+			return rs.findColumn(JdbcUtils.convertPropertyNameToUnderscoreName(name));
+		}
+		catch (SQLException ex) {
+			// Try direct name match (typically with camelCase) instead
+			return rs.findColumn(name);
+		}
+	}
+
+	private String lowerCaseName(@Nullable String name) {
+		return (StringUtils.hasLength(name) ? name.toLowerCase(Locale.US) : "");
 	}
 
 	private Object getDescriptor(String column) {
