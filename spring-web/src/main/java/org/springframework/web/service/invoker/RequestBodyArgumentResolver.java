@@ -5,10 +5,12 @@
 
 package org.springframework.web.service.invoker;
 
+import java.lang.reflect.Type;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.core.GenericTypeResolver;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.ReactiveAdapter;
@@ -85,9 +87,7 @@ public class RequestBodyArgumentResolver implements HttpServiceArgumentResolver 
 				Assert.isTrue(nestedParam.getNestedParameterType() != Void.class, message);
 
 				if (requestValues instanceof ReactiveHttpRequestValues.Builder rrv) {
-					rrv.setBodyPublisher(
-							adapter.toPublisher(argument),
-							ParameterizedTypeReference.forType(nestedParam.getNestedGenericParameterType()));
+					rrv.setBodyPublisher(adapter.toPublisher(argument), asParameterizedTypeRef(nestedParam));
 				}
 				else {
 					throw new IllegalStateException(
@@ -99,8 +99,18 @@ public class RequestBodyArgumentResolver implements HttpServiceArgumentResolver 
 		}
 
 		// Not a reactive type
-		requestValues.setBodyValue(argument, ParameterizedTypeReference.forType(parameter.getGenericParameterType()));
+		requestValues.setBodyValue(argument, asParameterizedTypeRef(parameter));
 		return true;
+	}
+
+	/**
+	 * Resolve the generic type of the parameter against its containing class,
+	 * for example, a type variable declared by a generic super-interface.
+	 */
+	private static ParameterizedTypeReference<Object> asParameterizedTypeRef(MethodParameter parameter) {
+		Type type = GenericTypeResolver.resolveType(
+				parameter.getNestedGenericParameterType(), parameter.getContainingClass());
+		return ParameterizedTypeReference.forType(type);
 	}
 
 }

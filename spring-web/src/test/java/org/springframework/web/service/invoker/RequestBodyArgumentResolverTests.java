@@ -5,6 +5,8 @@
 
 package org.springframework.web.service.invoker;
 
+import java.lang.reflect.TypeVariable;
+import java.util.List;
 import java.util.Optional;
 
 import io.reactivex.rxjava3.core.Completable;
@@ -69,6 +71,30 @@ class RequestBodyArgumentResolverTests {
 		Publisher<?> body = getPublisherBody();
 		assertThat(body).isNotNull();
 		assertThat(((Mono<String>) body).block()).isEqualTo(bodyValue);
+	}
+
+	@Test  // gh-37897
+	void listBodyWithGenericType() {
+		initClient(StringBodyService.class).executeList(List.of("bodyValue"));
+
+		assertThat(getBodyValueType()).isEqualTo(new ParameterizedTypeReference<List<String>>() {});
+	}
+
+	@Test  // gh-37897
+	void monoBodyWithGenericType() {
+		initClient(StringBodyService.class).executeMono(Mono.just("bodyValue"));
+
+		assertThat(getBodyElementType()).isEqualTo(new ParameterizedTypeReference<String>() {});
+	}
+
+	@Test  // gh-37897
+	void bodyWithMethodLevelTypeVariable() {
+		initClient(StringBodyService.class).executeMethodLevel("bodyValue");
+
+		assertThat(getBodyValue()).isEqualTo("bodyValue");
+		assertThat(getBodyValueType()).isNotNull();
+		assertThat(getBodyValueType().getType()).isInstanceOfSatisfying(TypeVariable.class,
+				typeVariable -> assertThat(typeVariable.getName()).isEqualTo("M"));
 	}
 
 	@Test
@@ -158,6 +184,10 @@ class RequestBodyArgumentResolverTests {
 	}
 
 
+	private <S> S initClient(Class<S> serviceType) {
+		return HttpServiceProxyFactory.builderFor(this.client).build().createClient(serviceType);
+	}
+
 	private @Nullable Object getBodyValue() {
 		return getReactiveRequestValues().getBodyValue();
 	}
@@ -214,6 +244,24 @@ class RequestBodyArgumentResolverTests {
 
 		@GetExchange
 		void executeNotRequestBody(String body);
+	}
+
+
+
+	private interface GenericBodyService<T> {
+
+		@GetExchange
+		void executeList(@RequestBody List<T> body);
+
+		@GetExchange
+		void executeMono(@RequestBody Mono<T> body);
+
+		@GetExchange
+		<M> void executeMethodLevel(@RequestBody M body);
+	}
+
+
+	private interface StringBodyService extends GenericBodyService<String> {
 	}
 
 }

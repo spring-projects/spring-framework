@@ -118,6 +118,18 @@ class NamedValueArgumentResolverTests {
 		assertTestValue("testValues", "16.12.2026", "17.12.2026");
 	}
 
+	@Test  // gh-37897
+	void genericTestValue() {
+		initClient(IntegerService.class).executeGeneric(7);
+		assertTestValue("testValue", "007");
+	}
+
+	@Test  // gh-37897
+	void genericListTestValue() {
+		initClient(IntegerService.class).executeGenericList(List.of(7, 8));
+		assertTestValue("testValues", "007", "008");
+	}
+
 	@Test
 	void namedTestValue() {
 		this.service.executeNamed("test");
@@ -190,6 +202,13 @@ class NamedValueArgumentResolverTests {
 		assertTestValue("value");
 	}
 
+	private <S> S initClient(Class<S> serviceType) {
+		return HttpServiceProxyFactory.builderFor(this.client)
+				.customArgumentResolver(this.argumentResolver)
+				.build()
+				.createClient(serviceType);
+	}
+
 	private void assertTestValue(String key, String... values) {
 		List<String> actualValues = this.argumentResolver.getTestValues().get(key);
 		if (ObjectUtils.isEmpty(values)) {
@@ -258,6 +277,20 @@ class NamedValueArgumentResolverTests {
 		@GetExchange
 		void executeNullable(@Nullable @TestValue String value);
 
+	}
+
+
+	private interface GenericService<V> {
+
+		@GetExchange
+		void executeGeneric(@TestValue @NumberFormat(pattern = "000") V testValue);
+
+		@GetExchange
+		void executeGenericList(@TestValue @NumberFormat(pattern = "000") List<V> testValues);
+	}
+
+
+	private interface IntegerService extends GenericService<Integer> {
 	}
 
 

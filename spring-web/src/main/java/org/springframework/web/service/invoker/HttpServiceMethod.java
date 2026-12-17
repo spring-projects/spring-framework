@@ -80,7 +80,7 @@ final class HttpServiceMethod {
 			@Nullable StringValueResolver embeddedValueResolver) {
 
 		this.method = method;
-		this.parameters = initMethodParameters(method);
+		this.parameters = initMethodParameters(method, serviceType);
 		this.argumentResolvers = argumentResolvers;
 		this.requestValuesProcessor = valuesProcessor;
 
@@ -96,7 +96,7 @@ final class HttpServiceMethod {
 				ExchangeResponseFunction.create(adapter, method, serviceType));
 	}
 
-	private static MethodParameter[] initMethodParameters(Method method) {
+	private static MethodParameter[] initMethodParameters(Method method, Class<?> serviceType) {
 		int count = method.getParameterCount();
 		if (count == 0) {
 			return new MethodParameter[0];
@@ -107,7 +107,7 @@ final class HttpServiceMethod {
 
 		MethodParameter[] parameters = new MethodParameter[count];
 		for (int i = 0; i < count; i++) {
-			parameters[i] = new SynthesizingMethodParameter(method, i);
+			parameters[i] = new SynthesizingMethodParameter(method, i).withContainingClass(serviceType);
 		}
 		return parameters;
 	}

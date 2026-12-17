@@ -5,9 +5,12 @@
 
 package org.springframework.web.service.invoker;
 
+import java.lang.reflect.Type;
+
 import org.jspecify.annotations.Nullable;
 import org.reactivestreams.Publisher;
 
+import org.springframework.core.GenericTypeResolver;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.ReactiveAdapter;
@@ -115,7 +118,9 @@ public class RequestPartArgumentResolver extends AbstractNamedValueArgumentResol
 	}
 
 	private static ParameterizedTypeReference<Object> asParameterizedTypeRef(MethodParameter nestedParam) {
-		return ParameterizedTypeReference.forType(nestedParam.getNestedGenericParameterType());
+		Type type = GenericTypeResolver.resolveType(
+				nestedParam.getNestedGenericParameterType(), nestedParam.getContainingClass());
+		return ParameterizedTypeReference.forType(type);
 	}
 
 	private static Object toHttpEntity(String name, MultipartFile multipartFile) {
