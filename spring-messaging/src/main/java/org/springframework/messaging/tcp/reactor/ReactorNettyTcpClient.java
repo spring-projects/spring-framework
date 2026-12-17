@@ -200,13 +200,21 @@ public class ReactorNettyTcpClient<P> implements TcpOperations<P> {
 		// Report first connect to the CompletableFuture
 		CompletableFuture<@Nullable Void> connectFuture = new CompletableFuture<>();
 
-		extendTcpClient(this.tcpClient, handler)
-				.handle(new ReactorNettyHandler(handler))
-				.connect()
-				.doOnNext(conn -> connectFuture.complete(null))
-				.doOnError(connectFuture::completeExceptionally)
-				.doOnError(handler::afterConnectFailure)    // report all connect failures to the handler
-				.flatMap(Connection::onDispose)             // post-connect issues
+		TcpClient tcpClient = extendTcpClient(this.tcpClient, handler); // same instance after reconnect
+
+		Mono<Void> connectMono =
+				Mono.defer(() -> {
+					ReactorNettyHandler nettyHandler = new ReactorNettyHandler(handler); // new instance on reconnect
+					return tcpClient.handle(nettyHandler)
+							.connect()
+							.doOnNext(conn -> connectFuture.complete(null))
+							.doOnError(connectFuture::completeExceptionally)
+							.doOnError(handler::afterConnectFailure)    // report all connect failures to the handler
+							.flatMap(Connection::onDispose)             // post-connect issues
+							.then(nettyHandler.onClose());
+				});
+
+		connectMono
 				.retryWhen(Retry.from(signals -> signals
 						.map(retrySignal -> (int) retrySignal.totalRetriesInARow())
 						.flatMap(attempt -> reconnect(attempt, strategy))))
@@ -214,6 +222,7 @@ public class ReactorNettyTcpClient<P> implements TcpOperations<P> {
 					.scan(1, (count, element) -> count + 1)
 						.flatMap(attempt -> reconnect(attempt, strategy)))
 				.subscribe();
+
 		return connectFuture;
 	}
 
@@ -281,13 +290,18 @@ public class ReactorNettyTcpClient<P> implements TcpOperations<P> {
 
 		private final TcpConnectionHandler<P> connectionHandler;
 
+		private volatile Sinks.@Nullable Empty<Void> closeSink;
+
 		ReactorNettyHandler(TcpConnectionHandler<P> handler) {
 			this.connectionHandler = handler;
 		}
 
-		@Override
 		@SuppressWarnings("unchecked")
+		@Override
 		public Publisher<Void> apply(NettyInbound inbound, NettyOutbound outbound) {
+			Sinks.Empty<Void> closeSink = Sinks.empty();
+			this.closeSink = closeSink;
+
 			inbound.withConnection(conn -> {
 				if (logger.isDebugEnabled()) {
 					logger.debug("Connected to " + conn.address());
@@ -304,10 +318,31 @@ public class ReactorNettyTcpClient<P> implements TcpOperations<P> {
 					.publishOn(scheduler, PUBLISH_ON_BUFFER_SIZE)
 					.subscribe(
 							this.connectionHandler::handleMessage,
-							this.connectionHandler::handleFailure,
-							this.connectionHandler::afterConnectionClosed);
+							ex -> {
+								try {
+									this.connectionHandler.handleFailure(ex);
+								}
+								finally {
+									closeSink.tryEmitEmpty();
+								}
+							},
+							() -> {
+								try {
+									this.connectionHandler.afterConnectionClosed();
+								}
+								finally {
+									closeSink.tryEmitEmpty();
+								}
+							});
 
 			return completionSink.asMono();
+		}
+
+		public Mono<Void> onClose() {
+			return Mono.defer(() -> {
+				Sinks.Empty<Void> sink = this.closeSink;
+				return (sink != null ? sink.asMono() : Mono.empty());
+			});
 		}
 	}
 
