@@ -284,7 +284,7 @@ class DefaultRestTestClient implements RestTestClient {
 								byte[] requestBody = wiretapInterceptor.getRequestContent(this.requestId);
 								return new ExchangeResult(
 										request, response, this.uriTemplate, requestBody, converterDelegate);
-							}, false),
+							}, true),
 					DefaultRestTestClient.this.entityResultConsumer);
 		}
 

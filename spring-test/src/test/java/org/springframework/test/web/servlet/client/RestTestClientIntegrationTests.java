@@ -5,14 +5,20 @@
 
 package org.springframework.test.web.servlet.client;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import java.util.zip.GZIPOutputStream;
 
 import mockwebserver3.MockResponse;
 import mockwebserver3.MockWebServer;
+import okio.Buffer;
 import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -62,6 +68,24 @@ class RestTestClientIntegrationTests {
 		for (int i = 0; i < 10; i++) {
 			prepareResponse(builder ->
 					builder.setHeader("Content-Type", "text/plain").body("Hello Spring!"));
+			this.testClient.get().uri("/").exchange().expectStatus().isOk();
+		}
+	}
+
+	@Test // gh-37732
+	@Timeout(value = 10, unit = TimeUnit.SECONDS)
+	void sequentialRequestsWithCompressedBody() throws IOException {
+		String body = "x".repeat(4096);
+		ByteArrayOutputStream bos = new ByteArrayOutputStream();
+		try (GZIPOutputStream gzip = new GZIPOutputStream(bos)) {
+			gzip.write(body.getBytes(StandardCharsets.UTF_8));
+		}
+		byte[] compressed = bos.toByteArray();
+		for (int i = 0; i < 10; i++) {
+			prepareResponse(builder -> builder
+					.setHeader("Content-Type", "text/plain")
+					.setHeader("Content-Encoding", "gzip")
+					.chunkedBody(new Buffer().write(compressed), 1024));
 			this.testClient.get().uri("/").exchange().expectStatus().isOk();
 		}
 	}
