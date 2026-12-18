@@ -15,6 +15,7 @@ import java.util.function.Predicate;
 import javax.lang.model.element.Modifier;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
@@ -30,6 +31,7 @@ import org.springframework.aot.test.generate.TestGenerationContext;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanRegistrar;
 import org.springframework.beans.factory.BeanRegistry;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.aot.BeanFactoryInitializationAotContribution;
@@ -490,21 +492,24 @@ class ConfigurationClassPostProcessorAotContributionTests {
 		}
 
 		@Test
-		void applyToWhenHasPostConstructAnnotationPostProcessed() {
+		void applyToWhenHasLifecycleAnnotationsInvokesThemBeforeInterfaceCallbacks() {
 			BeanFactoryInitializationAotContribution contribution = getContribution(CommonAnnotationBeanPostProcessor.class,
 					PostConstructConfiguration.class);
 			assertThat(contribution).isNotNull();
 			contribution.applyTo(generationContext, beanFactoryInitializationCode);
 			compile((initializer, compiled) -> {
-				GenericApplicationContext freshContext = new GenericApplicationContext();
-				initializer.accept(freshContext);
-				freshContext.refresh();
-				Init init = freshContext.getBean(Init.class);
-				assertThat(init).isNotNull();
-				assertThat(init.initialized).isTrue();
+				Init bean;
+				try (GenericApplicationContext freshContext = new GenericApplicationContext()) {
+					initializer.accept(freshContext);
+					freshContext.refresh();
+					bean = freshContext.getBean(Init.class);
+					assertThat(bean.callbacks).containsExactly("postConstruct", "afterPropertiesSet");
+				}
+				assertThat(bean.callbacks).containsExactly("postConstruct", "afterPropertiesSet", "preDestroy", "destroy");
 				assertThat(RuntimeHintsPredicates.reflection().onMethodInvocation(Init.class, "postConstruct"))
 						.accepts(generationContext.getRuntimeHints());
-				freshContext.close();
+				assertThat(RuntimeHintsPredicates.reflection().onMethodInvocation(Init.class, "preDestroy"))
+						.accepts(generationContext.getRuntimeHints());
 			});
 		}
 
@@ -678,13 +683,28 @@ class ConfigurationClassPostProcessorAotContributionTests {
 		static class Foo {
 		}
 
-		static class Init {
+		static class Init implements InitializingBean, DisposableBean {
 
-			boolean initialized = false;
+			final List<String> callbacks = new ArrayList<>();
 
 			@PostConstruct
 			void postConstruct() {
-				initialized = true;
+				this.callbacks.add("postConstruct");
+			}
+
+			@Override
+			public void afterPropertiesSet() {
+				this.callbacks.add("afterPropertiesSet");
+			}
+
+			@PreDestroy
+			void preDestroy() {
+				this.callbacks.add("preDestroy");
+			}
+
+			@Override
+			public void destroy() {
+				this.callbacks.add("destroy");
 			}
 		}
 
