@@ -203,6 +203,10 @@ class DurationFormatterUtilsTests {
 				.isEqualTo("12345ns");
 		assertThat(DurationFormatterUtils.print(Duration.ofNanos(-12345), SIMPLE, Unit.MICROS))
 				.isEqualTo("-12us");
+		assertThat(DurationFormatterUtils.print(Duration.ofMillis(1500), SIMPLE, Unit.SECONDS))
+				.isEqualTo("1s");
+		assertThat(DurationFormatterUtils.print(Duration.ofMillis(-1500), SIMPLE, Unit.SECONDS))
+				.isEqualTo("-1s");
 	}
 
 	@Test
@@ -330,6 +334,9 @@ class DurationFormatterUtilsTests {
 			assertThat(Unit.SECONDS.longValue(nanos))
 					.as("SECONDS")
 					.isEqualTo(3);
+			assertThat(Unit.SECONDS.longValue(nanos.negated()))
+					.as("negative SECONDS")
+					.isEqualTo(-3);
 
 			Duration minutes = Duration.ofHours(1).plusMinutes(23);
 			assertThat(Unit.MINUTES.longValue(minutes))
