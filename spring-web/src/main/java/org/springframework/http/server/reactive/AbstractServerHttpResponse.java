@@ -162,24 +162,25 @@ public abstract class AbstractServerHttpResponse implements ServerHttpResponse {
 			return ((Mono<? extends DataBuffer>) body)
 					.flatMap(buffer -> {
 						touchDataBuffer(buffer);
-						AtomicBoolean subscribed = new AtomicBoolean();
+						AtomicBoolean bufferClaimed = new AtomicBoolean();
+						Runnable releaseIfUnclaimed = () -> {
+							if (bufferClaimed.compareAndSet(false, true)) {
+								DataBufferUtils.release(buffer);
+							}
+						};
 						return doCommit(
 								() -> {
 									try {
-										return writeWithInternal(Mono.fromCallable(() -> buffer)
-												.doOnSubscribe(s -> subscribed.set(true))
+										return writeWithInternal(Mono.fromCallable(
+												() -> (bufferClaimed.compareAndSet(false, true) ? buffer : null))
+												.doOnCancel(releaseIfUnclaimed)
 												.doOnDiscard(DataBuffer.class, DataBufferUtils::release));
 									}
 									catch (Throwable ex) {
 										return Mono.error(ex);
 									}
 								})
-								.doOnError(ex -> DataBufferUtils.release(buffer))
-								.doOnCancel(() -> {
-									if (!subscribed.get()) {
-										DataBufferUtils.release(buffer);
-									}
-								});
+								.doFinally(signal -> releaseIfUnclaimed.run());
 					})
 					.doOnError(t -> getHeaders().clearContentHeaders())
 					.doOnDiscard(DataBuffer.class, DataBufferUtils::release);
