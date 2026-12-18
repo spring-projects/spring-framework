@@ -8,6 +8,7 @@ package org.springframework.ui.freemarker;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.util.Locale;
 
 import freemarker.cache.TemplateLoader;
 import org.apache.commons.logging.Log;
@@ -61,11 +62,23 @@ public class SpringTemplateLoader implements TemplateLoader {
 		if (logger.isDebugEnabled()) {
 			logger.debug("Looking for FreeMarker template with name [" + name + "]");
 		}
-		if (name.indexOf('\\') != -1) {
+		if (isInvalidName(name)) {
 			return null;
 		}
 		Resource resource = this.resourceLoader.getResource(this.templateLoaderPath + name);
 		return (resource.exists() ? resource : null);
+	}
+
+	private static boolean isInvalidName(String name) {
+		if (name.indexOf('\\') != -1) {
+			return true;
+		}
+		if (name.indexOf('%') != -1) {
+			String lowerCaseName = name.toLowerCase(Locale.ROOT);
+			return (lowerCaseName.contains("%2e") || lowerCaseName.contains("%2f") ||
+					lowerCaseName.contains("%5c") || lowerCaseName.contains("%25"));
+		}
+		return false;
 	}
 
 	@Override

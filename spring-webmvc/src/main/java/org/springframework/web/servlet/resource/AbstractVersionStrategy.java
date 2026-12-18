@@ -5,9 +5,6 @@
 
 package org.springframework.web.servlet.resource;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
@@ -107,18 +104,16 @@ public abstract class AbstractVersionStrategy implements VersionStrategy {
 	 */
 	protected static class FileNameVersionPathStrategy implements VersionPathStrategy {
 
-		private static final Pattern pattern = Pattern.compile("-(\\S*)\\.");
-
 		@Override
 		public @Nullable String extractVersion(String requestPath) {
-			Matcher matcher = pattern.matcher(requestPath);
-			if (matcher.find()) {
-				String match = matcher.group(1);
-				return (match.contains("-") ? match.substring(match.lastIndexOf('-') + 1) : match);
-			}
-			else {
+			int fileNameStart = requestPath.lastIndexOf('/') + 1;
+			int extensionStart = requestPath.lastIndexOf('.');
+			if (extensionStart <= fileNameStart) {
 				return null;
 			}
+			int versionStart = requestPath.lastIndexOf('-', extensionStart) + 1;
+			return (versionStart > fileNameStart && versionStart < extensionStart ?
+					requestPath.substring(versionStart, extensionStart) : null);
 		}
 
 		@Override
