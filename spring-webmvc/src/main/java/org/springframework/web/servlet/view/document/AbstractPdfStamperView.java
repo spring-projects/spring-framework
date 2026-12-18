@@ -14,7 +14,9 @@ import com.lowagie.text.pdf.PdfStamper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.context.ApplicationContextException;
 import org.springframework.util.Assert;
+import org.springframework.web.servlet.resource.ResourceHandlerUtils;
 import org.springframework.web.servlet.view.AbstractUrlBasedView;
 
 /**
@@ -69,7 +71,8 @@ public abstract class AbstractPdfStamperView extends AbstractUrlBasedView {
 	/**
 	 * Read the raw PDF resource into an iText PdfReader.
 	 * <p>The default implementation resolve the specified "url" property
-	 * as ApplicationContext resource.
+	 * as ApplicationContext resource, after rejecting locations that are
+	 * URLs or that contain invalid path sequences.
 	 * @return the PdfReader instance
 	 * @throws IOException if resource access failed
 	 * @see #setUrl
@@ -77,7 +80,11 @@ public abstract class AbstractPdfStamperView extends AbstractUrlBasedView {
 	protected PdfReader readPdfResource() throws IOException {
 		String url = getUrl();
 		Assert.state(url != null, "'url' not set");
-		return new PdfReader(obtainApplicationContext().getResource(url).getInputStream());
+		String location = ResourceHandlerUtils.normalizeInputPath(url);
+		if (ResourceHandlerUtils.shouldIgnoreInputPath(location)) {
+			throw new ApplicationContextException("Invalid PDF resource location '" + url + "'");
+		}
+		return new PdfReader(obtainApplicationContext().getResource(location).getInputStream());
 	}
 
 	/**

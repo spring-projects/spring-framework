@@ -45,6 +45,25 @@ class ContentBasedVersionStrategyTests {
 	}
 
 	@Test
+	void extractVersionWithMultipleHyphensAndDots() {
+		assertThat(this.versionStrategy.extractVersion("css/foo-bar-abc123.min.css")).isEqualTo("abc123.min");
+		assertThat(this.versionStrategy.extractVersion("css/foo-1.0.css")).isEqualTo("1.0");
+		assertThat(this.versionStrategy.extractVersion("css/foo.css-abc")).isNull();
+		assertThat(this.versionStrategy.extractVersion("css/foo-abc")).isNull();
+	}
+
+	@Test
+	void extractVersionIgnoresEmptyVersion() {
+		assertThat(this.versionStrategy.extractVersion("css/foo-.css")).isNull();
+	}
+
+	@Test
+	void extractVersionIgnoresHyphensInDirectories() {
+		assertThat(this.versionStrategy.extractVersion("font-awesome/css/foo.css")).isNull();
+		assertThat(this.versionStrategy.extractVersion("font-awesome/css/foo-abc123.css")).isEqualTo("abc123");
+	}
+
+	@Test
 	void removeVersion() {
 		String hash = "7fbe76cdac6093784895bb4989203e5a";
 		String file = "font-awesome/css/font-awesome.min%s%s.css";
