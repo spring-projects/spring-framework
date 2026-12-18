@@ -5,6 +5,7 @@
 
 package org.springframework.util;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.Properties;
@@ -837,6 +838,70 @@ class StringUtilsTests {
 	void truncateSurrogatePairs(String text, int threshold, String truncated) {
 		assertThat(StringUtils.truncate(text, threshold)).isEqualTo(truncated);
 		assertThat(StringUtils.truncate(new StringBuilder(text), threshold)).isEqualTo(truncated);
+	}
+
+	@Test
+	void uriDecode() {
+		assertThat(StringUtils.uriDecode("", StandardCharsets.UTF_8)).isEmpty();
+		assertThat(StringUtils.uriDecode("foobar", StandardCharsets.UTF_8)).isEqualTo("foobar");
+		assertThat(StringUtils.uriDecode("foo%20bar", StandardCharsets.UTF_8)).isEqualTo("foo bar");
+		assertThat(StringUtils.uriDecode("a%20b%21c", StandardCharsets.UTF_8)).isEqualTo("a b!c");
+		assertThat(StringUtils.uriDecode("%e5%B9%bf", StandardCharsets.UTF_8)).isEqualTo("\u5e7f");
+		assertThat(StringUtils.uriDecode("%e5%b9%bfx%e5%b7%9e", StandardCharsets.UTF_8)).isEqualTo("\u5e7fx\u5dde");
+		assertThat(StringUtils.uriDecode("%e5%b9%bfx%41", StandardCharsets.UTF_8)).isEqualTo("\u5e7fxA");
+		assertThat(StringUtils.uriDecode("%41%e5%b9%bf%42", StandardCharsets.UTF_8)).isEqualTo("A\u5e7fB");
+	}
+
+	@Test
+	void uriDecodeUtf8MixedAsciiAndNonAsciiEscapes() {
+		assertThat(StringUtils.uriDecode("%e5%20", StandardCharsets.UTF_8)).isEqualTo("\uFFFD ");
+		assertThat(StringUtils.uriDecode("%e5%20%e5%b9%bf", StandardCharsets.UTF_8)).isEqualTo("\uFFFD \u5e7f");
+	}
+
+	@Test
+	void uriDecodeAsciiCompatibleCharsets() {
+		assertThat(StringUtils.uriDecode("%41%80", StandardCharsets.UTF_8)).isEqualTo("A\uFFFD");
+		assertThat(StringUtils.uriDecode("%41%80", StandardCharsets.ISO_8859_1)).isEqualTo("A\u0080");
+		assertThat(StringUtils.uriDecode("%41%80", StandardCharsets.US_ASCII)).isEqualTo("A\uFFFD");
+	}
+
+	@Test
+	void uriDecodeNonAsciiCompatibleCharsets() {
+		assertThat(StringUtils.uriDecode("%00%41%00%42", StandardCharsets.UTF_16BE)).isEqualTo("AB");
+		assertThat(StringUtils.uriDecode("%41%00%42%00", StandardCharsets.UTF_16LE)).isEqualTo("AB");
+		assertThat(StringUtils.uriDecode("%FE%FF%00%41", StandardCharsets.UTF_16)).isEqualTo("A");
+	}
+
+	@Test
+	void uriDecodeAllHexDigitMappings() {
+		StringBuilder encodedUpper = new StringBuilder();
+		StringBuilder encodedLower = new StringBuilder();
+		StringBuilder expected = new StringBuilder();
+		for (int value = 0; value < 256; value++) {
+			encodedUpper.append("%%%02X".formatted(value));
+			encodedLower.append("%%%02x".formatted(value));
+			expected.append((char) value);
+		}
+		assertThat(StringUtils.uriDecode(encodedUpper.toString(), StandardCharsets.ISO_8859_1))
+				.isEqualTo(expected.toString());
+		assertThat(StringUtils.uriDecode(encodedLower.toString(), StandardCharsets.ISO_8859_1))
+				.isEqualTo(expected.toString());
+	}
+
+	@Test
+	void uriDecodeInvalidSequence() {
+		assertThatIllegalArgumentException()
+				.isThrownBy(() -> StringUtils.uriDecode("foo%2", StandardCharsets.UTF_8))
+				.withMessage("Incomplete trailing escape (%) pattern");
+		assertThatIllegalArgumentException()
+				.isThrownBy(() -> StringUtils.uriDecode("foo%", StandardCharsets.UTF_8))
+				.withMessage("Incomplete trailing escape (%) pattern");
+		assertThatIllegalArgumentException()
+				.isThrownBy(() -> StringUtils.uriDecode("foo%zz", StandardCharsets.UTF_8))
+				.withMessage("Invalid encoded sequence \"%zz\"");
+		assertThatIllegalArgumentException()
+				.isThrownBy(() -> StringUtils.uriDecode("foo%\u01300", StandardCharsets.UTF_8))
+				.withMessage("Invalid encoded sequence \"%\u01300\"");
 	}
 
 }
