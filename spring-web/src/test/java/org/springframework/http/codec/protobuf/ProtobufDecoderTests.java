@@ -187,9 +187,13 @@ class ProtobufDecoderTests extends AbstractDecoderTests<ProtobufDecoder> {
 		DataBuffer buffer = this.bufferFactory.allocateBuffer();
 		this.testMsg1.writeDelimitedTo(buffer.asOutputStream());
 		Msg.getDefaultInstance().writeDelimitedTo(buffer.asOutputStream());
+		this.testMsg2.writeDelimitedTo(buffer.asOutputStream());
+		Msg.getDefaultInstance().writeDelimitedTo(buffer.asOutputStream());
 
 		testDecode(Mono.just(buffer), Msg.class, step -> step
 				.expectNext(this.testMsg1)
+				.expectNext(Msg.getDefaultInstance())
+				.expectNext(this.testMsg2)
 				.expectNext(Msg.getDefaultInstance())
 				.verifyComplete());
 	}

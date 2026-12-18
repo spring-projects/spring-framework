@@ -203,8 +203,12 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 		/**
 		 * Read the message size from the given buffer. This method may be
 		 * called multiple times before the message size is fully read.
-		 * @return the message size, or {@code null} if the data in the
-		 * input buffer was insufficient
+		 * <p>Implementations must consume the bytes they read from the
+		 * buffer, as the decoder relies on this to detect input that ends
+		 * in the middle of the message size.
+		 * @return the message size, which may be {@code 0} for an empty
+		 * message, or {@code null} if the data in the input buffer was
+		 * insufficient
 		 */
 		@Nullable Integer readMessageSize(DataBuffer input);
 	}
@@ -297,7 +301,7 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 		/**
 		 * Signal an error if the input ended in the middle of a message.
 		 */
-		public Flux<Message> endOfInput() {
+		Flux<Message> endOfInput() {
 			return Flux.defer(() -> {
 				if (this.output != null || this.messageSizeIncomplete) {
 					return Flux.error(new DecodingException("Unexpected end of input, incomplete Protobuf message"));
@@ -306,7 +310,7 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 			});
 		}
 
-		public void discard() {
+		void discard() {
 			if (this.output != null) {
 				DataBufferUtils.release(this.output);
 			}
