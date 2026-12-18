@@ -7,7 +7,6 @@ package org.springframework.http.server.reactive;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
@@ -45,6 +44,8 @@ public abstract class AbstractServerHttpResponse implements ServerHttpResponse {
 	 * the response status and headers.
 	 */
 	private enum State {NEW, COMMITTING, COMMIT_ACTION_FAILED, COMMITTED}
+
+	private enum BufferState {PENDING, WRITTEN, RELEASED}
 
 
 	private final DataBufferFactory dataBufferFactory;
@@ -162,25 +163,27 @@ public abstract class AbstractServerHttpResponse implements ServerHttpResponse {
 			return ((Mono<? extends DataBuffer>) body)
 					.flatMap(buffer -> {
 						touchDataBuffer(buffer);
-						AtomicBoolean bufferClaimed = new AtomicBoolean();
-						Runnable releaseIfUnclaimed = () -> {
-							if (bufferClaimed.compareAndSet(false, true)) {
+						AtomicReference<BufferState> bufferState = new AtomicReference<>(BufferState.PENDING);
+						Runnable releaseIfPending = () -> {
+							if (bufferState.compareAndSet(BufferState.PENDING, BufferState.RELEASED)) {
 								DataBufferUtils.release(buffer);
 							}
 						};
 						return doCommit(
 								() -> {
 									try {
-										return writeWithInternal(Mono.fromCallable(
-												() -> (bufferClaimed.compareAndSet(false, true) ? buffer : null))
-												.doOnCancel(releaseIfUnclaimed)
+										return writeWithInternal(Mono.fromCallable(() ->
+												(bufferState.compareAndExchange(BufferState.PENDING, BufferState.WRITTEN) !=
+														BufferState.RELEASED ? buffer : null))
+												.doOnCancel(releaseIfPending)
 												.doOnDiscard(DataBuffer.class, DataBufferUtils::release));
 									}
 									catch (Throwable ex) {
 										return Mono.error(ex);
 									}
 								})
-								.doFinally(signal -> releaseIfUnclaimed.run());
+								.doOnError(ex -> releaseIfPending.run())
+								.doOnCancel(releaseIfPending);
 					})
 					.doOnError(t -> getHeaders().clearContentHeaders())
 					.doOnDiscard(DataBuffer.class, DataBufferUtils::release);
