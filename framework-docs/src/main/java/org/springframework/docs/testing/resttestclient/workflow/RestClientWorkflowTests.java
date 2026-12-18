@@ -64,7 +64,7 @@ public class RestClientWorkflowTests {
 				.returnResult();
 
 		Person person = result.getResponseBody();
-		HttpHeaders requestHeaders = result.getRequestHeaders();
+		HttpHeaders responseHeaders = result.getResponseHeaders();
 		// end::result[]
 	}
 

@@ -62,7 +62,7 @@ class RestClientWorkflowTests {
 			.returnResult()
 
 		val person: Person? = result.responseBody
-		val requestHeaders = result.responseHeaders
+		val responseHeaders = result.responseHeaders
 		// end::result[]
 	}
 
