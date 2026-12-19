@@ -74,6 +74,17 @@ class BeanRegistrarDslConfigurationTests {
 	}
 
 	@Test
+	fun scopedBeanRegistrar() {
+		val context = AnnotationConfigApplicationContext(ScopedBeanRegistrarKotlinConfiguration::class.java)
+		assertThat(context.getBeanDefinition("foo").scope).isEqualTo("custom")
+		assertThat(context.getBeanDefinition("bar").scope).isEqualTo("custom")
+		val initName = context.getBeanNamesForType(Init::class.java).single()
+		assertThat(context.getBeanDefinition(initName).scope).isEqualTo("custom")
+		val bazName = context.getBeanNamesForType(Baz::class.java).single()
+		assertThat(context.getBeanDefinition(bazName).scope).isEqualTo("custom")
+	}
+
+	@Test
 	fun containsBean() {
 		AnnotationConfigApplicationContext(ContainsBeanRegistrarKotlinConfiguration::class.java)
 	}
@@ -139,6 +150,19 @@ class BeanRegistrarDslConfigurationTests {
 
 	private class ChainedBeanRegistrar : BeanRegistrarDsl({
 		register(SampleBeanRegistrar())
+	})
+
+	@Configuration
+	@Import(ScopedBeanRegistrar::class)
+	internal class ScopedBeanRegistrarKotlinConfiguration
+
+	private class ScopedBeanRegistrar : BeanRegistrarDsl({
+		registerBean<Foo>(name = "foo", scope = "custom")
+		registerBean(name = "bar", scope = "custom") {
+			Bar(bean<Foo>())
+		}
+		registerBean<Init>(scope = "custom")
+		registerBean(scope = "custom") { Baz("Hello World!") }
 	})
 
 	@Configuration
