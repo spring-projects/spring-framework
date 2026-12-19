@@ -49,7 +49,7 @@ public class HttpCookie {
 	@Override
 	public boolean equals(@Nullable Object other) {
 		return (this == other || (other instanceof HttpCookie that &&
-				this.name.equalsIgnoreCase(that.getName())));
+				this.name.equals(that.getName())));
 	}
 
 	@Override
