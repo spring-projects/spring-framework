@@ -27,6 +27,7 @@ import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.ReactiveTransaction;
 import org.springframework.transaction.ReactiveTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionExecution;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.DefaultTransactionDefinition;
 import org.springframework.transaction.testfixture.TestTransactionExecutionListener;
@@ -133,6 +134,28 @@ class ReactiveTransactionSupportTests {
 		assertThat(tl.afterCommitCalled).isFalse();
 		assertThat(tl.beforeRollbackCalled).isTrue();
 		assertThat(tl.afterRollbackCalled).isTrue();
+	}
+
+	@Test
+	void rollbackWhenBeforeRollbackFails() {
+		ReactiveTestTransactionManager tm = new ReactiveTestTransactionManager(false, true);
+		IllegalStateException failure = new IllegalStateException("beforeRollback");
+		TestTransactionExecutionListener listener = new TestTransactionExecutionListener() {
+			@Override
+			public void beforeRollback(TransactionExecution transaction) {
+				throw failure;
+			}
+		};
+		tm.addListener(listener);
+
+		tm.getReactiveTransaction(null).flatMap(tm::rollback)
+				.contextWrite(TransactionContextManager.createTransactionContext())
+				.as(StepVerifier::create)
+				.verifyErrorSatisfies(ex -> assertThat(ex).isSameAs(failure));
+
+		assertHasRolledBack(tm);
+		assertHasCleanedUp(tm);
+		assertThat(listener.rollbackFailure).isSameAs(failure);
 	}
 
 	@Test

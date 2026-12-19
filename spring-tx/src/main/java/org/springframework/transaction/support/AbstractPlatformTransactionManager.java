@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -473,15 +472,15 @@ public abstract class AbstractPlatformTransactionManager
 				// Usually uses JDBC savepoints. Never activates Spring synchronization.
 				DefaultTransactionStatus status = newTransactionStatus(
 						definition, transaction, false, false, true, debugEnabled, null);
-				invokeExecutionListeners("beforeBegin", listener -> listener.beforeBegin(status));
+				this.transactionExecutionListeners.forEach(listener -> listener.beforeBegin(status));
 				try {
 					status.createAndHoldSavepoint();
 				}
 				catch (RuntimeException | Error ex) {
-					invokeExecutionListeners("afterBegin", listener -> listener.afterBegin(status, ex));
+					this.transactionExecutionListeners.forEach(listener -> listener.afterBegin(status, ex));
 					throw ex;
 				}
-				invokeExecutionListeners("afterBegin", listener -> listener.afterBegin(status, null));
+				this.transactionExecutionListeners.forEach(listener -> listener.afterBegin(status, null));
 				return status;
 			}
 			else {
@@ -528,16 +527,16 @@ public abstract class AbstractPlatformTransactionManager
 		boolean newSynchronization = (getTransactionSynchronization() != SYNCHRONIZATION_NEVER);
 		DefaultTransactionStatus status = newTransactionStatus(
 				definition, transaction, true, newSynchronization, nested, debugEnabled, suspendedResources);
-		invokeExecutionListeners("beforeBegin", listener -> listener.beforeBegin(status));
+		this.transactionExecutionListeners.forEach(listener -> listener.beforeBegin(status));
 		try {
 			doBegin(transaction, definition);
 		}
 		catch (RuntimeException | Error ex) {
-			invokeExecutionListeners("afterBegin", listener -> listener.afterBegin(status, ex));
+			this.transactionExecutionListeners.forEach(listener -> listener.afterBegin(status, ex));
 			throw ex;
 		}
 		prepareSynchronization(status, definition);
-		invokeExecutionListeners("afterBegin", listener -> listener.afterBegin(status, null));
+		this.transactionExecutionListeners.forEach(listener -> listener.afterBegin(status, null));
 		return status;
 	}
 
@@ -781,7 +780,7 @@ public abstract class AbstractPlatformTransactionManager
 						logger.debug("Releasing transaction savepoint");
 					}
 					unexpectedRollback = status.isGlobalRollbackOnly();
-					invokeExecutionListeners("beforeCommit", listener -> listener.beforeCommit(status));
+					this.transactionExecutionListeners.forEach(listener -> listener.beforeCommit(status));
 					commitListenerInvoked = true;
 					status.releaseHeldSavepoint();
 				}
@@ -790,7 +789,7 @@ public abstract class AbstractPlatformTransactionManager
 						logger.debug("Initiating transaction commit");
 					}
 					unexpectedRollback = status.isGlobalRollbackOnly();
-					invokeExecutionListeners("beforeCommit", listener -> listener.beforeCommit(status));
+					this.transactionExecutionListeners.forEach(listener -> listener.beforeCommit(status));
 					commitListenerInvoked = true;
 					doCommit(status);
 				}
@@ -807,7 +806,7 @@ public abstract class AbstractPlatformTransactionManager
 			}
 			catch (UnexpectedRollbackException ex) {
 				triggerAfterCompletion(status, TransactionSynchronization.STATUS_ROLLED_BACK);
-				invokeExecutionListeners("afterRollback", listener -> listener.afterRollback(status, null));
+				this.transactionExecutionListeners.forEach(listener -> listener.afterRollback(status, null));
 				throw ex;
 			}
 			catch (TransactionException ex) {
@@ -817,7 +816,7 @@ public abstract class AbstractPlatformTransactionManager
 				else {
 					triggerAfterCompletion(status, TransactionSynchronization.STATUS_UNKNOWN);
 					if (commitListenerInvoked) {
-						invokeExecutionListeners("afterCommit", listener -> listener.afterCommit(status, ex));
+						this.transactionExecutionListeners.forEach(listener -> listener.afterCommit(status, ex));
 					}
 				}
 				throw ex;
@@ -838,7 +837,7 @@ public abstract class AbstractPlatformTransactionManager
 			finally {
 				triggerAfterCompletion(status, TransactionSynchronization.STATUS_COMMITTED);
 				if (commitListenerInvoked) {
-					invokeExecutionListeners("afterCommit", listener -> listener.afterCommit(status, null));
+					this.transactionExecutionListeners.forEach(listener -> listener.afterCommit(status, null));
 				}
 			}
 
@@ -880,21 +879,24 @@ public abstract class AbstractPlatformTransactionManager
 			try {
 				triggerBeforeCompletion(status);
 
-				if (status.hasSavepoint()) {
+				boolean hasSavepoint = status.hasSavepoint();
+				if (hasSavepoint || status.isNewTransaction()) {
 					if (status.isDebug()) {
-						logger.debug("Rolling back transaction to savepoint");
+						logger.debug(hasSavepoint ? "Rolling back transaction to savepoint" :
+								"Initiating transaction rollback");
 					}
-					invokeExecutionListeners("beforeRollback", listener -> listener.beforeRollback(status));
-					rollbackListenerInvoked = true;
-					status.rollbackToHeldSavepoint();
-				}
-				else if (status.isNewTransaction()) {
-					if (status.isDebug()) {
-						logger.debug("Initiating transaction rollback");
+					try {
+						this.transactionExecutionListeners.forEach(listener -> listener.beforeRollback(status));
+						rollbackListenerInvoked = true;
 					}
-					invokeExecutionListeners("beforeRollback", listener -> listener.beforeRollback(status));
-					rollbackListenerInvoked = true;
-					doRollback(status);
+					finally {
+						if (hasSavepoint) {
+							status.rollbackToHeldSavepoint();
+						}
+						else {
+							doRollback(status);
+						}
+					}
 				}
 				else {
 					// Participating in larger transaction
@@ -923,14 +925,14 @@ public abstract class AbstractPlatformTransactionManager
 			catch (RuntimeException | Error ex) {
 				triggerAfterCompletion(status, TransactionSynchronization.STATUS_UNKNOWN);
 				if (rollbackListenerInvoked) {
-					invokeExecutionListeners("afterRollback", listener -> listener.afterRollback(status, ex));
+					this.transactionExecutionListeners.forEach(listener -> listener.afterRollback(status, ex));
 				}
 				throw ex;
 			}
 
 			triggerAfterCompletion(status, TransactionSynchronization.STATUS_ROLLED_BACK);
 			if (rollbackListenerInvoked) {
-				invokeExecutionListeners("afterRollback", listener -> listener.afterRollback(status, null));
+				this.transactionExecutionListeners.forEach(listener -> listener.afterRollback(status, null));
 			}
 
 			// Raise UnexpectedRollbackException if we had a global rollback-only marker
@@ -969,23 +971,11 @@ public abstract class AbstractPlatformTransactionManager
 		catch (RuntimeException | Error rbex) {
 			logger.error("Commit exception overridden by rollback exception", ex);
 			triggerAfterCompletion(status, TransactionSynchronization.STATUS_UNKNOWN);
-			invokeExecutionListeners("afterRollback", listener -> listener.afterRollback(status, rbex));
+			this.transactionExecutionListeners.forEach(listener -> listener.afterRollback(status, rbex));
 			throw rbex;
 		}
 		triggerAfterCompletion(status, TransactionSynchronization.STATUS_ROLLED_BACK);
-		invokeExecutionListeners("afterRollback", listener -> listener.afterRollback(status, null));
-	}
-
-
-	private void invokeExecutionListeners(String callback, Consumer<TransactionExecutionListener> action) {
-		for (TransactionExecutionListener listener : this.transactionExecutionListeners) {
-			try {
-				action.accept(listener);
-			}
-			catch (Throwable ex) {
-				logger.error("TransactionExecutionListener." + callback + " threw exception", ex);
-			}
-		}
+		this.transactionExecutionListeners.forEach(listener -> listener.afterRollback(status, null));
 	}
 
 
