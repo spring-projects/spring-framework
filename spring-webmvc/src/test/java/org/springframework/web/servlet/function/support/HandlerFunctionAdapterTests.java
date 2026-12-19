@@ -106,6 +106,25 @@ class HandlerFunctionAdapterTests {
 				.isSameAs(failure);
 	}
 
+	@Test
+	void futureBodyDispatchesWriteError() throws Exception {
+		this.servletRequest.setAsyncSupported(true);
+		CompletableFuture<InputStreamResource> future = new CompletableFuture<>();
+		AssertionError failure = new AssertionError("cannot open resource");
+		HandlerFunction<ServerResponse> handler = request -> ServerResponse.ok().body(future);
+
+		this.adapter.handle(this.servletRequest, this.servletResponse, handler);
+		future.complete(new InputStreamResource(() -> {
+			throw failure;
+		}));
+		MockAsyncContext asyncContext = (MockAsyncContext) this.servletRequest.getAsyncContext();
+		assertThat(asyncContext.getDispatchedPath()).isEqualTo("/");
+		assertThatThrownBy(() -> this.adapter.handle(this.servletRequest, this.servletResponse, handler))
+				.isInstanceOf(ServletException.class)
+				.cause()
+				.isSameAs(failure);
+	}
+
 	@ParameterizedTest
 	@ValueSource(booleans = {true, false})
 	void futureBodyRendersFallbackViewOnWriteFailure(boolean checked) throws Exception {
