@@ -158,6 +158,8 @@ public class MimeMessageHelper {
 
 	private @Nullable MimeMultipart mimeMultipart;
 
+	private @Nullable MimeBodyPart pendingRelatedBodyPart;
+
 	private final @Nullable String encoding;
 
 	private FileTypeMap fileTypeMap;
@@ -337,8 +339,10 @@ public class MimeMessageHelper {
 				MimeMultipart nestedRelatedMultipart = new MimeMultipart(MULTIPART_SUBTYPE_RELATED);
 				MimeBodyPart relatedBodyPart = new MimeBodyPart();
 				relatedBodyPart.setContent(nestedRelatedMultipart);
-				rootMixedMultipart.addBodyPart(relatedBodyPart);
 				setMimeMultiparts(rootMixedMultipart, nestedRelatedMultipart);
+				// Only attach the nested "related" part to the root once it is actually accessed,
+				// since an empty multipart cannot be written (for example for attachment-only mails).
+				this.pendingRelatedBodyPart = relatedBodyPart;
 			}
 			default ->
 				throw new IllegalArgumentException("Only multipart modes MIXED_RELATED, RELATED and NO supported");
@@ -401,6 +405,17 @@ public class MimeMessageHelper {
 			throw new IllegalStateException("Not in multipart mode - " +
 					"create an appropriate MimeMessageHelper via a constructor that takes a 'multipart' flag " +
 					"if you need to set alternative texts or add inline elements or attachments.");
+		}
+		MimeBodyPart relatedBodyPart = this.pendingRelatedBodyPart;
+		if (relatedBodyPart != null) {
+			this.pendingRelatedBodyPart = null;
+			try {
+				// Insert first, since texts and inline elements are to precede any attachments.
+				getRootMimeMultipart().addBodyPart(relatedBodyPart, 0);
+			}
+			catch (MessagingException ex) {
+				throw new IllegalStateException("Failed to add nested 'related' multipart to root multipart", ex);
+			}
 		}
 		return this.mimeMultipart;
 	}
