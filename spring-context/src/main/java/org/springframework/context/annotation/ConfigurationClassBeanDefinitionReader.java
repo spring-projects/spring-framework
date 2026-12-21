@@ -8,6 +8,7 @@ package org.springframework.context.annotation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -83,6 +84,8 @@ class ConfigurationClassBeanDefinitionReader {
 	private final ImportRegistry importRegistry;
 
 	private final ConditionEvaluator conditionEvaluator;
+
+	private final Set<String> originalNameAliases = new HashSet<>();
 
 
 	/**
@@ -203,6 +206,7 @@ class ConfigurationClassBeanDefinitionReader {
 				!this.registry.isAlias(localBeanName)) {
 			// Register original name as alias unless registered already.
 			this.registry.registerAlias(beanName, localBeanName);
+			this.originalNameAliases.add(localBeanName);
 		}
 		if (explicitNames.length > 0) {
 			// Register aliases even when overridden below.
@@ -299,6 +303,10 @@ class ConfigurationClassBeanDefinitionReader {
 		if (logger.isTraceEnabled()) {
 			logger.trace("Registering bean definition for @Bean method %s.%s() with bean name '%s'"
 					.formatted(configClass.getMetadata().getClassName(), methodName, beanName));
+		}
+		if (this.originalNameAliases.remove(beanName) && this.registry.isAlias(beanName)) {
+			// Remove alias for original name in favor of actual bean definition.
+			this.registry.removeAlias(beanName);
 		}
 		this.registry.registerBeanDefinition(beanName, beanDefToRegister);
 	}
