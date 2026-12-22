@@ -26,6 +26,7 @@ import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.format.support.DefaultFormattingConversionService;
 import org.springframework.util.Assert;
+import org.springframework.util.ReflectionUtils;
 import org.springframework.util.StringValueResolver;
 import org.springframework.web.service.annotation.HttpExchange;
 
@@ -89,7 +90,7 @@ public final class HttpServiceProxyFactory {
 
 	@SuppressWarnings("unchecked")
 	private <S> S getProxy(Class<S> serviceType, List<HttpServiceMethod> httpServiceMethods) {
-		MethodInterceptor interceptor = new HttpServiceMethodInterceptor(httpServiceMethods);
+		MethodInterceptor interceptor = new HttpServiceMethodInterceptor(serviceType, httpServiceMethods);
 		ProxyFactory factory = new ProxyFactory(serviceType, interceptor);
 		for (ProxyFactoryCustomizer customizer : this.proxyFactoryCustomizers) {
 			customizer.customize(factory, serviceType);
@@ -274,9 +275,12 @@ public final class HttpServiceProxyFactory {
 	 */
 	private static final class HttpServiceMethodInterceptor implements MethodInterceptor {
 
+		private final Class<?> serviceType;
+
 		private final Map<Method, HttpServiceMethod> httpServiceMethods;
 
-		private HttpServiceMethodInterceptor(List<HttpServiceMethod> methods) {
+		private HttpServiceMethodInterceptor(Class<?> serviceType, List<HttpServiceMethod> methods) {
+			this.serviceType = serviceType;
 			this.httpServiceMethods = methods.stream()
 					.collect(Collectors.toMap(HttpServiceMethod::getMethod, Function.identity()));
 		}
@@ -295,6 +299,9 @@ public final class HttpServiceProxyFactory {
 					Object proxy = reflectiveMethodInvocation.getProxy();
 					return InvocationHandler.invokeDefault(proxy, method, invocation.getArguments());
 				}
+			}
+			if (ReflectionUtils.isToStringMethod(method)) {
+				return "HTTP service proxy for [" + this.serviceType.getName() + "]";
 			}
 			throw new IllegalStateException("Unexpected method invocation: " + method);
 		}
