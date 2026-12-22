@@ -5,7 +5,9 @@
 
 package org.springframework.http.codec.multipart;
 
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,23 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @author Hyunsik Kang
  */
 class MultipartParserTests extends AbstractLeakCheckingTests {
+
+	private static final String THREE_PARTS = """
+			--simple-boundary
+			Content-Type: text/plain
+
+			first
+			--simple-boundary
+			Content-Type: text/plain
+
+
+			--simple-boundary
+			Content-Type: text/plain
+
+			third
+			--simple-boundary--
+			""".replace("\n", "\r\n");
+
 
 	@Test  // gh-37115
 	void cancelWithQueuedBodyTokensReleasesBuffers() {
@@ -97,6 +116,53 @@ class MultipartParserTests extends AbstractLeakCheckingTests {
 		assertThat(receivedBuffers).allSatisfy(received ->
 				assertThat(((PooledDataBuffer) received).isAllocated()).isTrue());
 		receivedBuffers.forEach(DataBufferUtils::release);
+	}
+
+	@Test
+	void boundarySplitAcrossTwoBuffers() {
+		byte[] bytes = THREE_PARTS.getBytes(UTF_8);
+		for (int i = 1; i < bytes.length; i++) {
+			Flux<DataBuffer> buffers = Flux.just(
+					Arrays.copyOfRange(bytes, 0, i),
+					Arrays.copyOfRange(bytes, i, bytes.length))
+					.map(this::toBuffer);
+
+			assertThat(parseBodies(buffers)).as("split at index " + i).containsExactly("first", "", "third");
+		}
+	}
+
+	@Test
+	void boundarySplitAcrossSingleByteBuffers() {
+		byte[] bytes = THREE_PARTS.getBytes(UTF_8);
+		Flux<DataBuffer> buffers = Flux.range(0, bytes.length)
+				.map(i -> toBuffer(new byte[] {bytes[i]}));
+
+		assertThat(parseBodies(buffers)).containsExactly("first", "", "third");
+	}
+
+
+	private DataBuffer toBuffer(byte[] bytes) {
+		DataBuffer buffer = this.bufferFactory.allocateBuffer(bytes.length);
+		buffer.write(bytes);
+		return buffer;
+	}
+
+	private static List<String> parseBodies(Flux<DataBuffer> buffers) {
+		List<String> bodies = new ArrayList<>();
+		StringBuilder current = new StringBuilder();
+		MultipartParser.parse(buffers, "simple-boundary".getBytes(UTF_8), 8192, UTF_8)
+				.doOnNext(token -> {
+					if (token instanceof MultipartParser.BodyToken bodyToken) {
+						current.append(bodyToken.buffer().toString(UTF_8));
+						DataBufferUtils.release(bodyToken.buffer());
+						if (bodyToken.isLast()) {
+							bodies.add(current.toString());
+							current.setLength(0);
+						}
+					}
+				})
+				.blockLast(Duration.ofSeconds(5));
+		return bodies;
 	}
 
 }

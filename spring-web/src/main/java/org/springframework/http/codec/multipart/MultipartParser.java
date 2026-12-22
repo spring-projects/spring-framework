@@ -28,6 +28,7 @@ import reactor.util.context.Context;
 
 import org.springframework.core.codec.DecodingException;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferMatcher;
 import org.springframework.core.io.buffer.DataBufferUtils;
@@ -197,6 +198,17 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 		};
 	}
 
+	/**
+	 * Restore the first byte of the {@code CR LF} or {@code --} that follows a boundary,
+	 * for when it was the last byte of the previous buffer. {@link HeadersState} expects
+	 * to receive both bytes.
+	 */
+	private static DataBuffer prependFirstSuffixByte(DataBuffer buffer) {
+		byte first = (buffer.getByte(buffer.readPosition()) == HYPHEN ? HYPHEN : CR);
+		DataBufferFactory factory = buffer.factory();
+		return factory.join(List.of(factory.wrap(new byte[] {first}), buffer));
+	}
+
 
 	/**
 	 * Represents the output of {@link #parse(Flux, byte[], int, Charset)}.
@@ -324,6 +336,10 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 			if (endIdx != -1) {
 				if (logger.isTraceEnabled()) {
 					logger.trace("First boundary found @" + endIdx + " in " + buf);
+				}
+				if (endIdx == buf.readPosition()) {
+					buf = prependFirstSuffixByte(buf);
+					endIdx = buf.readPosition() + 1;
 				}
 				DataBuffer preambleBuffer = buf.split(endIdx - 1);
 				DataBufferUtils.release(preambleBuffer);
@@ -570,11 +586,15 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 		public void onNext(DataBuffer buffer) {
 			int endIdx = this.boundary.match(buffer);
 			if (endIdx != -1) {
+				int len = endIdx - this.boundaryLength - 1 - buffer.readPosition();
+				if (endIdx == buffer.readPosition()) {
+					buffer = prependFirstSuffixByte(buffer);
+					endIdx = buffer.readPosition() + 1;
+				}
 				DataBuffer boundaryBuffer = buffer.split(endIdx - 1);
 				if (logger.isTraceEnabled()) {
 					logger.trace("Boundary found @" + endIdx + " in " + buffer);
 				}
-				int len = endIdx - this.boundaryLength - 1 - boundaryBuffer.readPosition();
 				if (len > 0) {
 					// whole boundary in buffer.
 					// slice off the body part, and flush
