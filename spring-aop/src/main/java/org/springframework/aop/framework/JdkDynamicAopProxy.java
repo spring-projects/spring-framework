@@ -26,6 +26,7 @@ import org.springframework.core.DecoratingProxy;
 import org.springframework.core.KotlinDetector;
 import org.springframework.util.Assert;
 import org.springframework.util.ClassUtils;
+import org.springframework.util.ReflectionUtils;
 
 /**
  * JDK-based {@link AopProxy} implementation for the Spring AOP framework,
@@ -317,7 +318,7 @@ final class JdkDynamicAopProxy implements AopProxy, InvocationHandler, Serializa
 			boolean equalsDefined = false;
 			boolean hashCodeDefined = false;
 			for (Class<?> proxiedInterface : this.proxiedInterfaces) {
-				Method[] methods = proxiedInterface.getDeclaredMethods();
+				Method[] methods = ReflectionUtils.getDeclaredMethods(proxiedInterface);
 				for (Method method : methods) {
 					if (AopUtils.isEqualsMethod(method)) {
 						equalsDefined = true;
