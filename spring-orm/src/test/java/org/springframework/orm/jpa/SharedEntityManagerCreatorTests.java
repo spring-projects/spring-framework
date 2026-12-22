@@ -8,6 +8,7 @@ package org.springframework.orm.jpa;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.ParameterMode;
+import jakarta.persistence.PersistenceException;
 import jakarta.persistence.Query;
 import jakarta.persistence.StoredProcedureQuery;
 import jakarta.persistence.TransactionRequiredException;
@@ -187,9 +188,36 @@ class SharedEntityManagerCreatorTests {
 		spq.registerStoredProcedureParameter(2, Object.class, ParameterMode.INOUT);
 		spq.execute();
 		assertThat(spq.getOutputParameterValue(0)).isEqualTo("y");
-		assertThatIllegalArgumentException().isThrownBy(() ->
-				spq.getOutputParameterValue(1));
+		assertThatIllegalArgumentException().isThrownBy(() -> spq.getOutputParameterValue(1));
 		assertThat(spq.getOutputParameterValue(2)).isEqualTo("z");
+
+		verify(targetQuery).registerStoredProcedureParameter(0, String.class, ParameterMode.OUT);
+		verify(targetQuery).registerStoredProcedureParameter(1, Number.class, ParameterMode.IN);
+		verify(targetQuery).registerStoredProcedureParameter(2, Object.class, ParameterMode.INOUT);
+		verify(targetQuery).execute();
+		verify(targetEm).close();
+		verifyNoMoreInteractions(targetQuery);
+		verifyNoMoreInteractions(targetEm);
+	}
+
+	@Test
+	void deferredStoredProcedureQueryWithIndexedParametersNotCompleted() {
+		EntityManagerFactory emf = mock();
+		EntityManager targetEm = mock();
+		StoredProcedureQuery targetQuery = mock();
+		given(emf.createEntityManager()).willReturn(targetEm);
+		given(targetEm.createStoredProcedureQuery("x")).willReturn(targetQuery);
+		given(targetQuery.execute()).willThrow(new PersistenceException());
+
+		EntityManager em = SharedEntityManagerCreator.createSharedEntityManager(emf);
+		StoredProcedureQuery spq = em.createStoredProcedureQuery("x");
+		spq.registerStoredProcedureParameter(0, String.class, ParameterMode.OUT);
+		spq.registerStoredProcedureParameter(1, Number.class, ParameterMode.IN);
+		spq.registerStoredProcedureParameter(2, Object.class, ParameterMode.INOUT);
+		assertThatExceptionOfType(PersistenceException.class).isThrownBy(spq::execute);
+		assertThat(spq.getOutputParameterValue(0)).isNull();
+		assertThatIllegalArgumentException().isThrownBy(() -> spq.getOutputParameterValue(1));
+		assertThat(spq.getOutputParameterValue(2)).isNull();
 
 		verify(targetQuery).registerStoredProcedureParameter(0, String.class, ParameterMode.OUT);
 		verify(targetQuery).registerStoredProcedureParameter(1, Number.class, ParameterMode.IN);
@@ -217,9 +245,36 @@ class SharedEntityManagerCreatorTests {
 		spq.registerStoredProcedureParameter("c", Object.class, ParameterMode.INOUT);
 		spq.execute();
 		assertThat(spq.getOutputParameterValue("a")).isEqualTo("y");
-		assertThatIllegalArgumentException().isThrownBy(() ->
-				spq.getOutputParameterValue("b"));
+		assertThatIllegalArgumentException().isThrownBy(() -> spq.getOutputParameterValue("b"));
 		assertThat(spq.getOutputParameterValue("c")).isEqualTo("z");
+
+		verify(targetQuery).registerStoredProcedureParameter("a", String.class, ParameterMode.OUT);
+		verify(targetQuery).registerStoredProcedureParameter("b", Number.class, ParameterMode.IN);
+		verify(targetQuery).registerStoredProcedureParameter("c", Object.class, ParameterMode.INOUT);
+		verify(targetQuery).execute();
+		verify(targetEm).close();
+		verifyNoMoreInteractions(targetQuery);
+		verifyNoMoreInteractions(targetEm);
+	}
+
+	@Test
+	void deferredStoredProcedureQueryWithNamedParametersNotCompleted() {
+		EntityManagerFactory emf = mock();
+		EntityManager targetEm = mock();
+		StoredProcedureQuery targetQuery = mock();
+		given(emf.createEntityManager()).willReturn(targetEm);
+		given(targetEm.createStoredProcedureQuery("x")).willReturn(targetQuery);
+		given(targetQuery.execute()).willThrow(new PersistenceException());
+
+		EntityManager em = SharedEntityManagerCreator.createSharedEntityManager(emf);
+		StoredProcedureQuery spq = em.createStoredProcedureQuery("x");
+		spq.registerStoredProcedureParameter("a", String.class, ParameterMode.OUT);
+		spq.registerStoredProcedureParameter("b", Number.class, ParameterMode.IN);
+		spq.registerStoredProcedureParameter("c", Object.class, ParameterMode.INOUT);
+		assertThatExceptionOfType(PersistenceException.class).isThrownBy(spq::execute);
+		assertThat(spq.getOutputParameterValue("a")).isNull();
+		assertThatIllegalArgumentException().isThrownBy(() -> spq.getOutputParameterValue("b"));
+		assertThat(spq.getOutputParameterValue("c")).isNull();
 
 		verify(targetQuery).registerStoredProcedureParameter("a", String.class, ParameterMode.OUT);
 		verify(targetQuery).registerStoredProcedureParameter("b", Number.class, ParameterMode.IN);
