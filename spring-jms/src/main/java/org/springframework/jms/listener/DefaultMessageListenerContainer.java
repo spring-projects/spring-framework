@@ -192,6 +192,8 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 
 	private int cacheLevel = CACHE_AUTO;
 
+	private boolean establishSharedConnectionOnStart = true;
+
 	private int concurrentConsumers = 1;
 
 	private int maxConcurrentConsumers = 1;
@@ -345,6 +347,20 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 		return this.cacheLevel;
 	}
 
+	/**
+	 * Specify whether to establish this container's shared JMS Connection on start.
+	 * This setting only applies in case of {@link #CACHE_CONNECTION}.
+	 * <p>Default is {@code true}, attempting to establish a connection on startup
+	 * and leniently falling back to later creation in case of that attempt failing.
+	 * <p>Set this flag to {@code false} to skip the connection step on startup,
+	 * always leaving it up to asynchronous invokers to establish a Connection.
+	 * @since 7.1.2
+	 * @see #setCacheLevel
+	 * @see #start()
+	 */
+	public void setEstablishSharedConnectionOnStart(boolean establishSharedConnectionOnStart) {
+		this.establishSharedConnectionOnStart = establishSharedConnectionOnStart;
+	}
 
 	/**
 	 * Specify concurrency limits via a "lower-upper" String, for example, "5-10", or a simple
@@ -1020,15 +1036,17 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 	 */
 	@Override
 	protected void establishSharedConnection() {
-		try {
-			super.establishSharedConnection();
-		}
-		catch (Exception ex) {
-			if (ex instanceof JMSException jmsException) {
-				invokeExceptionListener(jmsException);
+		if (this.establishSharedConnectionOnStart) {
+			try {
+				super.establishSharedConnection();
 			}
-			logger.debug("Could not establish shared JMS Connection - " +
-					"leaving it up to asynchronous invokers to establish a Connection as soon as possible", ex);
+			catch (Exception ex) {
+				if (ex instanceof JMSException jmsException) {
+					invokeExceptionListener(jmsException);
+				}
+				logger.debug("Could not establish shared JMS Connection - " +
+						"leaving it up to asynchronous invokers to establish a Connection as soon as possible", ex);
+			}
 		}
 	}
 

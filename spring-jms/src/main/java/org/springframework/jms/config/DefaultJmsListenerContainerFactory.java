@@ -34,6 +34,8 @@ public class DefaultJmsListenerContainerFactory
 
 	private @Nullable String cacheLevelName;
 
+	private @Nullable Boolean establishSharedConnectionOnStart;
+
 	private @Nullable String concurrency;
 
 	private @Nullable Integer maxMessagesPerTask;
@@ -71,6 +73,14 @@ public class DefaultJmsListenerContainerFactory
 	 */
 	public void setCacheLevelName(@Nullable String cacheLevelName) {
 		this.cacheLevelName = cacheLevelName;
+	}
+
+	/**
+	 * @since 7.1.2
+	 * @see DefaultMessageListenerContainer#setEstablishSharedConnectionOnStart
+	 */
+	public void setEstablishSharedConnectionOnStart(@Nullable Boolean establishSharedConnectionOnStart) {
+		this.establishSharedConnectionOnStart = establishSharedConnectionOnStart;
 	}
 
 	/**
@@ -130,6 +140,9 @@ public class DefaultJmsListenerContainerFactory
 			container.setCacheLevelName(this.cacheLevelName);
 		}
 
+		if (this.establishSharedConnectionOnStart != null) {
+			container.setEstablishSharedConnectionOnStart(this.establishSharedConnectionOnStart);
+		}
 		if (this.concurrency != null) {
 			container.setConcurrency(this.concurrency);
 		}
