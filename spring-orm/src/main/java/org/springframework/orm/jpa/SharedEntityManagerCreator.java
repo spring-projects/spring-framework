@@ -554,6 +554,7 @@ public abstract class SharedEntityManagerCreator {
 			}
 
 			// Invoke method on actual Query object.
+			boolean completed = false;
 			try {
 				Object retVal = method.invoke(this.target, args);
 				Class<?> returnType = method.getReturnType();
@@ -570,6 +571,7 @@ public abstract class SharedEntityManagerCreator {
 					}
 					this.outputParameters.put(args[0], null);
 				}
+				completed = true;
 				return retVal;
 			}
 			catch (InvocationTargetException ex) {
@@ -579,7 +581,8 @@ public abstract class SharedEntityManagerCreator {
 				if (queryTerminatingMethods.contains(method.getName())) {
 					// Actual execution of the query: close the EntityHandler right
 					// afterwards, since that was the only reason we kept it open.
-					if (this.outputParameters != null && this.target instanceof StoredProcedureQuery storedProc) {
+					if (completed && this.outputParameters != null &&
+							this.target instanceof StoredProcedureQuery storedProc) {
 						for (Map.Entry<Object, Object> entry : this.outputParameters.entrySet()) {
 							try {
 								Object key = entry.getKey();
