@@ -141,6 +141,23 @@ class DefaultPartHttpMessageReaderTests extends AbstractLeakCheckingTests {
 	}
 
 	@ParameterizedDefaultPartHttpMessageReaderTest
+	void boundarySuffixSplitAcrossBuffers(DefaultPartHttpMessageReader reader) {
+		String header = "Content-Disposition: form-data; name=\"field\"\r\n\r\n";
+		Flux<DataBuffer> body = Flux.just("--boundary\r",
+				"\n" + header + "one\r\n--boundary\r",
+				"\n" + header + "two\r\n--boundary-", "-\r\n")
+				.map(chunk -> this.bufferFactory.wrap(chunk.getBytes(UTF_8)));
+		MockServerHttpRequest request = MockServerHttpRequest.post("/")
+				.contentType(new MediaType("multipart", "form-data", singletonMap("boundary", "boundary")))
+				.body(body);
+
+		StepVerifier.create(reader.read(forClass(Part.class), request, emptyMap()))
+				.consumeNextWith(part -> testBrowserFormField(part, "field", "one"))
+				.consumeNextWith(part -> testBrowserFormField(part, "field", "two"))
+				.verifyComplete();
+	}
+
+	@ParameterizedDefaultPartHttpMessageReaderTest
 	void partialBoundaryIsTreatedAsBodyContent(DefaultPartHttpMessageReader reader) {
 		MockServerHttpRequest request = createRequest(
 				"partial-boundary.multipart", "boundary");

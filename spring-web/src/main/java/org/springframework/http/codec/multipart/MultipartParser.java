@@ -197,6 +197,22 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 		};
 	}
 
+	/**
+	 * Leave the matched CR LF or "--" for {@code HeadersState}, even if
+	 * only the last byte of the pair is in the current buffer.
+	 */
+	private void changeToHeaders(State state, DataBuffer buffer, int endIdx) {
+		if (endIdx == buffer.readPosition()) {
+			byte first = (buffer.getByte(endIdx) == LF ? CR : HYPHEN);
+			DataBuffer prefix = buffer.factory().wrap(new byte[] {first});
+			buffer = buffer.factory().join(List.of(prefix, buffer));
+		}
+		else {
+			DataBufferUtils.release(buffer.split(endIdx - 1));
+		}
+		changeState(state, new HeadersState(), buffer);
+	}
+
 
 	/**
 	 * Represents the output of {@link #parse(Flux, byte[], int, Charset)}.
@@ -325,10 +341,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 				if (logger.isTraceEnabled()) {
 					logger.trace("First boundary found @" + endIdx + " in " + buf);
 				}
-				DataBuffer preambleBuffer = buf.split(endIdx - 1);
-				DataBufferUtils.release(preambleBuffer);
-
-				changeState(this, new HeadersState(), buf);
+				changeToHeaders(this, buf, endIdx);
 			}
 			else {
 				DataBufferUtils.release(buf);
@@ -570,23 +583,22 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 		public void onNext(DataBuffer buffer) {
 			int endIdx = this.boundary.match(buffer);
 			if (endIdx != -1) {
-				DataBuffer boundaryBuffer = buffer.split(endIdx - 1);
 				if (logger.isTraceEnabled()) {
 					logger.trace("Boundary found @" + endIdx + " in " + buffer);
 				}
-				int len = endIdx - this.boundaryLength - 1 - boundaryBuffer.readPosition();
+				int boundaryStart = endIdx - this.boundaryLength - 1;
+				int len = boundaryStart - buffer.readPosition();
 				if (len > 0) {
 					// whole boundary in buffer.
 					// slice off the body part, and flush
-					DataBuffer body = boundaryBuffer.split(len);
-					DataBufferUtils.release(boundaryBuffer);
+					DataBuffer body = buffer.split(boundaryStart);
+					endIdx -= boundaryStart;
 					enqueue(body);
 					flush();
 				}
 				else if (len < 0) {
 					// boundary spans multiple buffers, and we've just found the end
 					// iterate over buffers in reverse order
-					DataBufferUtils.release(boundaryBuffer);
 					DataBuffer prev;
 					boolean found = false;
 					while ((prev = this.queue.pollLast()) != null) {
@@ -614,7 +626,6 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 				}
 				else /* if (len == 0) */ {
 					// buffer starts with complete delimiter, flush out the previous buffers
-					DataBufferUtils.release(boundaryBuffer);
 					if (this.queue.isEmpty()) {
 						// nothing was ever buffered for this part: the part had an empty body
 						emitBody(buffer.factory().allocateBuffer(0), true);
@@ -624,7 +635,7 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 					}
 				}
 
-				changeState(this, new HeadersState(), buffer);
+				changeToHeaders(this, buffer, endIdx);
 			}
 			else {
 				enqueue(buffer);
