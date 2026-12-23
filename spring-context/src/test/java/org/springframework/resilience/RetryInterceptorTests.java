@@ -359,7 +359,18 @@ class RetryInterceptorTests {
 		CompletionStageAnnotatedBean target = (CompletionStageAnnotatedBean) AopProxyUtils.getSingletonTarget(proxy);
 
 		assertThatIOException().isThrownBy(proxy::retryOperation).withMessage("3");
-		assertThat(target.counter).isEqualTo(3);
+		assertThat(target.counter).hasValue(3);
+	}
+
+	@Test
+	void withPostProcessorForMethodReturningCompletionStageWithInterface() {
+		DefaultListableBeanFactory bf = createBeanFactoryFor(CompletionStageBeanWithInterface.class);
+		CompletionStageInterface proxy = bf.getBean(CompletionStageInterface.class);
+		CompletionStageBeanWithInterface target = (CompletionStageBeanWithInterface) AopProxyUtils.getSingletonTarget(proxy);
+
+		assertThat(AopUtils.isJdkDynamicProxy(proxy)).isTrue();
+		assertThatIOException().isThrownBy(proxy::retryOperation).withMessage("3");
+		assertThat(target.counter).hasValue(3);
 	}
 
 	@Test
@@ -371,7 +382,7 @@ class RetryInterceptorTests {
 		assertThatExceptionOfType(CompletionException.class)
 				.isThrownBy(() -> proxy.retryOperationWithFailedStage().toCompletableFuture().join())
 				.withCauseExactlyInstanceOf(IOException.class);
-		assertThat(target.counter).isEqualTo(1);
+		assertThat(target.counter).hasValue(1);
 	}
 
 	@Test
@@ -751,19 +762,36 @@ class RetryInterceptorTests {
 
 	static class CompletionStageAnnotatedBean {
 
-		int counter = 0;
+		AtomicInteger counter = new AtomicInteger();
 
 		@Retryable(maxRetries = 2, delay = 10)
 		public CompletionStage<Void> retryOperation() throws IOException {
-			counter++;
-			throw new IOException(Integer.toString(counter));
+			throw new IOException(Integer.toString(counter.incrementAndGet()));
 		}
 
 		@Retryable(maxRetries = 2, delay = 10)
 		public CompletionStage<Void> retryOperationWithFailedStage() {
-			counter++;
-			return CompletableFuture.failedFuture(new IOException(Integer.toString(counter)));
+			return CompletableFuture.failedFuture(new IOException(Integer.toString(counter.incrementAndGet())));
 		}
+	}
+
+
+	static class CompletionStageBeanWithInterface implements CompletionStageInterface {
+
+		AtomicInteger counter = new AtomicInteger();
+
+		@Retryable(maxRetries = 2, delay = 10)
+		@Override
+		// Covariant return type: the interface method declares CompletionStage.
+		public CompletableFuture<Void> retryOperation() throws IOException {
+			throw new IOException(Integer.toString(counter.incrementAndGet()));
+		}
+	}
+
+
+	interface CompletionStageInterface {
+
+		CompletionStage<Void> retryOperation() throws IOException;
 	}
 
 

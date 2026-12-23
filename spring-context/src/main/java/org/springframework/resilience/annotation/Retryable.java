@@ -25,6 +25,17 @@ import org.springframework.resilience.retry.MethodRetryPredicate;
  * as well as Reactor's retry support, either re-invoking an imperative
  * target method or decorating a returned reactive publisher accordingly.
  *
+ * <p>Note that a method returning a {@link java.util.concurrent.CompletionStage}
+ * or {@link java.util.concurrent.Future} (including
+ * {@link java.util.concurrent.CompletableFuture}) is treated as an imperative
+ * method rather than a reactive one. If the method throws an exception, it is
+ * invoked again according to the retry configuration. If it returns a future,
+ * however, that future is passed on to the caller as-is: a failure that the
+ * future later completes with is not retried, since a future represents a
+ * computation that is already underway and cannot be restarted. To retry
+ * asynchronous work, return a reactive type such as a Reactor {@code Mono}
+ * or combine {@code @Retryable} with {@code @Async}.
+ *
  * <p>For tracking the exceptions encountered by method-level retry processing,
  * consider a {@link org.springframework.resilience.retry.MethodRetryEvent} listener.
  *

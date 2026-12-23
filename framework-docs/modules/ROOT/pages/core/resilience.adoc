@@ -100,6 +100,29 @@ public Mono<Void> sendNotification() {
 ----
 <1> This raw `Mono` will get decorated with a retry spec.
 
+[NOTE]
+====
+Methods that return a `CompletionStage` or a `Future` (including `CompletableFuture`)
+are not handled like reactive methods. A `Mono` describes work that is started anew
+on each subscription, which is what allows the pipeline to be retried. A future, in
+contrast, represents a single computation that is already underway when the method
+returns, so the only way to try again is to invoke the method again.
+
+`@Retryable` therefore treats such methods like any other imperative method:
+
+* If the method throws an exception instead of returning a future – for example,
+  because an executor rejected the task – the method is invoked again according to
+  the retry configuration.
+* If the method returns a future, that future is handed to the caller as-is. If it
+  later completes exceptionally, that failure is not retried, and a configured
+  `timeout` does not apply to its completion.
+
+To have failures of the asynchronous work itself retried, either return a reactive
+type such as `Mono` or let the method body do the work and combine `@Retryable` with
+`@Async`, as described in
+xref:core/resilience.adoc#resilience-annotations-retryable-combining-async[With `@Async`].
+====
+
 For details on the various characteristics, see the available annotation attributes in
 {spring-framework-api}/resilience/annotation/Retryable.html[`@Retryable`].
 
