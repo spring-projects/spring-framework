@@ -6,7 +6,9 @@
 package org.springframework.core;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Executable;
 import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
 import java.util.List;
 
 import kotlin.reflect.KFunction;
@@ -32,6 +34,10 @@ public class KotlinReflectionParameterNameDiscoverer implements ParameterNameDis
 	@Override
 	public @Nullable String @Nullable [] getParameterNames(Method method) {
 		if (KotlinDetector.isKotlinType(method.getDeclaringClass())) {
+			String[] parameterNames = getJavaParameterNames(method);
+			if (parameterNames != null) {
+				return parameterNames;
+			}
 			try {
 				KFunction<?> function = ReflectJvmMapping.getKotlinFunction(method);
 				return (function != null ? getParameterNames(function.getParameters()) : null);
@@ -45,6 +51,10 @@ public class KotlinReflectionParameterNameDiscoverer implements ParameterNameDis
 	@Override
 	public @Nullable String @Nullable [] getParameterNames(Constructor<?> ctor) {
 		if (!ctor.getDeclaringClass().isEnum() && KotlinDetector.isKotlinType(ctor.getDeclaringClass())) {
+			String[] parameterNames = getJavaParameterNames(ctor);
+			if (parameterNames != null) {
+				return parameterNames;
+			}
 			try {
 				KFunction<?> function = ReflectJvmMapping.getKotlinFunction(ctor);
 				if (function != null) {
@@ -55,6 +65,25 @@ public class KotlinReflectionParameterNameDiscoverer implements ParameterNameDis
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Return the parameter names available via Java reflection, or {@code null} if not
+	 * available or if there is any compiler-generated parameter (for example, an outer
+	 * instance, an extension receiver or a continuation) which requires Kotlin reflection.
+	 */
+	private static String @Nullable [] getJavaParameterNames(Executable executable) {
+		Parameter[] parameters = executable.getParameters();
+		String[] parameterNames = new String[parameters.length];
+		for (int i = 0; i < parameters.length; i++) {
+			Parameter parameter = parameters[i];
+			if (!parameter.isNamePresent() || parameter.isImplicit() || parameter.isSynthetic() ||
+					parameter.getName().startsWith("$")) {
+				return null;
+			}
+			parameterNames[i] = parameter.getName();
+		}
+		return parameterNames;
 	}
 
 	private @Nullable String @Nullable [] getParameterNames(List<KParameter> parameters) {

@@ -5,10 +5,23 @@
 
 package org.springframework.core
 
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
 /**
  * Tests for [KotlinReflectionParameterNameDiscoverer].
  *
  * @author Sebastien Deleuze
  */
 class KotlinReflectionParameterNameDiscovererTests :
-	AbstractReflectionParameterNameDiscovererKotlinTests(KotlinReflectionParameterNameDiscoverer())
+	AbstractReflectionParameterNameDiscovererKotlinTests(KotlinReflectionParameterNameDiscoverer()) {
+
+	@Test  // gh-37778
+	fun getParameterNamesOnInnerClassConstructor() {
+		val constructor = InnerClass::class.java.declaredConstructors[0]
+		assertThat(parameterNameDiscoverer.getParameterNames(constructor)).containsExactly("label")
+	}
+
+	inner class InnerClass(val label: String)
+
+}

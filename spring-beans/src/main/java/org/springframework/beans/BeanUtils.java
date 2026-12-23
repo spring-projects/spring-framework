@@ -895,6 +895,10 @@ public abstract class BeanUtils {
 		public static <T> T instantiateClass(Constructor<T> ctor, @Nullable Object... args)
 				throws IllegalAccessException, InvocationTargetException, InstantiationException {
 
+			if (!requiresKotlinReflection(ctor, args)) {
+				return ctor.newInstance(args);
+			}
+
 			KFunction<T> kotlinConstructor = ReflectJvmMapping.getKotlinFunction(ctor);
 			if (kotlinConstructor == null) {
 				return ctor.newInstance(args);
@@ -918,6 +922,22 @@ public abstract class BeanUtils {
 				}
 			}
 			return kotlinConstructor.callBy(argParameters);
+		}
+
+		/**
+		 * Determine whether Kotlin reflection is required to apply default values
+		 * (missing or {@code null} arguments) or to unbox value class arguments.
+		 */
+		private static boolean requiresKotlinReflection(Constructor<?> ctor, @Nullable Object[] args) {
+			if (args.length != ctor.getParameterCount()) {
+				return true;
+			}
+			for (Object arg : args) {
+				if (arg == null || KotlinDetector.isInlineClass(arg.getClass())) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		public static boolean hasDefaultConstructorMarker(Constructor<?> ctor) {

@@ -190,6 +190,15 @@ class AutowiredKotlinTests {
 		}
 	}
 
+	@Test  // gh-37778
+	fun `Single constructor is the candidate constructor`() {
+		val bpp = AutowiredAnnotationBeanPostProcessor()
+		assertThat(bpp.determineCandidateConstructors(KotlinBean::class.java, "bean"))
+			.containsExactly(KotlinBean::class.java.getDeclaredConstructor(TestBean::class.java))
+		assertThat(bpp.determineCandidateConstructors(KotlinBeanWithNoArgConstructor::class.java, "bean"))
+			.containsExactly(KotlinBeanWithNoArgConstructor::class.java.getDeclaredConstructor())
+	}
+
 
 	class KotlinBean(val injectedFromConstructor: TestBean?) {
 		
@@ -264,5 +273,7 @@ class AutowiredKotlinTests {
 
 		var injectedFromSecondaryConstructor: Color? = null
 	}
+
+	class KotlinBeanWithNoArgConstructor
 
 }

@@ -359,7 +359,11 @@ public class AutowiredAnnotationBeanPostProcessor implements SmartInstantiationA
 					List<Constructor<?>> candidates = new ArrayList<>(rawCandidates.length);
 					Constructor<?> requiredConstructor = null;
 					Constructor<?> defaultConstructor = null;
-					Constructor<?> primaryConstructor = BeanUtils.findPrimaryConstructor(beanClass);
+					// No need for a primary constructor lookup with a single regular constructor with arguments
+					boolean singleConstructorWithArgs = (rawCandidates.length == 1 &&
+							!rawCandidates[0].isSynthetic() && rawCandidates[0].getParameterCount() > 0);
+					Constructor<?> primaryConstructor = (!singleConstructorWithArgs ?
+							BeanUtils.findPrimaryConstructor(beanClass) : null);
 					int nonSyntheticConstructors = 0;
 					for (Constructor<?> candidate : rawCandidates) {
 						if (!candidate.isSynthetic()) {

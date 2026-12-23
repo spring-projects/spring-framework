@@ -139,6 +139,13 @@ class BeanUtilsKotlinTests {
 		assertThat(instance).isEqualTo(ConstructorWithNullablePrimitiveValueClass(null))
 	}
 
+	@Test  // gh-37778
+	fun `Instantiate class without Kotlin reflection when all parameters are specified`() {
+		val constructor = BeanUtils.findPrimaryConstructor(StackTraceRecorder::class.java)!!
+		val instance = BeanUtils.instantiateClass(constructor, "a")
+		assertThat(instance.stackTrace).noneMatch { it.className.startsWith("kotlin.reflect.") }
+	}
+
 	@Test
 	fun `Get parameter names with Foo`() {
 		val ctor = BeanUtils.findPrimaryConstructor(Foo::class.java)!!
@@ -241,5 +248,9 @@ class BeanUtilsKotlinTests {
 	data class ConstructorWithNullablePrimitiveValueClass(val value: PrimitiveValueClass?)
 
 	class ClassWithZeroParameterCtor()
+
+	class StackTraceRecorder(val param: String) {
+		val stackTrace: Array<StackTraceElement> = Throwable().stackTrace
+	}
 
 }
