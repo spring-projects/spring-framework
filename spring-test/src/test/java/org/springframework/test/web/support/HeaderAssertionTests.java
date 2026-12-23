@@ -146,6 +146,14 @@ class HeaderAssertionTests {
 	}
 
 	@Test
+	void valueAndValuesWithMissingHeader() {
+		TestHeaderAssertions assertions = new TestHeaderAssertions(new HttpHeaders());
+
+		assertions.value("foo", value -> assertThat(value).isNull());
+		assertions.values("foo", values -> assertThat(values).isNull());
+	}
+
+	@Test
 	void exists() {
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_JSON);

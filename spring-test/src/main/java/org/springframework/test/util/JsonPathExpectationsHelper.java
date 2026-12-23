@@ -328,7 +328,8 @@ public class JsonPathExpectationsHelper {
 	/**
 	 * Evaluate the JSON path and return the resulting value.
 	 * @param content the content to evaluate against
-	 * @return the result of the evaluation
+	 * @return the result of the evaluation, or {@code null} if the value at the
+	 * given path is {@code null}
 	 * @throws AssertionError if the evaluation fails
 	 */
 	public @Nullable Object evaluateJsonPath(String content) {
@@ -347,10 +348,11 @@ public class JsonPathExpectationsHelper {
 	 * handle more complex object structures.
 	 * @param content the content to evaluate against
 	 * @param targetType the requested target type
-	 * @return the result of the evaluation
+	 * @return the result of the evaluation, or {@code null} if the value at the
+	 * given path is {@code null}
 	 * @throws AssertionError if the evaluation fails
 	 */
-	public <T> T evaluateJsonPath(String content, Class<T> targetType) {
+	public <T> @Nullable T evaluateJsonPath(String content, Class<T> targetType) {
 		return evaluateExpression(content, context -> context.read(this.expression, targetType));
 	}
 
@@ -362,11 +364,12 @@ public class JsonPathExpectationsHelper {
 	 * generic types.
 	 * @param content the content to evaluate against
 	 * @param targetType the requested target type
-	 * @return the result of the evaluation
+	 * @return the result of the evaluation, or {@code null} if the value at the
+	 * given path is {@code null}
 	 * @throws AssertionError if the evaluation fails
 	 * @since 6.2
 	 */
-	public <T> T evaluateJsonPath(String content, ParameterizedTypeReference<T> targetType) {
+	public <T> @Nullable T evaluateJsonPath(String content, ParameterizedTypeReference<T> targetType) {
 		return evaluateExpression(content, context ->
 				context.read(this.expression, new TypeRefAdapter<>(targetType)));
 	}
@@ -385,7 +388,7 @@ public class JsonPathExpectationsHelper {
 		return !this.jsonPath.isDefinite();
 	}
 
-	private <T> T evaluateExpression(String content, Function<DocumentContext, T> action) {
+	private <T> @Nullable T evaluateExpression(String content, Function<DocumentContext, @Nullable T> action) {
 		try {
 			DocumentContext context = JsonPath.parse(content, this.configuration);
 			return action.apply(context);
