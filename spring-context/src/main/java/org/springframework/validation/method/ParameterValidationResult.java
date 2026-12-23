@@ -98,7 +98,7 @@ public class ParameterValidationResult {
 	 * {@code ["myObject#myMethod.myParameter", "myParameter"]}, followed by actual
 	 * constraint annotation attributes (i.e. excluding "message", "groups" and
 	 * "payload") in alphabetical order of attribute names.
-	 * <li>For cascaded constraints via {@link jakarta.validation.Validator @Valid}
+	 * <li>For cascaded constraints via {@link jakarta.validation.Valid @Valid}
 	 * on a bean method parameter, this method returns
 	 * {@link org.springframework.validation.FieldError field errors} that you
 	 * can also access more conveniently through methods of the

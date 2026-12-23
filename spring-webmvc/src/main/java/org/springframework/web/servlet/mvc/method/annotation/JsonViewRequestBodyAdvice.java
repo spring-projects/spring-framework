@@ -24,7 +24,7 @@ import org.springframework.util.Assert;
 
 /**
  * A {@link RequestBodyAdvice} implementation that adds support for Jackson's
- * {@code @JsonView} annotation declared on a Spring MVC {@code @HttpEntity}
+ * {@code @JsonView} annotation declared on a Spring MVC {@code HttpEntity}
  * or {@code @RequestBody} method parameter.
  *
  * <p>The deserialization view specified in the annotation will be passed in to the

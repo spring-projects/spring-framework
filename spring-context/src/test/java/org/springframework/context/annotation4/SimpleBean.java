@@ -9,7 +9,7 @@ import org.springframework.beans.testfixture.beans.TestBean;
 import org.springframework.context.annotation.Bean;
 
 /**
- * Class to test that @FactoryMethods are detected only when inside a class with an @Component
+ * Class to test that @Bean methods are detected only when inside a class with an @Component
  * class annotation.
  *
  * @author Mark Pollack

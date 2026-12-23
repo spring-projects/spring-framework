@@ -459,7 +459,7 @@ class InjectAnnotationBeanPostProcessorTests {
 
 	/**
 	 * Verifies that a dependency on a {@link org.springframework.beans.factory.FactoryBean}
-	 * can be autowired via {@link org.springframework.beans.factory.annotation.Autowired @Inject},
+	 * can be autowired via {@link jakarta.inject.Inject @Inject},
 	 * specifically addressing SPR-4040.
 	 */
 	@Test

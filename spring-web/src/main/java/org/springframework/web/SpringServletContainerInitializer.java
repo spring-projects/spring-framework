@@ -111,7 +111,7 @@ public class SpringServletContainerInitializer implements ServletContainerInitia
 	 * the user that the {@code ServletContainerInitializer} has indeed been invoked but that
 	 * no {@code WebApplicationInitializer} implementations were found.
 	 * <p>Assuming that one or more {@code WebApplicationInitializer} types are detected,
-	 * they will be instantiated (and <em>sorted</em> if the @{@link
+	 * they will be instantiated (and <em>sorted</em> if the {@link
 	 * org.springframework.core.annotation.Order @Order} annotation is present or
 	 * the {@link org.springframework.core.Ordered Ordered} interface has been
 	 * implemented). Then the {@link WebApplicationInitializer#onStartup(ServletContext)}
