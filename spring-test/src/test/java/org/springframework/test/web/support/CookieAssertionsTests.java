@@ -103,6 +103,14 @@ class CookieAssertionsTests {
 	}
 
 	@Test
+	void pathAndDomainWithMissingAttribute() throws IOException {
+		TestCookieAssertions assertions = initCookieAssertions(ResponseCookie.from("foo", "bar").build());
+
+		assertions.path("foo", value -> assertThat(value).isNull());
+		assertions.domain("foo", value -> assertThat(value).isNull());
+	}
+
+	@Test
 	void path() {
 		assertions.path("foo", "/foo");
 		assertThatExceptionOfType(AssertionError.class).isThrownBy(() -> assertions.path("foo", "/what"));

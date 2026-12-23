@@ -8,6 +8,8 @@ package org.springframework.test.web.support;
 import java.time.Duration;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.http.ResponseCookie;
 import org.springframework.test.util.AssertionErrors;
 import org.springframework.util.MultiValueMap;
@@ -139,8 +141,9 @@ public abstract class AbstractCookieAssertions<E, R> {
 
 	/**
 	 * Assert a cookie's "Path" attribute with a {@link Consumer}.
+	 * <p>The consumer is invoked with {@code null} if the attribute is not set.
 	 */
-	public R path(String name, Consumer<String> consumer) {
+	public R path(String name, Consumer<@Nullable String> consumer) {
 		String path = getCookie(name).getPath();
 		assertWithDiagnostics(() -> consumer.accept(path));
 		return this.responseSpec;
@@ -160,8 +163,9 @@ public abstract class AbstractCookieAssertions<E, R> {
 
 	/**
 	 * Assert a cookie's "Domain" attribute with a {@link Consumer}.
+	 * <p>The consumer is invoked with {@code null} if the attribute is not set.
 	 */
-	public R domain(String name, Consumer<String> consumer) {
+	public R domain(String name, Consumer<@Nullable String> consumer) {
 		String domain = getCookie(name).getDomain();
 		assertWithDiagnostics(() -> consumer.accept(domain));
 		return this.responseSpec;

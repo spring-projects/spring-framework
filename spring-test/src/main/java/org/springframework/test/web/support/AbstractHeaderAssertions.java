@@ -147,10 +147,11 @@ public abstract class AbstractHeaderAssertions <E, R> {
 
 	/**
 	 * Consume the first value of the named response header.
+	 * <p>The consumer is invoked with {@code null} if the header is not present.
 	 * @param name the header name
 	 * @param consumer the consumer to use
 	 */
-	public R value(String name, Consumer<String> consumer) {
+	public R value(String name, Consumer<@Nullable String> consumer) {
 		String value = getResponseHeaders().getFirst(name);
 		assertWithDiagnostics(() -> consumer.accept(value));
 		return this.responseSpec;
@@ -158,10 +159,11 @@ public abstract class AbstractHeaderAssertions <E, R> {
 
 	/**
 	 * Consume all values of the named response header.
+	 * <p>The consumer is invoked with {@code null} if the header is not present.
 	 * @param name the header name
 	 * @param consumer the consumer to use
 	 */
-	public R values(String name, Consumer<List<String>> consumer) {
+	public R values(String name, Consumer<@Nullable List<String>> consumer) {
 		List<String> values = getResponseHeaders().get(name);
 		assertWithDiagnostics(() -> consumer.accept(values));
 		return this.responseSpec;
