@@ -40,7 +40,7 @@ import org.springframework.util.StringUtils;
 import static org.springframework.scheduling.support.ScheduledTaskObservationDocumentation.TASKS_SCHEDULED_EXECUTION;
 
 /**
- * Helper class for @{@link ScheduledAnnotationBeanPostProcessor} to support reactive
+ * Helper class for {@link ScheduledAnnotationBeanPostProcessor} to support reactive
  * cases without a dependency on optional classes.
  *
  * @author Simon Baslé
