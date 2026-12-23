@@ -116,8 +116,11 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 	 * @param lazyInit set whether this bean is lazily initialized
 	 * @param order the sort order of this bean
 	 * @param primary set whether this bean is a primary autowire candidate
-	 * @param prototype set whether this bean has a prototype scope
-	 * @param scope set a custom scope for this bean
+	 * @param prototype set whether this bean has a prototype scope, cannot be
+	 * combined with [scope]
+	 * @param scope set a custom scope for this bean, cannot be combined with
+	 * [prototype]
+	 * @throws IllegalArgumentException if both [prototype] and [scope] are specified
 	 */
 	inline fun <reified T : Any> registerBean(name: String,
 											  autowirable: Boolean = true,
@@ -131,6 +134,7 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 											  prototype: Boolean = false,
 											  scope: String? = null) {
 
+		require(!prototype || scope == null) { "'prototype' and 'scope' must not both be specified" }
 		val customizer: (BeanRegistry.Spec<T>) -> Unit = {
 			if (!autowirable) {
 				it.notAutowirable()
@@ -183,9 +187,12 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 	 * @param lazyInit set whether this bean is lazily initialized
 	 * @param order the sort order of this bean
 	 * @param primary set whether this bean is a primary autowire candidate
-	 * @param prototype set whether this bean has a prototype scope
-	 * @param scope set a custom scope for this bean
+	 * @param prototype set whether this bean has a prototype scope, cannot be
+	 * combined with [scope]
+	 * @param scope set a custom scope for this bean, cannot be combined with
+	 * [prototype]
 	 * @return the generated bean name
+	 * @throws IllegalArgumentException if both [prototype] and [scope] are specified
 	 */
 	inline fun <reified T : Any> registerBean(autowirable: Boolean = true,
 											  backgroundInit: Boolean = false,
@@ -198,6 +205,7 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 											  prototype: Boolean = false,
 											  scope: String? = null): String {
 
+		require(!prototype || scope == null) { "'prototype' and 'scope' must not both be specified" }
 		val customizer: (BeanRegistry.Spec<T>) -> Unit = {
 			if (!autowirable) {
 				it.notAutowirable()
@@ -249,9 +257,12 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 	 * @param lazyInit set whether this bean is lazily initialized
 	 * @param order the sort order of this bean
 	 * @param primary set whether this bean is a primary autowire candidate
-	 * @param prototype set whether this bean has a prototype scope
-	 * @param scope set a custom scope for this bean
+	 * @param prototype set whether this bean has a prototype scope, cannot be
+	 * combined with [scope]
+	 * @param scope set a custom scope for this bean, cannot be combined with
+	 * [prototype]
 	 * @param supplier the supplier to construct a bean instance
+	 * @throws IllegalArgumentException if both [prototype] and [scope] are specified
 	 */
 	inline fun <reified T : Any> registerBean(name: String,
 											  autowirable: Boolean = true,
@@ -266,6 +277,7 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 											  scope: String? = null,
 											  crossinline supplier: (SupplierContextDsl<T>.() -> T)) {
 
+		require(!prototype || scope == null) { "'prototype' and 'scope' must not both be specified" }
 		val customizer: (BeanRegistry.Spec<T>) -> Unit = {
 			if (!autowirable) {
 				it.notAutowirable()
@@ -319,9 +331,12 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 	 * @param lazyInit set whether this bean is lazily initialized
 	 * @param order the sort order of this bean
 	 * @param primary set whether this bean is a primary autowire candidate
-	 * @param prototype set whether this bean has a prototype scope
-	 * @param scope set a custom scope for this bean
+	 * @param prototype set whether this bean has a prototype scope, cannot be
+	 * combined with [scope]
+	 * @param scope set a custom scope for this bean, cannot be combined with
+	 * [prototype]
 	 * @param supplier the supplier to construct a bean instance
+	 * @throws IllegalArgumentException if both [prototype] and [scope] are specified
 	 */
 	inline fun <reified T : Any> registerBean(autowirable: Boolean = true,
 											  backgroundInit: Boolean = false,
@@ -335,6 +350,7 @@ open class BeanRegistrarDsl(private val init: BeanRegistrarDsl.() -> Unit): Bean
 											  scope: String? = null,
 											  crossinline supplier: (SupplierContextDsl<T>.() -> T)): String {
 
+		require(!prototype || scope == null) { "'prototype' and 'scope' must not both be specified" }
 		val customizer: (BeanRegistry.Spec<T>) -> Unit = {
 			if (!autowirable) {
 				it.notAutowirable()
