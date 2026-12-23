@@ -798,7 +798,7 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 	 * Add custom {@link HandlerMethodArgumentResolver HandlerMethodArgumentResolvers}
 	 * to use in addition to the ones registered by default.
 	 * <p>Custom argument resolvers are invoked before built-in resolvers except for
-	 * those that rely on the presence of annotations (for example, {@code @RequestParameter},
+	 * those that rely on the presence of annotations (for example, {@code @RequestParam},
 	 * {@code @PathVariable}, etc). The latter can be customized by configuring the
 	 * {@link RequestMappingHandlerAdapter} directly.
 	 * @param argumentResolvers the list of custom converters (initially an empty list)
