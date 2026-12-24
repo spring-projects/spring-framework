@@ -15,7 +15,6 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import org.hamcrest.Matcher;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.NullUnmarked;
 import org.jspecify.annotations.Nullable;
 import org.reactivestreams.Publisher;
@@ -974,8 +973,7 @@ public interface WebTestClient {
 		 * {@link org.springframework.test.web.reactive.server.assertj.WebTestClientResponse}
 		 */
 		@Deprecated(since = "7.0", forRemoval = true)
-		@NullUnmarked // To avoid a "Cannot attach type annotations" error when org.hamcrest.Matcher is not in the classpath
-		<T extends S, R> T value(@NonNull Function<@Nullable B, @Nullable R> bodyMapper, Matcher<? super R> matcher);
+		<T extends S, R extends @Nullable Object> T value(Function<@Nullable B, R> bodyMapper, Matcher<? super R> matcher);
 
 		/**
 		 * Assert the extracted body with a {@link Consumer}.
@@ -988,7 +986,7 @@ public interface WebTestClient {
 		 * property &mdash; and assert the mapped value with a {@link Consumer}.
 		 * @since 7.0
 		 */
-		<T extends S, R> T value(@NonNull Function<@Nullable B, @Nullable R> bodyMapper, Consumer<? super R> consumer);
+		<T extends S, R extends @Nullable Object> T value(Function<@Nullable B, R> bodyMapper, Consumer<? super R> consumer);
 
 		/**
 		 * Assert the exchange result with the given {@link Consumer}.

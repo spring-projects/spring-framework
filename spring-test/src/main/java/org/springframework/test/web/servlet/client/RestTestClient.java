@@ -694,10 +694,10 @@ public interface RestTestClient {
 		<T extends S> T value(Consumer<@Nullable B> consumer);
 
 		/**
-		 * Transform the extracted the body with a function, for example, extracting a
-		 * property, and assert the mapped value with a {@link Consumer}.
+		 * Transform the extracted body with a function &mdash; for example, extracting a
+		 * property &mdash; and assert the mapped value with a {@link Consumer}.
 		 */
-		<T extends S, R> T value(Function<@Nullable B, @Nullable R> bodyMapper, Consumer<? super @Nullable R> consumer);
+		<T extends S, R extends @Nullable Object> T value(Function<@Nullable B, R> bodyMapper, Consumer<? super R> consumer);
 
 		/**
 		 * Assert the exchange result with the given {@link Consumer}.

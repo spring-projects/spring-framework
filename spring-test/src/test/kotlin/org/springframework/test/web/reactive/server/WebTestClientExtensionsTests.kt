@@ -64,6 +64,24 @@ class WebTestClientExtensionsTests {
 	}
 
 	@Test
+	fun `KotlinBodySpec#value with non-null mapped value`() {
+		WebTestClient
+				.bindToRouterFunction( router { GET("/") { ok().bodyValue("foo") } } )
+				.build()
+				.get().uri("/").exchange().expectBody<String>()
+				.value({ it!!.length }) { assertThat(it.toLong()).isEqualTo(3L) }
+	}
+
+	@Test
+	fun `KotlinBodySpec#value with nullable mapped value`() {
+		WebTestClient
+				.bindToRouterFunction( router { GET("/") { ok().bodyValue("foo") } } )
+				.build()
+				.get().uri("/").exchange().expectBody<String>()
+				.value<_, Int?>({ it?.toIntOrNull() }) { assertThat(it).isNull() }
+	}
+
+	@Test
 	fun `KotlinBodySpec#consumeWith`() {
 		WebTestClient
 				.bindToRouterFunction( router { GET("/") { ok().bodyValue("foo") } } )
