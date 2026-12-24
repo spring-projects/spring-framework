@@ -54,6 +54,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -248,6 +249,21 @@ class DataBufferUtilsTests extends AbstractDataBufferAllocatingTests {
 		}
 		finally {
 			executor.shutdown();
+		}
+	}
+
+	@ParameterizedDataBufferAllocatingTest
+	void readAsynchronousFileChannelFallsBackToHeapBuffer(DataBufferFactory bufferFactory) throws Exception {
+		super.bufferFactory = bufferFactory;
+
+		try (AsynchronousFileChannel target = AsynchronousFileChannel.open(
+				this.resource.getFile().toPath(), StandardOpenOption.READ)) {
+
+			AsynchronousFileChannel channel = channelRejectingDirectBuffers(target);
+			Flux<DataBuffer> flux =
+					DataBufferUtils.readAsynchronousFileChannel(() -> channel, super.bufferFactory, 3);
+
+			verifyReadData(flux);
 		}
 	}
 
@@ -656,6 +672,49 @@ class DataBufferUtilsTests extends AbstractDataBufferAllocatingTests {
 		}
 		finally {
 			executor.shutdown();
+		}
+	}
+
+	@ParameterizedDataBufferAllocatingTest
+	void writeAsynchronousFileChannelFallsBackToHeapBuffer(DataBufferFactory bufferFactory) throws Exception {
+		super.bufferFactory = bufferFactory;
+
+		try (AsynchronousFileChannel target = AsynchronousFileChannel.open(
+				this.tempFile, StandardOpenOption.WRITE)) {
+
+			AsynchronousFileChannel channel = channelRejectingDirectBuffers(target);
+			Flux<DataBuffer> source = Flux.just(stringBuffer("foo"), stringBuffer("bar"),
+					stringBuffer("baz"), stringBuffer("qux"));
+
+			verifyWrittenData(DataBufferUtils.write(source, channel));
+		}
+	}
+
+	/**
+	 * Mimic JDK 25 on Windows, which rejects direct buffers backed by a shared
+	 * {@code Arena}, as allocated by Netty 4.2, before starting the I/O operation.
+	 */
+	private static AsynchronousFileChannel channelRejectingDirectBuffers(AsynchronousFileChannel target) {
+		AsynchronousFileChannel channel = mock();
+		doAnswer(invocation -> {
+			rejectDirectBuffer(invocation.getArgument(0));
+			target.read(invocation.getArgument(0), invocation.getArgument(1),
+					invocation.getArgument(2), invocation.getArgument(3));
+			return null;
+		}).when(channel).read(any(), anyLong(), any(), any());
+		doAnswer(invocation -> {
+			rejectDirectBuffer(invocation.getArgument(0));
+			target.write(invocation.getArgument(0), invocation.getArgument(1),
+					invocation.getArgument(2), invocation.getArgument(3));
+			return null;
+		}).when(channel).write(any(), anyLong(), any(), any());
+		return channel;
+	}
+
+	private static void rejectDirectBuffer(ByteBuffer byteBuffer) {
+		if (byteBuffer.isDirect()) {
+			throw new UnsupportedOperationException(
+					"ByteBuffer derived from closeable shared sessions not supported");
 		}
 	}
 
