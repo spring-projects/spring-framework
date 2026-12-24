@@ -968,8 +968,8 @@ public interface WebTestClient {
 		<T extends S> T value(Matcher<? super B> matcher);
 
 		/**
-		 * Transform the extracted the body with a function, for example, extracting a
-		 * property, and assert the mapped value with a {@link Matcher}.
+		 * Transform the extracted body with a function &mdash; for example, extracting a
+		 * property &mdash; and assert the mapped value with a {@link Matcher}.
 		 * @since 5.1
 		 * @deprecated in favor of {@link Consumer}-based variants, and
 		 * AssertJ support via
@@ -986,8 +986,8 @@ public interface WebTestClient {
 		<T extends S> T value(Consumer<@Nullable B> consumer);
 
 		/**
-		 * Transform the extracted the body with a function, for example, extracting a
-		 * property, and assert the mapped value with a {@link Consumer}.
+		 * Transform the extracted body with a function &mdash; for example, extracting a
+		 * property &mdash; and assert the mapped value with a {@link Consumer}.
 		 * @since 7.0
 		 */
 		<T extends S, R> T value(@NonNull Function<@Nullable B, @Nullable R> bodyMapper, Consumer<? super R> consumer);
