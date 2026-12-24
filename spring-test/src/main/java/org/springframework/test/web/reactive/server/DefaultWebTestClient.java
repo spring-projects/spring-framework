@@ -23,7 +23,6 @@ import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.spi.mapper.MappingProvider;
 import org.hamcrest.Matcher;
 import org.hamcrest.MatcherAssert;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
@@ -597,9 +596,9 @@ class DefaultWebTestClient implements WebTestClient {
 			return self();
 		}
 
+		@SuppressWarnings("removal")
 		@Override
-		@SuppressWarnings({"NullAway", "removal"}) // https://github.com/uber/NullAway/issues/1129
-		public <T extends S, R> T value(Function<@Nullable B, @Nullable R> bodyMapper, Matcher<? super @Nullable R> matcher) {
+		public <T extends S, R extends @Nullable Object> T value(Function<@Nullable B, R> bodyMapper, Matcher<? super R> matcher) {
 			this.result.assertWithDiagnostics(() -> {
 				B body = this.result.getResponseBody();
 				MatcherAssert.assertThat(bodyMapper.apply(body), matcher);
@@ -614,7 +613,7 @@ class DefaultWebTestClient implements WebTestClient {
 		}
 
 		@Override
-		public <T extends S, R> T value(@NonNull Function<@Nullable B, @Nullable R> bodyMapper, Consumer<? super R> consumer) {
+		public <T extends S, R extends @Nullable Object> T value(Function<@Nullable B, R> bodyMapper, Consumer<? super R> consumer) {
 			this.result.assertWithDiagnostics(() -> {
 				B body = this.result.getResponseBody();
 				consumer.accept(bodyMapper.apply(body));
