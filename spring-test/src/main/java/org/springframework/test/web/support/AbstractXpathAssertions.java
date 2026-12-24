@@ -146,8 +146,7 @@ public abstract class AbstractXpathAssertions<B> {
 	public B nodeCount(Consumer<Integer> consumer){
 		return assertWith(() -> {
 			NodeList nodeList = this.xpathHelper.evaluateXpath(getContent(), getCharset(), NodeList.class);
-			Integer value = (nodeList != null ? nodeList.getLength() : null);
-			consumer.accept(value);
+			consumer.accept(nodeList != null ? nodeList.getLength() : 0);
 		});
 	}
 

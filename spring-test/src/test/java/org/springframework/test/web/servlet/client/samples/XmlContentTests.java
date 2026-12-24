@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.startsWith;
 
@@ -98,6 +99,16 @@ class XmlContentTests {
 				.expectBody()
 				.xpath("/persons/person").nodeCount(3)
 				.xpath("/persons/person").nodeCount(count -> MatcherAssert.assertThat(count, equalTo(3)));
+	}
+
+	@Test
+	void xpathNodeCountWithMissingPath() {
+		this.client.get().uri("/persons")
+				.accept(MediaType.APPLICATION_XML)
+				.exchange()
+				.expectStatus().isOk()
+				.expectBody()
+				.xpath("/persons/missing").nodeCount(count -> assertThat(count).isZero());
 	}
 
 	@Test
