@@ -7,6 +7,9 @@ package org.springframework.core;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
+import java.lang.reflect.Type;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -130,6 +133,10 @@ public abstract class KotlinDetector {
 	 * @since 7.0
 	 */
 	public static boolean hasSerializableAnnotation(ResolvableType type) {
+		return hasSerializableAnnotation(type, new HashSet<>(4));
+	}
+
+	private static boolean hasSerializableAnnotation(ResolvableType type, Set<Type> alreadySeen) {
 		Class<?> resolvedClass = type.resolve();
 		if (KOTLIN_SERIALIZABLE == null || resolvedClass == null) {
 			return false;
@@ -137,11 +144,16 @@ public abstract class KotlinDetector {
 		if (resolvedClass.isAnnotationPresent(KOTLIN_SERIALIZABLE)) {
 			return true;
 		}
+		if (!alreadySeen.add(type.getType())) {
+			return false;
+		}
 		for (ResolvableType genericType : type.getGenerics()) {
-			if (hasSerializableAnnotation(genericType)) {
+			if (hasSerializableAnnotation(genericType, alreadySeen)) {
 				return true;
 			}
 		}
+		// Remove it since sibling generics can resolve the same type differently
+		alreadySeen.remove(type.getType());
 		return false;
 	}
 
