@@ -63,20 +63,22 @@ public class KotlinConventions {
 				spec.url("https://docs.spring.io/spring-framework/docs/" + springVersion + "/javadoc-api/");
 				spec.packageListUrl("https://docs.spring.io/spring-framework/docs/" + springVersion + "/javadoc-api/element-list");
 			});
-			externalDocumentationLinks.register("reactor-core", spec ->
-					spec.url("https://projectreactor.io/docs/core/release/api/"));
+			externalDocumentationLinks.register("reactor-core", spec -> {
+				spec.url("https://projectreactor.io/docs/core/release/api/");
+				spec.packageListUrl("https://projectreactor.io/docs/core/release/api/element-list");
+			});
 			externalDocumentationLinks.register("reactive-streams", spec ->
 					spec.url("https://www.reactive-streams.org/reactive-streams-1.0.3-javadoc/"));
 			externalDocumentationLinks.register("kotlinx-coroutines", spec ->
 					spec.url("https://kotlinlang.org/api/kotlinx.coroutines/"));
-			externalDocumentationLinks.register("hamcrest", spec ->
-					spec.url("https://javadoc.io/doc/org.hamcrest/hamcrest/2.1/"));
-			externalDocumentationLinks.register("jakarta-servlet", spec -> {
-				spec.url("https://javadoc.io/doc/jakarta.servlet/jakarta.servlet-api/latest/");
-				spec.packageListUrl("https://javadoc.io/doc/jakarta.servlet/jakarta.servlet-api/latest/element-list");
+			externalDocumentationLinks.register("hamcrest", spec -> {
+				spec.url("https://hamcrest.org/JavaHamcrest/javadoc/3.0/");
+				spec.packageListUrl("https://hamcrest.org/JavaHamcrest/javadoc/3.0/element-list");
 			});
-			externalDocumentationLinks.register("rsocket-core", spec ->
-					spec.url("https://javadoc.io/static/io.rsocket/rsocket-core/1.1.1/"));
+			externalDocumentationLinks.register("jakarta-servlet", spec -> {
+				spec.url("https://jakarta.ee/specifications/servlet/6.1/apidocs/");
+				spec.packageListUrl("https://jakarta.ee/specifications/servlet/6.1/apidocs/element-list");
+			});
 		});
 	}
 
