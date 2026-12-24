@@ -158,6 +158,8 @@ public abstract class AbstractJsonPathAssertions<B> {
 
 	/**
 	 * Consume the result of the JSONPath evaluation and provide a target class.
+	 * <p>The consumer is invoked with {@code null} if the value at the given path
+	 * is {@code null}.
 	 */
 	public <T> B value(Class<T> targetType, Consumer<@Nullable T> consumer) {
 		T value = this.pathHelper.evaluateJsonPath(this.content, targetType);
@@ -167,6 +169,8 @@ public abstract class AbstractJsonPathAssertions<B> {
 
 	/**
 	 * Consume the result of the JSONPath evaluation and provide a parameterized type.
+	 * <p>The consumer is invoked with {@code null} if the value at the given path
+	 * is {@code null}.
 	 */
 	public <T> B value(ParameterizedTypeReference<T> targetType, Consumer<@Nullable T> consumer) {
 		T value = this.pathHelper.evaluateJsonPath(this.content, targetType);

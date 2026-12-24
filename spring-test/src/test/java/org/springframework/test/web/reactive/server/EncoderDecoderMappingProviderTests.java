@@ -44,6 +44,13 @@ class EncoderDecoderMappingProviderTests {
 		assertThat(data).containsExactly(new Data("first", 1), new Data("second", 2), new Data("third", 3));
 	}
 
+	@Test
+	void mapNull() {
+		Configuration configuration = Configuration.defaultConfiguration();
+		assertThat(this.mappingProvider.map(null, Data.class, configuration)).isNull();
+		assertThat(this.mappingProvider.map(null, new TypeRef<List<Data>>() {}, configuration)).isNull();
+	}
+
 	private Map<String, Object> jsonData(String name, int counter) {
 		return Map.of("name", name, "counter", counter);
 	}

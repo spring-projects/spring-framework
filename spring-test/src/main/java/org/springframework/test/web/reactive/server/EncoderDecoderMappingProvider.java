@@ -46,17 +46,20 @@ final class EncoderDecoderMappingProvider implements MappingProvider {
 
 
 	@Override
-	public <T> @Nullable T map(Object source, Class<T> targetType, Configuration configuration) {
+	public <T> @Nullable T map(@Nullable Object source, Class<T> targetType, Configuration configuration) {
 		return mapToTargetType(source, ResolvableType.forClass(targetType));
 	}
 
 	@Override
-	public <T> @Nullable T map(Object source, TypeRef<T> targetType, Configuration configuration) {
+	public <T> @Nullable T map(@Nullable Object source, TypeRef<T> targetType, Configuration configuration) {
 		return mapToTargetType(source, ResolvableType.forType(targetType.getType()));
 	}
 
 	@SuppressWarnings("unchecked")
-	private <T> @Nullable T mapToTargetType(Object source, ResolvableType targetType) {
+	private <T> @Nullable T mapToTargetType(@Nullable Object source, ResolvableType targetType) {
+		if (source == null) {
+			return null;
+		}
 		DataBufferFactory bufferFactory = DefaultDataBufferFactory.sharedInstance;
 		MimeType mimeType = MimeTypeUtils.APPLICATION_JSON;
 		Map<String, Object> hints = Collections.emptyMap();
