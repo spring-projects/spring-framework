@@ -6,7 +6,10 @@
 package org.springframework.r2dbc.connection;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
+import io.r2dbc.spi.Connection;
+import io.r2dbc.spi.ConnectionFactory;
 import io.r2dbc.spi.R2dbcBadGrammarException;
 import io.r2dbc.spi.R2dbcDataIntegrityViolationException;
 import io.r2dbc.spi.R2dbcException;
@@ -15,10 +18,15 @@ import io.r2dbc.spi.R2dbcPermissionDeniedException;
 import io.r2dbc.spi.R2dbcRollbackException;
 import io.r2dbc.spi.R2dbcTimeoutException;
 import io.r2dbc.spi.R2dbcTransientResourceException;
+import io.r2dbc.spi.TransactionDefinition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.FieldSource;
+import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
+import reactor.test.StepVerifier;
+import reactor.util.function.Tuples;
 
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -30,15 +38,24 @@ import org.springframework.dao.QueryTimeoutException;
 import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.r2dbc.BadSqlGrammarException;
 import org.springframework.r2dbc.UncategorizedR2dbcException;
+import org.springframework.transaction.reactive.TransactionSynchronizationManager;
+import org.springframework.transaction.reactive.TransactionalOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Tests for {@link ConnectionFactoryUtils}.
  *
  * @author Mark Paluch
  * @author Juergen Hoeller
+ * @author Sharang Gupta
  */
 class ConnectionFactoryUtilsTests {
 
@@ -146,6 +163,203 @@ class ConnectionFactoryUtilsTests {
 		assertThat(exception)
 				.isExactlyInstanceOf(TransientDataAccessResourceException.class)
 				.hasMessage("TASK; SQL [SOME-SQL]; null");
+	}
+
+	@Test  // gh-37274
+	void concurrentFirstAcquisitionsShareTheTransactionalConnection() {
+		ConnectionFactory connectionFactory = mock();
+		Connection firstConnection = closeableConnection();
+		Connection secondConnection = closeableConnection();
+		Sinks.One<Connection> firstCreation = Sinks.one();
+		Sinks.One<Connection> secondCreation = Sinks.one();
+		doReturn(firstCreation.asMono(), secondCreation.asMono()).when(connectionFactory).create();
+
+		Mono.zip(ConnectionFactoryUtils.getConnection(connectionFactory),
+				ConnectionFactoryUtils.getConnection(connectionFactory))
+				.as(transactionalOperator()::transactional)
+				.as(StepVerifier::create)
+				.then(() -> firstCreation.tryEmitValue(firstConnection))
+				.then(() -> secondCreation.tryEmitValue(secondConnection))
+				.assertNext(connections -> {
+					assertThat(connections.getT1()).isSameAs(firstConnection);
+					assertThat(connections.getT2()).isSameAs(firstConnection);
+				})
+				.verifyComplete();
+
+		verify(firstConnection).close();
+		verify(secondConnection).close();
+	}
+
+	@Test  // gh-37274
+	void concurrentFirstAcquisitionsShareTheConnectionOfAnEmptyBoundHolder() {
+		ConnectionFactory connectionFactory = mock();
+		Connection firstConnection = closeableConnection();
+		Connection secondConnection = closeableConnection();
+		Sinks.One<Connection> firstCreation = Sinks.one();
+		Sinks.One<Connection> secondCreation = Sinks.one();
+		doReturn(firstCreation.asMono(), secondCreation.asMono()).when(connectionFactory).create();
+		ConnectionHolder emptyHolder = holderWithoutConnection(false);
+
+		bind(connectionFactory, emptyHolder)
+				.then(Mono.zip(ConnectionFactoryUtils.getConnection(connectionFactory),
+						ConnectionFactoryUtils.getConnection(connectionFactory)))
+				.as(transactionalOperator()::transactional)
+				.as(StepVerifier::create)
+				.then(() -> firstCreation.tryEmitValue(firstConnection))
+				.then(() -> secondCreation.tryEmitValue(secondConnection))
+				.assertNext(connections -> {
+					assertThat(connections.getT1()).isSameAs(firstConnection);
+					assertThat(connections.getT2()).isSameAs(firstConnection);
+				})
+				.verifyComplete();
+
+		verify(firstConnection).close();
+		verify(secondConnection).close();
+	}
+
+	@Test  // gh-37274
+	void failedCloseOfSuperfluousConnectionDoesNotKeepBoundHolderOpen() {
+		ConnectionFactory connectionFactory = mock();
+		Connection firstConnection = closeableConnection();
+		Connection secondConnection = mock();
+		when(secondConnection.close()).thenReturn(Mono.error(new IllegalStateException("close failed")));
+		Sinks.One<Connection> firstCreation = Sinks.one();
+		Sinks.One<Connection> secondCreation = Sinks.one();
+		doReturn(firstCreation.asMono(), secondCreation.asMono()).when(connectionFactory).create();
+
+		Mono.zip(ConnectionFactoryUtils.getConnection(connectionFactory),
+				ConnectionFactoryUtils.getConnection(connectionFactory).materialize())
+				// The first acquisition gives its Connection back: no other one holds it.
+				.flatMap(results -> ConnectionFactoryUtils
+						.releaseConnection(results.getT1(), connectionFactory)
+						.then(boundHolder(connectionFactory))
+						.map(boundHolder -> Tuples.of(results.getT2(), boundHolder.isOpen())))
+				.as(transactionalOperator()::transactional)
+				.as(StepVerifier::create)
+				.then(() -> firstCreation.tryEmitValue(firstConnection))
+				.then(() -> secondCreation.tryEmitValue(secondConnection))
+				.assertNext(result -> {
+					assertThat(result.getT1().getThrowable())
+							.isInstanceOf(DataAccessResourceFailureException.class);
+					assertThat(result.getT2()).isFalse();
+				})
+				.verifyComplete();
+	}
+
+	@Test  // gh-37274
+	void firstAcquisitionProvidesItsConnectionToAHolderResumedMeanwhile() {
+		ConnectionFactory connectionFactory = mock();
+		Connection connection = mock();
+		Sinks.One<Connection> creation = Sinks.one();
+		doReturn(creation.asMono()).when(connectionFactory).create();
+		ConnectionHolder resumedHolder = holderWithoutConnection(true);
+		AtomicReference<TransactionSynchronizationManager> manager = new AtomicReference<>();
+
+		TransactionSynchronizationManager.forCurrentTransaction()
+				.doOnNext(manager::set)
+				.then(ConnectionFactoryUtils.getConnection(connectionFactory))
+				.as(transactionalOperator()::transactional)
+				.as(StepVerifier::create)
+				.then(() -> manager.get().bindResource(connectionFactory, resumedHolder))
+				.then(() -> creation.tryEmitValue(connection))
+				.expectNext(connection)
+				.verifyComplete();
+
+		assertThat(resumedHolder.getConnection()).isSameAs(connection);
+		assertThat(resumedHolder.isOpen()).isTrue();
+		verify(connection, never()).close();
+	}
+
+	@Test  // gh-37274
+	void concurrentAcquisitionsShareTheConnectionOfAResumedHolder() {
+		ConnectionFactory connectionFactory = mock();
+		Connection firstConnection = mock();
+		Connection secondConnection = closeableConnection();
+		Sinks.One<Connection> firstCreation = Sinks.one();
+		Sinks.One<Connection> secondCreation = Sinks.one();
+		doReturn(firstCreation.asMono(), secondCreation.asMono()).when(connectionFactory).create();
+		ConnectionHolder resumedHolder = holderWithoutConnection(true);
+
+		bind(connectionFactory, resumedHolder)
+				.then(Mono.zip(ConnectionFactoryUtils.getConnection(connectionFactory),
+						ConnectionFactoryUtils.getConnection(connectionFactory)))
+				.as(transactionalOperator()::transactional)
+				.as(StepVerifier::create)
+				.then(() -> firstCreation.tryEmitValue(firstConnection))
+				.then(() -> secondCreation.tryEmitValue(secondConnection))
+				.assertNext(connections -> {
+					assertThat(connections.getT1()).isSameAs(firstConnection);
+					assertThat(connections.getT2()).isSameAs(firstConnection);
+				})
+				.verifyComplete();
+
+		assertThat(resumedHolder.getConnection()).isSameAs(firstConnection);
+		verify(firstConnection, never()).close();
+		verify(secondConnection).close();
+	}
+
+	@Test  // gh-37274
+	void concurrentFirstAcquisitionsOfTheSameConnectionBothHoldIt() {
+		ConnectionFactory connectionFactory = mock();
+		Connection connection = closeableConnection();
+		Sinks.One<Connection> firstCreation = Sinks.one();
+		Sinks.One<Connection> secondCreation = Sinks.one();
+		doReturn(firstCreation.asMono(), secondCreation.asMono()).when(connectionFactory).create();
+
+		Mono.zip(ConnectionFactoryUtils.getConnection(connectionFactory),
+				ConnectionFactoryUtils.getConnection(connectionFactory))
+				// One acquisition gives the Connection back: the other one still holds it.
+				.flatMap(connections -> ConnectionFactoryUtils
+						.releaseConnection(connections.getT1(), connectionFactory)
+						.then(boundHolder(connectionFactory))
+						.map(ConnectionHolder::isOpen))
+				.as(transactionalOperator()::transactional)
+				.as(StepVerifier::create)
+				.then(() -> firstCreation.tryEmitValue(connection))
+				.then(() -> secondCreation.tryEmitValue(connection))
+				.expectNext(true)
+				.verifyComplete();
+
+		verify(connection).close();
+	}
+
+	private static TransactionalOperator transactionalOperator() {
+		return TransactionalOperator.create(new R2dbcTransactionManager(transactionConnectionFactory()));
+	}
+
+	private static Mono<Void> bind(ConnectionFactory connectionFactory, ConnectionHolder holder) {
+		return TransactionSynchronizationManager.forCurrentTransaction()
+				.doOnNext(manager -> manager.bindResource(connectionFactory, holder))
+				.then();
+	}
+
+	private static Mono<ConnectionHolder> boundHolder(ConnectionFactory connectionFactory) {
+		return TransactionSynchronizationManager.forCurrentTransaction()
+				.map(manager -> (ConnectionHolder) manager.getResource(connectionFactory));
+	}
+
+	private static ConnectionHolder holderWithoutConnection(boolean synchronizedWithTransaction) {
+		ConnectionHolder holder = new ConnectionHolder(mock());
+		holder.setConnection(null);
+		holder.setSynchronizedWithTransaction(synchronizedWithTransaction);
+		return holder;
+	}
+
+	private static ConnectionFactory transactionConnectionFactory() {
+		Connection connection = mock();
+		when(connection.beginTransaction(any(TransactionDefinition.class))).thenReturn(Mono.empty());
+		when(connection.commitTransaction()).thenReturn(Mono.empty());
+		when(connection.rollbackTransaction()).thenReturn(Mono.empty());
+		when(connection.close()).thenReturn(Mono.empty());
+		ConnectionFactory connectionFactory = mock();
+		doReturn(Mono.just(connection)).when(connectionFactory).create();
+		return connectionFactory;
+	}
+
+	private static Connection closeableConnection() {
+		Connection connection = mock();
+		when(connection.close()).thenReturn(Mono.empty());
+		return connection;
 	}
 
 

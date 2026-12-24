@@ -49,6 +49,7 @@ import org.springframework.util.Assert;
  *
  * @author Mark Paluch
  * @author Christoph Strobl
+ * @author Sharang Gupta
  * @since 5.3
  * @see R2dbcTransactionManager
  * @see org.springframework.transaction.reactive.TransactionSynchronizationManager
@@ -108,7 +109,8 @@ public abstract class ConnectionFactoryUtils {
 			if (conHolder != null && (conHolder.hasConnection() || conHolder.isSynchronizedWithTransaction())) {
 				conHolder.requested();
 				if (!conHolder.hasConnection()) {
-					return fetchConnection(connectionFactory).doOnNext(conHolder::setConnection);
+					return fetchConnection(connectionFactory)
+							.flatMap(connection -> obtainConnection(conHolder, connection, connectionFactory));
 				}
 				return Mono.just(conHolder.getConnection());
 			}
@@ -116,28 +118,68 @@ public abstract class ConnectionFactoryUtils {
 
 			Mono<Connection> con = fetchConnection(connectionFactory);
 			if (synchronizationManager.isSynchronizationActive()) {
-				return con.flatMap(connection -> Mono.just(connection).doOnNext(conn -> {
-					// Use same Connection for further R2DBC actions within the transaction.
-					// Thread-bound object will get removed by synchronization at transaction completion.
-					ConnectionHolder holderToUse = conHolder;
-					if (holderToUse == null) {
-						holderToUse = new ConnectionHolder(conn);
+				return con.flatMap(connection -> {
+					ConnectionHolder boundHolder =
+							(ConnectionHolder) synchronizationManager.getResource(connectionFactory);
+					if (boundHolder != null &&
+							(boundHolder.hasConnection() || boundHolder.isSynchronizedWithTransaction())) {
+						// A holder got bound to the transaction or received its Connection
+						// while we were fetching ours: use that holder instead of binding another.
+						boundHolder.requested();
+						return obtainConnection(boundHolder, connection, connectionFactory);
 					}
-					else {
-						holderToUse.setConnection(conn);
-					}
-					holderToUse.requested();
-					synchronizationManager.registerSynchronization(
-							new ConnectionSynchronization(holderToUse, connectionFactory));
-					holderToUse.setSynchronizedWithTransaction(true);
-					if (holderToUse != conHolder) {
-						synchronizationManager.bindResource(connectionFactory, holderToUse);
-					}
-				})      // Unexpected exception from external delegation call -> close Connection and rethrow.
-				.onErrorResume(ex -> releaseConnection(connection, connectionFactory).then(Mono.error(ex))));
+					return Mono.just(connection).doOnNext(conn -> {
+						// Use same Connection for further R2DBC actions within the transaction.
+						// Thread-bound object will get removed by synchronization at transaction completion.
+						ConnectionHolder holderToUse = conHolder;
+						if (holderToUse == null) {
+							holderToUse = new ConnectionHolder(conn);
+						}
+						else {
+							holderToUse.setConnection(conn);
+						}
+						holderToUse.requested();
+						synchronizationManager.registerSynchronization(
+								new ConnectionSynchronization(holderToUse, connectionFactory));
+						holderToUse.setSynchronizedWithTransaction(true);
+						if (holderToUse != conHolder) {
+							synchronizationManager.bindResource(connectionFactory, holderToUse);
+						}
+					})      // Unexpected exception from external delegation call -> close Connection and rethrow.
+					.onErrorResume(ex -> releaseConnection(connection, connectionFactory).then(Mono.error(ex)));
+				});
 			}
 			return con;
 		}).onErrorResume(NoTransactionException.class, ex -> Mono.from(connectionFactory.create()));
+	}
+
+	/**
+	 * Obtain the {@link Connection} of the given {@link ConnectionHolder} that the
+	 * caller has requested, providing the holder with the given Connection unless
+	 * a concurrent acquisition has provided it with one in the meantime: the given
+	 * Connection is superfluous then and gets closed.
+	 * @param conHolder the holder that the caller has requested
+	 * @param connection the Connection that the caller has fetched for the holder
+	 * @param connectionFactory the {@link ConnectionFactory} that the Connection
+	 * was obtained from
+	 * @return the Connection of the holder
+	 */
+	private static Mono<Connection> obtainConnection(
+			ConnectionHolder conHolder, Connection connection, ConnectionFactory connectionFactory) {
+
+		if (!conHolder.hasConnection()) {
+			conHolder.setConnection(connection);
+			return Mono.just(connection);
+		}
+		Connection heldCon = conHolder.getConnection();
+		if (connectionEquals(conHolder, connection)) {
+			// The ConnectionFactory handed out the held Connection itself.
+			return Mono.just(heldCon);
+		}
+		return releaseConnection(connection, connectionFactory)
+				// The caller does not get to use the held Connection in this case.
+				.doOnError(ex -> conHolder.released())
+				.thenReturn(heldCon);
 	}
 
 	/**
