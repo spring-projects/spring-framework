@@ -9,10 +9,13 @@ import java.io.File;
 import java.net.URI;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,6 +51,40 @@ class FileSystemUtilsTests {
 		assertThat(child).doesNotExist();
 		assertThat(grandchild).doesNotExist();
 		assertThat(bar).doesNotExist();
+	}
+
+	@Test
+	@EnabledOnOs(OS.WINDOWS)
+	void deleteRecursivelyDoesNotFollowJunctions(@TempDir Path tempDir) throws Exception {
+		Path target = Files.createDirectory(tempDir.resolve("target"));
+		Path file = Files.createFile(target.resolve("file.txt"));
+		Path child = Files.createDirectories(tempDir.resolve("root/child"));
+		Path junction = createJunction(child.resolve("junction"), target);
+		assertThat(junction.resolve("file.txt")).exists();
+
+		assertThat(FileSystemUtils.deleteRecursively(tempDir.resolve("root"))).isTrue();
+
+		assertThat(tempDir.resolve("root")).doesNotExist();
+		assertThat(file).exists();
+
+		Path rootJunction = createJunction(tempDir.resolve("junction"), target);
+		assertThat(FileSystemUtils.deleteRecursively(rootJunction)).isTrue();
+
+		assertThat(rootJunction).doesNotExist();
+		assertThat(file).exists();
+	}
+
+	@Test
+	@EnabledOnOs(OS.WINDOWS)
+	void deleteRecursivelyWithJunctionToNonExistingDirectory(@TempDir Path tempDir) throws Exception {
+		Path root = Files.createDirectory(tempDir.resolve("root"));
+		Path target = Files.createDirectory(tempDir.resolve("target"));
+		createJunction(root.resolve("junction"), target);
+		Files.delete(target);
+
+		assertThat(FileSystemUtils.deleteRecursively(root)).isTrue();
+
+		assertThat(root).doesNotExist();
 	}
 
 	@Test
@@ -89,6 +126,14 @@ class FileSystemUtilsTests {
 		zipfs.close();
 		FileSystemUtils.deleteRecursively(src);
 		assertThat(src).doesNotExist();
+	}
+
+	private static Path createJunction(Path junction, Path target) throws Exception {
+		Process process = new ProcessBuilder("cmd", "/c", "mklink", "/J", junction.toString(), target.toString())
+				.redirectErrorStream(true).start();
+		process.getInputStream().readAllBytes();
+		assertThat(process.waitFor()).isZero();
+		return junction;
 	}
 
 }
