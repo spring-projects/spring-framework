@@ -71,10 +71,21 @@ final class ConfigurationClass {
 	 * @param beanName must not be {@code null}
 	 */
 	ConfigurationClass(MetadataReader metadataReader, String beanName) {
+		this(metadataReader, beanName, false);
+	}
+
+	/**
+	 * Create a new {@link ConfigurationClass} with the given name and scan state.
+	 * @param metadataReader reader used to parse the underlying {@link Class}
+	 * @param beanName must not be {@code null}
+	 * @param scanned whether the underlying class has been registered through a scan
+	 */
+	ConfigurationClass(MetadataReader metadataReader, String beanName, boolean scanned) {
 		Assert.notNull(beanName, "Bean name must not be null");
 		this.metadata = metadataReader.getAnnotationMetadata();
 		this.resource = metadataReader.getResource();
 		this.beanName = beanName;
+		this.scanned = scanned;
 	}
 
 	/**

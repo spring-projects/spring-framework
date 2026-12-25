@@ -5,10 +5,13 @@
 
 package org.springframework.context.annotation;
 
+import java.io.IOException;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import example.scannable.CustomComponent;
@@ -48,6 +51,7 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.testfixture.io.SerializationTestUtils;
+import org.springframework.core.type.classreading.CachingMetadataReaderFactory;
 import org.springframework.core.type.classreading.MetadataReader;
 import org.springframework.core.type.classreading.MetadataReaderFactory;
 import org.springframework.core.type.filter.TypeFilter;
@@ -95,6 +99,30 @@ class ComponentScanAnnotationIntegrationTests {
 		assertThat(ctx.containsBeanDefinition("componentScanAnnotatedConfig")).as("config class bean not found").isTrue();
 		assertThat(ctx.containsBean("fooServiceImpl")).as("@ComponentScan annotated @Configuration class registered directly against " +
 				"AnnotationConfigApplicationContext did not trigger component scanning as expected").isTrue();
+	}
+
+	@Test
+	void reusesMetadataFromComponentScan() {
+		List<String> classNameLookups = new ArrayList<>();
+		try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+			ConfigurationClassPostProcessor processor = new ConfigurationClassPostProcessor();
+			processor.setEnvironment(context.getEnvironment());
+			processor.setResourceLoader(context);
+			processor.setMetadataReaderFactory(new CachingMetadataReaderFactory(context) {
+				@Override
+				public MetadataReader getMetadataReader(String className) throws IOException {
+					classNameLookups.add(className);
+					return super.getMetadataReader(className);
+				}
+			});
+			context.getBeanFactory().registerSingleton(
+					AnnotationConfigUtils.CONFIGURATION_ANNOTATION_PROCESSOR_BEAN_NAME, processor);
+			context.register(ComponentScanAnnotatedConfig.class);
+			context.refresh();
+
+			assertThat(context.getBean(FooServiceImpl.class)).isNotNull();
+			assertThat(classNameLookups).doesNotContain(FooServiceImpl.class.getName());
+		}
 	}
 
 	@Test

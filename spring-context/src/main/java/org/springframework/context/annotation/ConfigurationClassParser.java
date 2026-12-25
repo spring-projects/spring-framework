@@ -52,10 +52,12 @@ import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.core.annotation.MergedAnnotation;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.Environment;
+import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.io.support.PropertySourceDescriptor;
 import org.springframework.core.io.support.PropertySourceProcessor;
 import org.springframework.core.type.AnnotationMetadata;
+import org.springframework.core.type.ClassMetadata;
 import org.springframework.core.type.MethodMetadata;
 import org.springframework.core.type.StandardAnnotationMetadata;
 import org.springframework.core.type.classreading.MetadataReader;
@@ -202,6 +204,22 @@ class ConfigurationClassParser {
 		return configClass;
 	}
 
+	private void parseScannedCandidate(BeanDefinition candidate, String beanName) throws IOException {
+		String className = candidate.getBeanClassName();
+		if (candidate instanceof ScannedGenericBeanDefinition scanned && className != null &&
+				!className.startsWith("java") && !DEFAULT_EXCLUSION_FILTER.test(className)) {
+			Resource resource = scanned.getResource();
+			if (resource != null) {
+				MetadataReader reader = new ScannedMetadataReader(scanned.getMetadata(), resource);
+				ConfigurationClass configClass = new ConfigurationClass(reader, beanName, true);
+				processConfigurationClass(configClass, DEFAULT_EXCLUSION_FILTER, new SourceClass(reader));
+				return;
+			}
+		}
+		parse(className, beanName);
+	}
+
+
 	final ConfigurationClass parse(@Nullable String className, String beanName) throws IOException {
 		Assert.notNull(className, "No bean class name for configuration class bean definition");
 		MetadataReader reader = this.metadataReaderFactory.getMetadataReader(className);
@@ -235,6 +253,11 @@ class ConfigurationClassParser {
 
 
 	protected void processConfigurationClass(ConfigurationClass configClass, Predicate<String> filter) {
+		processConfigurationClass(configClass, filter, null);
+	}
+
+	private void processConfigurationClass(ConfigurationClass configClass, Predicate<String> filter,
+			@Nullable SourceClass initialSource) {
 		if (this.conditionEvaluator.shouldSkip(configClass.getMetadata(), ConfigurationPhase.PARSE_CONFIGURATION)) {
 			return;
 		}
@@ -269,7 +292,7 @@ class ConfigurationClassParser {
 		// Recursively process the configuration class and its superclass hierarchy.
 		SourceClass sourceClass = null;
 		try {
-			sourceClass = asSourceClass(configClass, filter);
+			sourceClass = (initialSource != null ? initialSource : asSourceClass(configClass, filter));
 			do {
 				sourceClass = doProcessConfigurationClass(configClass, sourceClass, filter);
 			}
@@ -343,7 +366,7 @@ class ConfigurationClassParser {
 						bdCand = holder.getBeanDefinition();
 					}
 					if (ConfigurationClassUtils.checkConfigurationClassCandidate(bdCand, this.metadataReaderFactory)) {
-						parse(bdCand.getBeanClassName(), holder.getBeanName());
+						parseScannedCandidate(bdCand, holder.getBeanName());
 					}
 				}
 			}
@@ -952,6 +975,25 @@ class ConfigurationClassParser {
 		@Override
 		public Iterable<Entry> selectImports() {
 			return this.imports;
+		}
+	}
+
+
+	private record ScannedMetadataReader(AnnotationMetadata metadata, Resource resource) implements MetadataReader {
+
+		@Override
+		public ClassMetadata getClassMetadata() {
+			return this.metadata;
+		}
+
+		@Override
+		public AnnotationMetadata getAnnotationMetadata() {
+			return this.metadata;
+		}
+
+		@Override
+		public Resource getResource() {
+			return this.resource;
 		}
 	}
 
