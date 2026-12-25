@@ -868,21 +868,24 @@ public abstract class AbstractPlatformTransactionManager
 			try {
 				triggerBeforeCompletion(status);
 
-				if (status.hasSavepoint()) {
+				boolean hasSavepoint = status.hasSavepoint();
+				if (hasSavepoint || status.isNewTransaction()) {
 					if (status.isDebug()) {
-						logger.debug("Rolling back transaction to savepoint");
+						logger.debug(hasSavepoint ? "Rolling back transaction to savepoint" :
+								"Initiating transaction rollback");
 					}
-					this.transactionExecutionListeners.forEach(listener -> listener.beforeRollback(status));
-					rollbackListenerInvoked = true;
-					status.rollbackToHeldSavepoint();
-				}
-				else if (status.isNewTransaction()) {
-					if (status.isDebug()) {
-						logger.debug("Initiating transaction rollback");
+					try {
+						this.transactionExecutionListeners.forEach(listener -> listener.beforeRollback(status));
+						rollbackListenerInvoked = true;
 					}
-					this.transactionExecutionListeners.forEach(listener -> listener.beforeRollback(status));
-					rollbackListenerInvoked = true;
-					doRollback(status);
+					finally {
+						if (hasSavepoint) {
+							status.rollbackToHeldSavepoint();
+						}
+						else {
+							doRollback(status);
+						}
+					}
 				}
 				else {
 					// Participating in larger transaction
