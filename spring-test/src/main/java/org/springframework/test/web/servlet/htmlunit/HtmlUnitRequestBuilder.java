@@ -122,6 +122,7 @@ final class HtmlUnitRequestBuilder implements RequestBuilder, Mergeable {
 
 		MockHttpServletRequest request = new HtmlUnitMockHttpServletRequest(
 				servletContext, httpMethod, (uri.getPath() != null ? uri.getPath() : ""));
+		request.setAsyncSupported(true);
 
 		parent(request, this.parentBuilder);
 
