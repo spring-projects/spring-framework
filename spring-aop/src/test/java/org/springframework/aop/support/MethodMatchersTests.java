@@ -10,6 +10,7 @@ import java.lang.reflect.Method;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.aop.ClassFilter;
 import org.springframework.aop.MethodMatcher;
 import org.springframework.beans.testfixture.beans.IOther;
 import org.springframework.beans.testfixture.beans.ITestBean;
@@ -93,6 +94,29 @@ class MethodMatchersTests {
 		assertThat(union.matches(ITESTBEAN_SETAGE, TestBean.class)).as("Matched setAge method").isTrue();
 		assertThat(union.matches(ITESTBEAN_GETAGE, TestBean.class)).as("Matched getAge method").isTrue();
 		assertThat(union.matches(IOTHER_ABSQUATULATE, TestBean.class)).as("Didn't matched absquatulate method").isFalse();
+	}
+
+	@Test
+	void dynamicAndStaticMethodMatcherUnion() {
+		MethodMatcher union = MethodMatchers.union(
+				new StartsWithMatcher("get"), new TestDynamicMethodMatcherWhichDoesNotMatch());
+		assertThat(union.isRuntime()).as("Union is a dynamic matcher").isTrue();
+		assertThat(union.matches(ITESTBEAN_GETAGE, TestBean.class, 5)).as("Matched getAge method").isTrue();
+		assertThat(union.matches(ITESTBEAN_SETAGE, TestBean.class, 5)).as("Didn't match setAge method").isFalse();
+
+		// Dynamic part must only be evaluated for methods that it matches statically
+		union = MethodMatchers.union(
+				new TestDynamicMethodMatcherWhichDoesNotMatch(), new TestDynamicGetterMatcherWhichMatches());
+		assertThat(union.matches(ITESTBEAN_GETAGE, TestBean.class, 5)).as("Matched getAge method").isTrue();
+		assertThat(union.matches(ITESTBEAN_SETAGE, TestBean.class, 5)).as("Didn't match setAge method").isFalse();
+	}
+
+	@Test
+	void dynamicMethodMatcherUnionWithClassFilters() {
+		MethodMatcher union = MethodMatchers.union(
+				new TestDynamicMethodMatcherWhichDoesNotMatch(), ClassFilter.TRUE,
+				new TestDynamicMethodMatcherWhichMatches(), clazz -> false);
+		assertThat(union.matches(ITESTBEAN_SETAGE, TestBean.class, 5)).as("Didn't match setAge method").isFalse();
 	}
 
 	@Test
@@ -183,6 +207,15 @@ class MethodMatchersTests {
 		@Override
 		public boolean matches(Method m, @Nullable Class<?> targetClass, Object... args) {
 			return true;
+		}
+	}
+
+
+	private static class TestDynamicGetterMatcherWhichMatches extends TestDynamicMethodMatcherWhichMatches {
+
+		@Override
+		public boolean matches(Method m, @Nullable Class<?> targetClass) {
+			return m.getName().startsWith("get");
 		}
 	}
 
