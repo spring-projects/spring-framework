@@ -6,6 +6,7 @@
 package org.springframework.util;
 
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,7 +14,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.Enumeration;
-import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -75,6 +75,19 @@ public abstract class StringUtils {
 	private static final int DEFAULT_TRUNCATION_THRESHOLD = 100;
 
 	private static final String TRUNCATION_SUFFIX = " (truncated)...";
+
+	private static final byte[] HEX_DECODE_TABLE = new byte[256];
+
+	static {
+		Arrays.fill(HEX_DECODE_TABLE, (byte) -1);
+		for (int digit = 0; digit < 10; digit++) {
+			HEX_DECODE_TABLE['0' + digit] = (byte) digit;
+		}
+		for (int digit = 0; digit < 6; digit++) {
+			HEX_DECODE_TABLE['A' + digit] = (byte) (10 + digit);
+			HEX_DECODE_TABLE['a' + digit] = (byte) (10 + digit);
+		}
+	}
 
 
 	//---------------------------------------------------------------------
@@ -861,42 +874,57 @@ public abstract class StringUtils {
 		if (length == 0 || firstPercentIndex < 0) {
 			return source;
 		}
+		return uriDecode(source, charset, length, firstPercentIndex);
+	}
 
+	private static String uriDecode(String source, Charset charset, int length, int firstPercentIndex) {
 		StringBuilder output = new StringBuilder(length);
 		output.append(source, 0, firstPercentIndex);
+		boolean asciiCompatible = (StandardCharsets.UTF_8.equals(charset) ||
+				StandardCharsets.ISO_8859_1.equals(charset) ||
+				StandardCharsets.US_ASCII.equals(charset));
 		byte[] bytes = null;
 		int i = firstPercentIndex;
 		while (i < length) {
-			char ch = source.charAt(i);
-			if (ch == '%') {
-				try {
+			int pos = 0;
+			while (i + 2 < length && source.charAt(i) == '%') {
+				int high = HEX_DECODE_TABLE[Math.min(source.charAt(i + 1), 0xFF)];
+				int low = HEX_DECODE_TABLE[Math.min(source.charAt(i + 2), 0xFF)];
+				int decoded = (high << 4) | low;
+				if (decoded < 0) {
+					throw new IllegalArgumentException("Invalid encoded sequence \"" + source.substring(i) + "\"");
+				}
+				if (asciiCompatible && pos == 0 && decoded < 0x80) {
+					output.append((char) decoded);
+				}
+				else {
 					if (bytes == null) {
 						bytes = new byte[(length - i) / 3];
 					}
-
-					int pos = 0;
-					while (i + 2 < length && ch == '%') {
-						bytes[pos++] = (byte) HexFormat.fromHexDigits(source, i + 1, i + 3);
-						i += 3;
-						if (i < length) {
-							ch = source.charAt(i);
-						}
-					}
-
-					if (i < length && ch == '%') {
-						throw new IllegalArgumentException("Incomplete trailing escape (%) pattern");
-					}
-
-					output.append(new String(bytes, 0, pos, charset));
+					bytes[pos++] = (byte) decoded;
 				}
-				catch (NumberFormatException ex) {
-					throw new IllegalArgumentException("Invalid encoded sequence \"" + source.substring(i) + "\"");
-				}
+				i += 3;
 			}
-			else {
-				output.append(ch);
-				i++;
+
+			if (i < length && source.charAt(i) == '%') {
+				throw new IllegalArgumentException("Incomplete trailing escape (%) pattern");
 			}
+
+			if (bytes != null && pos > 0) {
+				output.append(new String(bytes, 0, pos, charset));
+			}
+
+			if (i >= length) {
+				break;
+			}
+
+			int nextPercent = source.indexOf('%', i);
+			if (nextPercent < 0) {
+				output.append(source, i, length);
+				break;
+			}
+			output.append(source, i, nextPercent);
+			i = nextPercent;
 		}
 		return output.toString();
 	}
