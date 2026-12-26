@@ -6,6 +6,7 @@
 package org.springframework.web.reactive.result.method.annotation;
 
 import java.util.List;
+import java.util.Optional;
 
 import reactor.core.publisher.Mono;
 
@@ -50,7 +51,13 @@ public class RequestBodyMethodArgumentResolver extends AbstractMessageReaderArgu
 
 		RequestBody ann = param.getParameterAnnotation(RequestBody.class);
 		Assert.state(ann != null, "No RequestBody annotation");
-		return readBody(param, ann.required(), bindingContext, exchange);
+		boolean isRequired = (ann.required() && !param.isOptional());
+		if (param.getParameterType() == Optional.class) {
+			return readBody(param.nested(), isRequired, bindingContext, exchange)
+					.<Object>map(Optional::of)
+					.defaultIfEmpty(Optional.empty());
+		}
+		return readBody(param, isRequired, bindingContext, exchange);
 	}
 
 }

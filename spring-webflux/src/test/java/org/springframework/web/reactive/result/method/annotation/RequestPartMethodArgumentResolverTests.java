@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -246,6 +247,42 @@ class RequestPartMethodArgumentResolverTests {
 	}
 
 	@Test
+	void optionalPerson() {
+		MethodParameter param = this.testMethod.annot(requestPart()).arg(Optional.class, Person.class);
+		MultipartBodyBuilder bodyBuilder = new MultipartBodyBuilder();
+		bodyBuilder.part("name", new Person("Jones"));
+		Optional<Person> actual = resolveArgument(param, bodyBuilder);
+
+		assertThat(actual.get().getName()).isEqualTo("Jones");
+	}
+
+	@Test
+	void optionalPersonNotPresent() {
+		MethodParameter param = this.testMethod.annot(requestPart()).arg(Optional.class, Person.class);
+		Optional<Person> actual = resolveArgument(param, new MultipartBodyBuilder());
+
+		assertThat(actual).isEmpty();
+	}
+
+	@Test
+	void optionalPart() {
+		MethodParameter param = this.testMethod.annot(requestPart()).arg(Optional.class, Part.class);
+		MultipartBodyBuilder bodyBuilder = new MultipartBodyBuilder();
+		bodyBuilder.part("name", new Person("Jones"));
+		Optional<Part> actual = resolveArgument(param, bodyBuilder);
+
+		assertThat(partToUtf8String(actual.get())).isEqualTo("{\"name\":\"Jones\"}");
+	}
+
+	@Test
+	void optionalPartNotPresent() {
+		MethodParameter param = this.testMethod.annot(requestPart()).arg(Optional.class, Part.class);
+		Optional<Part> actual = resolveArgument(param, new MultipartBodyBuilder());
+
+		assertThat(actual).isEmpty();
+	}
+
+	@Test
 	void personRequired() {
 		MethodParameter param = this.testMethod.annot(requestPart()).arg(Person.class);
 		ServerWebExchange exchange = createExchange(new MultipartBodyBuilder());
@@ -319,6 +356,8 @@ class RequestPartMethodArgumentResolverTests {
 			@RequestPart("name") Mono<Part> partMono,
 			@RequestPart("name") Flux<Part> partFlux,
 			@RequestPart("name") List<Part> partList,
+			@RequestPart("name") Optional<Person> personOptional,
+			@RequestPart("name") Optional<Part> partOptional,
 			@RequestPart(name = "anotherPart", required = false) Person anotherPerson,
 			@RequestPart(name = "name", required = false) Mono<Person> anotherPersonMono,
 			@RequestPart(name = "name", required = false) Flux<Person> anotherPersonFlux,

@@ -8,6 +8,7 @@ package org.springframework.web.reactive.result.method.annotation;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Flux;
@@ -59,12 +60,21 @@ public class RequestPartMethodArgumentResolver extends AbstractMessageReaderArgu
 			MethodParameter parameter, BindingContext bindingContext, ServerWebExchange exchange) {
 
 		RequestPart requestPart = parameter.getParameterAnnotation(RequestPart.class);
-		boolean isRequired = (requestPart == null || requestPart.required());
+		boolean isRequired = ((requestPart == null || requestPart.required()) && !parameter.isOptional());
 		Class<?> paramType = parameter.getParameterType();
 		Flux<Part> partValues = getPartValues(parameter, requestPart, isRequired, exchange);
 
 		if (Part.class.isAssignableFrom(paramType)) {
 			return partValues.next().cast(Object.class);
+		}
+
+		if (paramType == Optional.class) {
+			MethodParameter nestedParameter = parameter.nested();
+			Mono<Object> value = (Part.class.isAssignableFrom(nestedParameter.getNestedParameterType()) ?
+					partValues.next().cast(Object.class) :
+					partValues.next().flatMap(part ->
+							decode(part, nestedParameter, bindingContext, exchange, isRequired)));
+			return value.<Object>map(Optional::of).defaultIfEmpty(Optional.empty());
 		}
 
 		if (Collection.class.isAssignableFrom(paramType) || List.class.isAssignableFrom(paramType)) {
