@@ -287,6 +287,21 @@ class NamedParameterUtilsTests {
 	}
 
 	@Test
+	void parseSqlStatementEndingWithFirstCharacterOfCommentStart() {
+		ParsedSql parsedSql = NamedParameterUtils.parseSqlStatement("select * from t where a = :a -");
+		assertThat(parsedSql.getParameterNames()).containsExactly("a");
+		assertThat(expand(parsedSql)).isEqualTo("select * from t where a = $1 -");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"-", "/"})
+	void parseSqlStatementConsistingOnlyOfFirstCharacterOfCommentStart(String sql) {
+		ParsedSql parsedSql = NamedParameterUtils.parseSqlStatement(sql);
+		assertThat(parsedSql.getOriginalSql()).isEqualTo(sql);
+		assertThat(parsedSql.getParameterNames()).isEmpty();
+	}
+
+	@Test
 	void shouldAllowParsingMultipleUseOfParameter() {
 		String sql = "SELECT * FROM person where name = :id or lastname = :id";
 
