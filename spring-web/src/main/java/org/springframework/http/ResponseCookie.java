@@ -146,7 +146,7 @@ public final class ResponseCookie extends HttpCookie {
 	@Override
 	public boolean equals(@Nullable Object other) {
 		return (this == other ||(other instanceof ResponseCookie that &&
-				getName().equalsIgnoreCase(that.getName()) &&
+				getName().equals(that.getName()) &&
 				ObjectUtils.nullSafeEquals(this.path, that.getPath()) &&
 				ObjectUtils.nullSafeEquals(this.domain, that.getDomain())));
 	}
