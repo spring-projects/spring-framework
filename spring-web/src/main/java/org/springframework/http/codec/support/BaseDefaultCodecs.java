@@ -74,6 +74,8 @@ import org.springframework.http.codec.xml.JacksonXmlDecoder;
 import org.springframework.http.codec.xml.JacksonXmlEncoder;
 import org.springframework.http.codec.xml.Jaxb2XmlDecoder;
 import org.springframework.http.codec.xml.Jaxb2XmlEncoder;
+import org.springframework.http.codec.yaml.JacksonYamlDecoder;
+import org.springframework.http.codec.yaml.JacksonYamlEncoder;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.ObjectUtils;
 
@@ -102,6 +104,8 @@ class BaseDefaultCodecs implements CodecConfigurer.DefaultCodecs, CodecConfigure
 
 	private static final boolean JACKSON_XML_PRESENT;
 
+	private static final boolean JACKSON_YAML_PRESENT;
+
 	private static final boolean JAXB_2_PRESENT;
 
 	private static final boolean PROTOBUF_PRESENT;
@@ -125,6 +129,7 @@ class BaseDefaultCodecs implements CodecConfigurer.DefaultCodecs, CodecConfigure
 		JACKSON_CBOR_PRESENT = JACKSON_PRESENT && ClassUtils.isPresent("tools.jackson.dataformat.cbor.CBORMapper", classLoader);
 		JACKSON_2_CBOR_PRESENT = JACKSON_2_PRESENT && ClassUtils.isPresent("com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper", classLoader);
 		JACKSON_XML_PRESENT = JACKSON_PRESENT && ClassUtils.isPresent("tools.jackson.dataformat.xml.XmlMapper", classLoader);
+		JACKSON_YAML_PRESENT = JACKSON_PRESENT && ClassUtils.isPresent("tools.jackson.dataformat.yaml.YAMLMapper", classLoader);
 		JAXB_2_PRESENT = ClassUtils.isPresent("jakarta.xml.bind.Binder", classLoader);
 		PROTOBUF_PRESENT = ClassUtils.isPresent("com.google.protobuf.Message", classLoader);
 		NETTY_BYTE_BUF_PRESENT = ClassUtils.isPresent("io.netty.buffer.ByteBuf", classLoader);
@@ -153,6 +158,10 @@ class BaseDefaultCodecs implements CodecConfigurer.DefaultCodecs, CodecConfigure
 	private @Nullable Encoder<?> jacksonXmlEncoder;
 
 	private @Nullable Decoder<?> jacksonXmlDecoder;
+
+	private @Nullable Encoder<?> jacksonYamlEncoder;
+
+	private @Nullable Decoder<?> jacksonYamlDecoder;
 
 	private @Nullable Decoder<?> protobufDecoder;
 
@@ -237,6 +246,8 @@ class BaseDefaultCodecs implements CodecConfigurer.DefaultCodecs, CodecConfigure
 		this.jacksonCborEncoder = other.jacksonCborEncoder;
 		this.jacksonXmlDecoder = other.jacksonXmlDecoder;
 		this.jacksonXmlEncoder = other.jacksonXmlEncoder;
+		this.jacksonYamlDecoder = other.jacksonYamlDecoder;
+		this.jacksonYamlEncoder = other.jacksonYamlEncoder;
 		this.protobufDecoder = other.protobufDecoder;
 		this.protobufEncoder = other.protobufEncoder;
 		this.jaxb2Decoder = other.jaxb2Decoder;
@@ -321,6 +332,19 @@ class BaseDefaultCodecs implements CodecConfigurer.DefaultCodecs, CodecConfigure
 	@Override
 	public void jacksonXmlEncoder(Encoder<?> encoder) {
 		this.jacksonXmlEncoder = encoder;
+		initObjectWriters();
+		initTypedWriters();
+	}
+
+	@Override
+	public void jacksonYamlDecoder(Decoder<?> decoder) {
+		this.jacksonYamlDecoder = decoder;
+		initObjectReaders();
+	}
+
+	@Override
+	public void jacksonYamlEncoder(Encoder<?> encoder) {
+		this.jacksonYamlEncoder = encoder;
 		initObjectWriters();
 		initTypedWriters();
 	}
@@ -672,6 +696,9 @@ class BaseDefaultCodecs implements CodecConfigurer.DefaultCodecs, CodecConfigure
 			addCodec(this.objectReaders, new DecoderHttpMessageReader<>(this.jaxb2Decoder != null ?
 					(Jaxb2XmlDecoder) this.jaxb2Decoder : new Jaxb2XmlDecoder()));
 		}
+		if (JACKSON_YAML_PRESENT) {
+			addCodec(this.objectReaders, new DecoderHttpMessageReader<>(getJacksonYamlDecoder()));
+		}
 		if (KOTLIN_SERIALIZATION_PROTOBUF_PRESENT) {
 			addCodec(this.objectReaders,
 					new DecoderHttpMessageReader<>(getKotlinSerializationProtobufDecoder()));
@@ -814,6 +841,9 @@ class BaseDefaultCodecs implements CodecConfigurer.DefaultCodecs, CodecConfigure
 		else if (JAXB_2_PRESENT) {
 			addCodec(writers, new EncoderHttpMessageWriter<>(this.jaxb2Encoder != null ?
 					(Jaxb2XmlEncoder) this.jaxb2Encoder : new Jaxb2XmlEncoder()));
+		}
+		if (JACKSON_YAML_PRESENT) {
+			addCodec(writers, new EncoderHttpMessageWriter<>(getJacksonYamlEncoder()));
 		}
 		if (KOTLIN_SERIALIZATION_PROTOBUF_PRESENT) {
 			addCodec(writers, new EncoderHttpMessageWriter<>(getKotlinSerializationProtobufEncoder()));
@@ -1007,6 +1037,30 @@ class BaseDefaultCodecs implements CodecConfigurer.DefaultCodecs, CodecConfigure
 			}
 		}
 		return this.jacksonXmlEncoder;
+	}
+
+	protected Decoder<?> getJacksonYamlDecoder() {
+		if (this.jacksonYamlDecoder == null) {
+			if (JACKSON_YAML_PRESENT) {
+				this.jacksonYamlDecoder = new JacksonYamlDecoder();
+			}
+			else {
+				throw new IllegalStateException("Jackson YAML support not present");
+			}
+		}
+		return this.jacksonYamlDecoder;
+	}
+
+	protected Encoder<?> getJacksonYamlEncoder() {
+		if (this.jacksonYamlEncoder == null) {
+			if (JACKSON_YAML_PRESENT) {
+				this.jacksonYamlEncoder = new JacksonYamlEncoder();
+			}
+			else {
+				throw new IllegalStateException("Jackson YAML support not present");
+			}
+		}
+		return this.jacksonYamlEncoder;
 	}
 
 	protected Decoder<?> getKotlinSerializationJsonDecoder() {

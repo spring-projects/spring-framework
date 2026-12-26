@@ -234,6 +234,24 @@ public interface CodecConfigurer {
 		void jacksonXmlEncoder(Encoder<?> encoder);
 
 		/**
+		 * Override the default Jackson 3.x YAML {@code Decoder}.
+		 * <p>Note that {@link #maxInMemorySize(int)}, if configured, will be
+		 * applied to the given decoder.
+		 * @param decoder the decoder instance to use
+		 * @since 7.1
+		 * @see org.springframework.http.codec.yaml.JacksonYamlDecoder
+		 */
+		void jacksonYamlDecoder(Decoder<?> decoder);
+
+		/**
+		 * Override the default Jackson 3.x YAML {@code Encoder}.
+		 * @param encoder the encoder instance to use
+		 * @since 7.1
+		 * @see org.springframework.http.codec.yaml.JacksonYamlEncoder
+		 */
+		void jacksonYamlEncoder(Encoder<?> encoder);
+
+		/**
 		 * Override the default Protobuf {@code Decoder}.
 		 * <p>Note that {@link #maxInMemorySize(int)}, if configured, will be
 		 * applied to the given decoder.
