@@ -7,6 +7,7 @@ package org.springframework.web.context.request.async;
 
 import java.io.IOException;
 import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
 
 import jakarta.servlet.AsyncEvent;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,9 +20,11 @@ import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
 import org.springframework.web.testfixture.servlet.MockHttpServletResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.web.context.request.async.CallableProcessingInterceptor.RESULT_NONE;
 
 /**
@@ -155,6 +158,29 @@ class WebAsyncManagerErrorTests {
 		assertThat(this.asyncManager.getConcurrentResult())
 				.as("Disconnected client error not wrapped in AsyncRequestNotUsableException")
 				.isExactlyInstanceOf(AsyncRequestNotUsableException.class);
+	}
+
+	@Test
+	void startCallableProcessingErrorWithTaskEndingOnCancel() throws Exception {
+		AsyncTaskExecutor executor = mock();
+		when(executor.submit(any(Runnable.class))).thenAnswer(invocation ->
+				new FutureTask<>(invocation.getArgument(0), null) {
+					@Override
+					public boolean cancel(boolean mayInterruptIfRunning) {
+						run();
+						return true;
+					}
+				});
+		this.asyncManager.setTaskExecutor(executor);
+		this.asyncManager.startCallableProcessing(() -> {
+			throw new InterruptedException();
+		});
+
+		Exception ex = new Exception();
+		AsyncEvent event = new AsyncEvent(new MockAsyncContext(this.servletRequest, this.servletResponse), ex);
+		this.asyncWebRequest.onError(event);
+
+		assertThat(this.asyncManager.getConcurrentResult()).isEqualTo(ex);
 	}
 
 	@Test

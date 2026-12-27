@@ -7,6 +7,7 @@ package org.springframework.web.context.request.async;
 
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 
 import jakarta.servlet.AsyncEvent;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.web.context.request.async.CallableProcessingInterceptor.RESULT_NONE;
 
 /**
@@ -156,6 +158,29 @@ class WebAsyncManagerTimeoutTests {
 
 		verify(future).cancel(true);
 		verifyNoMoreInteractions(future);
+	}
+
+	@Test
+	void startCallableProcessingTimeoutAndResumeThroughCallbackWithTaskEndingOnCancel() throws Exception {
+		AsyncTaskExecutor executor = mock();
+		when(executor.submit(any(Runnable.class))).thenAnswer(invocation ->
+				new FutureTask<>(invocation.getArgument(0), null) {
+					@Override
+					public boolean cancel(boolean mayInterruptIfRunning) {
+						run();
+						return true;
+					}
+				});
+		this.asyncManager.setTaskExecutor(executor);
+		WebAsyncTask<String> webAsyncTask = new WebAsyncTask<>(() -> {
+			throw new InterruptedException();
+		});
+		webAsyncTask.onTimeout(() -> "fallback");
+		this.asyncManager.startCallableProcessing(webAsyncTask);
+
+		this.asyncWebRequest.onTimeout(ASYNC_EVENT);
+
+		assertThat(this.asyncManager.getConcurrentResult()).isEqualTo("fallback");
 	}
 
 	@Test
