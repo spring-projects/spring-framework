@@ -45,6 +45,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.testfixture.http.MockHttpInputMessage;
 import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
 import org.springframework.web.testfixture.servlet.MockHttpServletResponse;
+import org.springframework.web.util.WebUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -162,6 +163,33 @@ class DefaultHandlerExceptionResolverTests {
 		assertThat(mav).as("No ModelAndView returned").isNotNull();
 		assertThat(mav.isEmpty()).as("No Empty ModelAndView returned").isTrue();
 		assertThat(response.getStatus()).as("Invalid status code").isEqualTo(500);
+	}
+
+	@Test
+	void handleHttpMessageNotWritableWithSuccessfulResponseCommitted() {
+		response.setCommitted(true);
+		HttpMessageNotWritableException ex = new HttpMessageNotWritableException("foo");
+		assertThat(exceptionResolver.resolveException(request, response, null, ex)).isNull();
+	}
+
+	@Test
+	void handleHttpMessageNotWritableWithSuccessfulResponseCommittedWithinInclude() {
+		request.setAttribute(WebUtils.INCLUDE_REQUEST_URI_ATTRIBUTE, "/fragment");
+		response.setCommitted(true);
+		HttpMessageNotWritableException ex = new HttpMessageNotWritableException("foo");
+		ModelAndView mav = exceptionResolver.resolveException(request, response, null, ex);
+		assertThat(mav).as("No ModelAndView returned").isNotNull();
+		assertThat(mav.isEmpty()).as("No Empty ModelAndView returned").isTrue();
+	}
+
+	@Test
+	void handleHttpMessageNotWritableWithErrorAlreadySent() throws Exception {
+		response.sendError(404);
+		HttpMessageNotWritableException ex = new HttpMessageNotWritableException("foo");
+		ModelAndView mav = exceptionResolver.resolveException(request, response, null, ex);
+		assertThat(mav).as("No ModelAndView returned").isNotNull();
+		assertThat(mav.isEmpty()).as("No Empty ModelAndView returned").isTrue();
+		assertThat(response.getStatus()).as("Invalid status code").isEqualTo(404);
 	}
 
 	@Test

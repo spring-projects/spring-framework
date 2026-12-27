@@ -17,6 +17,7 @@ import org.springframework.beans.ConversionNotSupportedException;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.HttpMessageNotWritableException;
@@ -653,10 +654,11 @@ public class DefaultHandlerExceptionResolver extends AbstractHandlerExceptionRes
 	 * @param request current HTTP request
 	 * @param response current HTTP response
 	 * @param handler the executed handler
-	 * @return an empty {@code ModelAndView} indicating the exception was handled
+	 * @return an empty {@code ModelAndView} indicating the exception was handled, or
+	 * {@code null} if a successful response is already committed
 	 * @throws IOException potentially thrown from {@link HttpServletResponse#sendError}
 	 */
-	protected ModelAndView handleHttpMessageNotWritable(HttpMessageNotWritableException ex,
+	protected @Nullable ModelAndView handleHttpMessageNotWritable(HttpMessageNotWritableException ex,
 			HttpServletRequest request, HttpServletResponse response, @Nullable Object handler) throws IOException {
 
 		if (DisconnectedClientHelper.isClientDisconnectedException(ex)) {
@@ -665,6 +667,10 @@ public class DefaultHandlerExceptionResolver extends AbstractHandlerExceptionRes
 
 		if (!response.isCommitted()) {
 			sendServerError(ex, request, response);
+		}
+		else if (HttpStatusCode.valueOf(response.getStatus()).is2xxSuccessful() &&
+				!WebUtils.isIncludeRequest(request)) {
+			return null;
 		}
 		else if (logger.isWarnEnabled()) {
 			logger.warn("Ignoring exception, response committed already: " + ex);
