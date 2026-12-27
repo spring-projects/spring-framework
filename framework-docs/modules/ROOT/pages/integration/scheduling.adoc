@@ -404,9 +404,9 @@ in the following example:
 
 [NOTE]
 ====
-The `CompletableFuture` class is an example of a type that can typically be adapted
-to `Publisher` but doesn't support deferred subscription. Its `ReactiveAdapter` in the
-registry denotes that by having the `getDescriptor().isDeferred()` method return `false`.
+`CompletableFuture` and Kotlin's `Deferred` are examples of types that can be adapted
+to `Publisher` but do not support deferred subscription. Their `ReactiveAdapter` instances
+in the registry denote that by having the `getDescriptor().isDeferred()` method return `false`.
 ====
 
  - Kotlin suspending functions, like in the following example:
@@ -419,7 +419,7 @@ registry denotes that by having the `getDescriptor().isDeferred()` method return
 	}
 ----
 
- - methods that return a Kotlin `Flow` or `Deferred` instance, like in the following example:
+ - methods that return a Kotlin `Flow` instance, like in the following example:
 
 [source,kotlin,indent=0,subs="verbatim,quotes"]
 ----

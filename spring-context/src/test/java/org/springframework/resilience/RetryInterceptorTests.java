@@ -18,6 +18,10 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import kotlinx.coroutines.CompletableDeferred;
+import kotlinx.coroutines.CompletableDeferredKt;
+import kotlinx.coroutines.Deferred;
+import kotlinx.coroutines.Job;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
@@ -382,6 +386,28 @@ class RetryInterceptorTests {
 		assertThatExceptionOfType(CompletionException.class)
 				.isThrownBy(() -> proxy.retryOperationWithFailedStage().toCompletableFuture().join())
 				.withCauseExactlyInstanceOf(IOException.class);
+		assertThat(target.counter).hasValue(1);
+	}
+
+	@Test
+	void withPostProcessorForMethodReturningDeferred() {
+		DefaultListableBeanFactory bf = createBeanFactoryFor(DeferredAnnotatedBean.class);
+		DeferredAnnotatedBean proxy = bf.getBean(DeferredAnnotatedBean.class);
+		DeferredAnnotatedBean target = (DeferredAnnotatedBean) AopProxyUtils.getSingletonTarget(proxy);
+
+		assertThatIOException().isThrownBy(proxy::retryOperation).withMessage("3");
+		assertThat(target.counter).hasValue(3);
+	}
+
+	@Test
+	void withPostProcessorForMethodReturningFailedDeferred() {
+		DefaultListableBeanFactory bf = createBeanFactoryFor(DeferredAnnotatedBean.class);
+		DeferredAnnotatedBean proxy = bf.getBean(DeferredAnnotatedBean.class);
+		DeferredAnnotatedBean target = (DeferredAnnotatedBean) AopProxyUtils.getSingletonTarget(proxy);
+
+		Deferred<Void> deferred = proxy.retryOperationWithFailedDeferred();
+		assertThat(deferred).isSameAs(target.failedDeferred);
+		assertThat(deferred.isCancelled()).isTrue();
 		assertThat(target.counter).hasValue(1);
 	}
 
@@ -772,6 +798,27 @@ class RetryInterceptorTests {
 		@Retryable(maxRetries = 2, delay = 10)
 		public CompletionStage<Void> retryOperationWithFailedStage() {
 			return CompletableFuture.failedFuture(new IOException(Integer.toString(counter.incrementAndGet())));
+		}
+	}
+
+
+	static class DeferredAnnotatedBean {
+
+		AtomicInteger counter = new AtomicInteger();
+
+		final CompletableDeferred<Void> failedDeferred =
+				CompletableDeferredKt.CompletableDeferred((Job) null);
+
+		@Retryable(maxRetries = 2, delay = 10)
+		public Deferred<Void> retryOperation() throws IOException {
+			throw new IOException(Integer.toString(counter.incrementAndGet()));
+		}
+
+		@Retryable(maxRetries = 2, delay = 10)
+		public Deferred<Void> retryOperationWithFailedDeferred() {
+			this.failedDeferred.completeExceptionally(
+					new IOException(Integer.toString(this.counter.incrementAndGet())));
+			return this.failedDeferred;
 		}
 	}
 

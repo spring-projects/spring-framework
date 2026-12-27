@@ -47,11 +47,17 @@ class KotlinScheduledAnnotationReactiveSupportTests {
 		assertThat(isReactive(method)).isTrue
 	}
 
-	@ParameterizedTest
-	@ValueSource(strings = ["flow", "deferred"])
-	fun isReactiveKotlinType(methodName: String) {
-		val method = ReflectionUtils.findMethod(SuspendingFunctions::class.java, methodName)!!
+	@Test
+	fun isReactiveKotlinFlow() {
+		val method = ReflectionUtils.findMethod(SuspendingFunctions::class.java, "flow")!!
 		assertThat(isReactive(method)).isTrue
+	}
+
+	@Test
+	fun rejectNonDeferredReactiveType() {
+		val method = ReflectionUtils.findMethod(SuspendingFunctions::class.java, "deferred")!!
+		Assertions.assertThatIllegalArgumentException().isThrownBy { isReactive(method) }
+				.withMessage("Reactive methods may only be annotated with @Scheduled if the return type supports deferred execution")
 	}
 
 	@Test

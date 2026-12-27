@@ -341,7 +341,7 @@ public class ReactiveAdapterRegistry {
 		@SuppressWarnings("KotlinInternalInJava")
 		void registerAdapters(ReactiveAdapterRegistry registry) {
 			registry.registerReactiveType(
-					ReactiveTypeDescriptor.singleOptionalValue(kotlinx.coroutines.Deferred.class,
+					ReactiveTypeDescriptor.nonDeferredAsyncValue(kotlinx.coroutines.Deferred.class,
 							() -> kotlinx.coroutines.CompletableDeferredKt.CompletableDeferred(null)),
 					source -> CoroutinesUtils.deferredToMono((kotlinx.coroutines.Deferred<?>) source),
 					source -> CoroutinesUtils.monoToDeferred(Mono.from(source)));
