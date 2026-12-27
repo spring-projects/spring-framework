@@ -619,20 +619,64 @@ final class DefaultRestClient implements RestClient {
 		}
 
 		private @Nullable String serializeCookies() {
-			MultiValueMap<String, String> map;
 			MultiValueMap<String, String> defaultCookies = DefaultRestClient.this.defaultCookies;
-			if (CollectionUtils.isEmpty(this.cookies)) {
-				map = defaultCookies;
+			boolean hasDefaults = !CollectionUtils.isEmpty(defaultCookies);
+			boolean hasRequestCookies = !CollectionUtils.isEmpty(this.cookies);
+			if (!hasDefaults && !hasRequestCookies) {
+				return null;
 			}
-			else if (CollectionUtils.isEmpty(defaultCookies)) {
-				map = this.cookies;
+
+			MultiValueMap<String, String> map = new LinkedMultiValueMap<>();
+			if (this.headers != null) {
+				List<String> rawCookies = this.headers.get(HttpHeaders.COOKIE);
+				if (!CollectionUtils.isEmpty(rawCookies)) {
+					for (String header : rawCookies) {
+						parseCookieHeader(map, header);
+					}
+				}
 			}
-			else {
-				map = new LinkedMultiValueMap<>(defaultCookies.size() + this.cookies.size());
-				map.putAll(defaultCookies);
-				map.putAll(this.cookies);
+			if (defaultCookies != null) {
+				defaultCookies.forEach((name, values) -> {
+					if (!map.containsKey(name)) {
+						map.put(name, new ArrayList<>(values));
+					}
+				});
 			}
-			return (!CollectionUtils.isEmpty(map) ? serializeCookies(map) : null);
+			if (this.cookies != null) {
+				this.cookies.forEach((name, values) -> map.put(name, new ArrayList<>(values)));
+			}
+			return (!map.isEmpty() ? serializeCookies(map) : null);
+		}
+
+		private static void parseCookieHeader(MultiValueMap<String, String> map, @Nullable String header) {
+			if (header == null || header.isEmpty()) {
+				return;
+			}
+			int start = 0;
+			while (start < header.length()) {
+				int end = header.indexOf(';', start);
+				if (end < 0) {
+					end = header.length();
+				}
+				addCookiePair(map, header.substring(start, end));
+				start = end + 1;
+			}
+		}
+
+		private static void addCookiePair(MultiValueMap<String, String> map, String pair) {
+			String trimmed = pair.trim();
+			if (trimmed.isEmpty()) {
+				return;
+			}
+			int separator = trimmed.indexOf('=');
+			if (separator <= 0) {
+				return;
+			}
+			String name = trimmed.substring(0, separator).trim();
+			if (name.isEmpty()) {
+				return;
+			}
+			map.add(name, trimmed.substring(separator + 1).trim());
 		}
 
 		private static String serializeCookies(MultiValueMap<String, String> map) {
