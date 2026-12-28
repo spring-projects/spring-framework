@@ -231,6 +231,13 @@ class InvocableHandlerMethodKotlinTests {
 	}
 
 	@Test
+	fun resultOfNullReturnValue() {
+		val method = ValueClassController::resultOfNullReturnValue.javaMethod!!
+		val result = invoke(ValueClassController(), method)
+		assertHandlerResultValue(result, null)
+	}
+
+	@Test
 	fun valueClassWithDefaultValue() {
 		this.resolvers.add(stubResolver(null, Double::class.java))
 		val method = ValueClassController::valueClassWithDefault.javaMethod!!
@@ -303,6 +310,13 @@ class InvocableHandlerMethodKotlinTests {
 	@Test
 	fun suspendingResultOfUnitReturnValue() {
 		val method = SuspendingValueClassController::resultOfUnitReturnValue.javaMethod!!
+		val result = invoke(SuspendingValueClassController(), method)
+		assertComplete(result)
+	}
+
+	@Test
+	fun suspendingResultOfNullReturnValue() {
+		val method = SuspendingValueClassController::resultOfNullReturnValue.javaMethod!!
 		val result = invoke(SuspendingValueClassController(), method)
 		assertComplete(result)
 	}
@@ -501,6 +515,8 @@ class InvocableHandlerMethodKotlinTests {
 
 		fun resultOfUnitReturnValue() = Result.success(Unit)
 
+		fun resultOfNullReturnValue() = Result.success<String?>(null)
+
 		fun valueClassWithDefault(limit: DoubleValueClass = DoubleValueClass(3.1)) = "${limit.value}"
 
 		fun valueClassWithInit(valueClass: ValueClassWithInit) = valueClass
@@ -530,6 +546,11 @@ class InvocableHandlerMethodKotlinTests {
 		suspend fun resultOfUnitReturnValue(): Result<Unit> {
 			delay(1)
 			return Result.success(Unit)
+		}
+
+		suspend fun resultOfNullReturnValue(): Result<String?> {
+			delay(1)
+			return Result.success(null)
 		}
 
 		suspend fun valueClassWithDefault(limit: DoubleValueClass = DoubleValueClass(3.1)): String {
