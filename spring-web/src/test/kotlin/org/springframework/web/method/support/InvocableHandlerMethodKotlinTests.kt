@@ -130,6 +130,12 @@ class InvocableHandlerMethodKotlinTests {
 	}
 
 	@Test
+	fun resultOfNullReturnValue() {
+		val value = getInvocable(ValueClassHandler::resultOfNullReturnValue.javaMethod!!).invokeForRequest(request, null)
+		Assertions.assertThat(value).isNull()
+	}
+
+	@Test
 	fun valueClassDefaultValue() {
 		composite.addResolver(StubArgumentResolver(Double::class.java))
 		val value = getInvocable(ValueClassHandler::doubleValueClass.javaMethod!!).invokeForRequest(request, null)
@@ -198,6 +204,13 @@ class InvocableHandlerMethodKotlinTests {
 		composite.addResolver(ContinuationHandlerMethodArgumentResolver())
 		val value = getInvocable(SuspendingValueClassHandler::resultOfUnitReturnValue.javaMethod!!).invokeForRequest(request, null)
 		StepVerifier.create(value as Mono<Unit>).verifyComplete()
+	}
+
+	@Test
+	fun suspendingResultOfNullReturnValue() {
+		composite.addResolver(ContinuationHandlerMethodArgumentResolver())
+		val value = getInvocable(SuspendingValueClassHandler::resultOfNullReturnValue.javaMethod!!).invokeForRequest(request, null)
+		StepVerifier.create(value as Mono<String>).verifyComplete()
 	}
 
 	@Test
@@ -316,6 +329,8 @@ class InvocableHandlerMethodKotlinTests {
 
 		fun resultOfUnitReturnValue() = Result.success(Unit)
 
+		fun resultOfNullReturnValue() = Result.success<String?>(null)
+
 		fun longValueClass(limit: LongValueClass) = limit.value
 
 		fun nestedValueClass(limit: ULongValueClass) = limit.value
@@ -344,6 +359,11 @@ class InvocableHandlerMethodKotlinTests {
 		suspend fun resultOfUnitReturnValue(): Result<Unit> {
 			delay(1)
 			return Result.success(Unit)
+		}
+
+		suspend fun resultOfNullReturnValue(): Result<String?> {
+			delay(1)
+			return Result.success(null)
 		}
 
 		suspend fun longValueClass(limit: LongValueClass): Long {
