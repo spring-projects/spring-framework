@@ -579,8 +579,8 @@ public class HttpRequestValues {
 		}
 
 		private boolean hasFormDataContentType() {
-			return (this.headers != null &&
-					MediaType.APPLICATION_FORM_URLENCODED.equals(this.headers.getContentType()));
+			MediaType contentType = getContentType();
+			return (contentType != null && contentType.equalsTypeAndSubtype(MediaType.APPLICATION_FORM_URLENCODED));
 		}
 
 		private String appendQueryParams(
