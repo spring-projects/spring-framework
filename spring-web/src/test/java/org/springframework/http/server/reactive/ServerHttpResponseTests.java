@@ -192,6 +192,21 @@ class ServerHttpResponseTests {
 		});
 	}
 
+	@Test
+	void isCommittedShouldReturnFalseDuringBeforeCommit() {
+		TestServerHttpResponse response = new TestServerHttpResponse();
+		AtomicBoolean committed = new AtomicBoolean(true);
+
+		response.beforeCommit(() -> {
+			committed.set(response.isCommitted());
+			return Mono.empty();
+		});
+		response.setComplete().block();
+
+		assertThat(committed).isFalse();
+		assertThat(response.isCommitted()).isTrue();
+	}
+
 	@Test // gh-26232
 	void monoResponseShouldNotLeakIfCancelled() {
 		LeakAwareDataBufferFactory bufferFactory = new LeakAwareDataBufferFactory();
