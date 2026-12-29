@@ -5,6 +5,8 @@
 
 package org.springframework.http;
 
+import java.util.List;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +19,45 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @author Yanming Zhou
  */
 class ProblemDetailTests {
+
+	@Test
+	void setPropertyIfAbsentInsertsWhenAbsent() {
+		ProblemDetail problemDetail = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+
+		problemDetail.setPropertyIfAbsent("errors", List.of("a"));
+
+		assertThat(problemDetail.getProperties()).containsEntry("errors", List.of("a"));
+	}
+
+	@Test
+	void setPropertyIfAbsentDoesNotOverwriteWhenPresent() {
+		ProblemDetail problemDetail = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+		problemDetail.setProperty("errors", List.of("existing"));
+
+		problemDetail.setPropertyIfAbsent("errors", List.of("new"));
+
+		assertThat(problemDetail.getProperties()).containsEntry("errors", List.of("existing"));
+	}
+
+	@Test
+	void setPropertyIfAbsentCreatesPropertiesMapWhenNull() {
+		ProblemDetail problemDetail = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+		assertThat(problemDetail.getProperties()).isNull();
+
+		problemDetail.setPropertyIfAbsent("errors", List.of());
+
+		assertThat(problemDetail.getProperties()).containsEntry("errors", List.of());
+	}
+
+	@Test
+	void setPropertyIfAbsentReplacesNullValue() {
+		ProblemDetail problemDetail = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+		problemDetail.setProperty("errors", null);
+
+		problemDetail.setPropertyIfAbsent("errors", List.of("new"));
+
+		assertThat(problemDetail.getProperties()).containsEntry("errors", List.of("new"));
+	}
 
 	@Test
 	void equalsAndHashCode() {

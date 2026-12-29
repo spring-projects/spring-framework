@@ -203,6 +203,23 @@ public class ProblemDetail implements Serializable {
 	}
 
 	/**
+	 * Set a "dynamic" property only if it is not already present in the
+	 * {@link #getProperties() properties map}, or if it is mapped to {@code null}.
+	 * <p>When Jackson JSON is present on the classpath, any properties set here
+	 * are rendered as top level key-value pairs in the output JSON. Otherwise,
+	 * they are rendered as a {@code "properties"} sub-map.
+	 * @param name the property name
+	 * @param value the property value, possibly {@code null} if the intent is
+	 * to include a property with its value set to "null"
+	 * @since 7.1
+	 * @see #setProperty(String, Object)
+	 */
+	public void setPropertyIfAbsent(String name, @Nullable Object value) {
+		this.properties = (this.properties != null ? this.properties : new LinkedHashMap<>());
+		this.properties.putIfAbsent(name, value);
+	}
+
+	/**
 	 * Setter for the {@link #getProperties() properties map}.
 	 * <p>By default, this is not set.
 	 * <p>When Jackson JSON is present on the classpath, any properties set here
