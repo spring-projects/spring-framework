@@ -64,8 +64,7 @@ class JdkClientHttpResponse extends AbstractClientHttpResponse {
 		return JdkFlowAdapter.flowPublisherToFlux(body)
 				.flatMapIterable(Function.identity())
 				.map(bufferFactory::wrap)
-				.doOnDiscard(DataBuffer.class, DataBufferUtils::release)
-				.cache(0);
+				.doOnDiscard(DataBuffer.class, DataBufferUtils::release);
 	}
 
 }
