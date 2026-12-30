@@ -59,7 +59,7 @@ public class StandardWebSocketSession extends AbstractWebSocketSession<Session> 
 
 	/**
 	 * Constructor for a standard WebSocket session.
-	 * @param headers the headers of the handshake request
+	 * @param headers the headers of the handshake request; the headers are copied
 	 * @param attributes the attributes from the HTTP handshake to associate with the WebSocket
 	 * session; the provided attributes are copied, the original map is not used.
 	 * @param localAddress the address on which the request was received
@@ -73,7 +73,7 @@ public class StandardWebSocketSession extends AbstractWebSocketSession<Session> 
 
 	/**
 	 * Constructor that associates a user with the WebSocket session.
-	 * @param headers the headers of the handshake request
+	 * @param headers the headers of the handshake request; the headers are copied
 	 * @param attributes the attributes from the HTTP handshake to associate with the WebSocket session
 	 * @param localAddress the address on which the request was received
 	 * @param remoteAddress the address of the remote client
@@ -86,8 +86,8 @@ public class StandardWebSocketSession extends AbstractWebSocketSession<Session> 
 
 		super(attributes);
 		this.id = idGenerator.generateId().toString();
-		headers = (headers != null ? headers : new HttpHeaders());
-		this.handshakeHeaders = HttpHeaders.readOnlyHttpHeaders(headers);
+		this.handshakeHeaders = HttpHeaders.readOnlyHttpHeaders(
+				(headers != null ? HttpHeaders.copyOf(headers) : new HttpHeaders()));
 		this.user = user;
 		this.localAddress = localAddress;
 		this.remoteAddress = remoteAddress;
