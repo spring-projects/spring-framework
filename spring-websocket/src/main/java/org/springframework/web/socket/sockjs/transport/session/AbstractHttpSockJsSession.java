@@ -179,7 +179,7 @@ public abstract class AbstractHttpSockJsSession extends AbstractSockJsSession {
 			SockJsFrameFormat frameFormat) throws SockJsException {
 
 		this.uri = request.getURI();
-		this.handshakeHeaders = request.getHeaders();
+		this.handshakeHeaders = HttpHeaders.copyOf(request.getHeaders());
 		this.principal = request.getPrincipal();
 		try {
 			this.localAddress = request.getLocalAddress();

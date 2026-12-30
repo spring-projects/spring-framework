@@ -68,6 +68,16 @@ class HttpSockJsSessionTests extends AbstractSockJsSessionTests<TestAbstractHttp
 		verify(this.webSocketHandler).afterConnectionEstablished(this.session);
 	}
 
+	@Test // gh-37969
+	void handshakeHeadersAreCopied() {
+		this.servletRequest.addHeader("abc", "1");
+		this.session.handleInitialRequest(this.request, this.response, this.frameFormat);
+		this.servletRequest.removeHeader("abc");
+		this.servletRequest.addHeader("abc", "2");
+
+		assertThat(this.session.getHandshakeHeaders().getFirst("abc")).isEqualTo("1");
+	}
+
 	@Test
 	void handleSuccessiveRequest() throws Exception {
 		this.session.getMessageCache().add("x");

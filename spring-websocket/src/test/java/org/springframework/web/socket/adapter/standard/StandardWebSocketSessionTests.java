@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.core.testfixture.security.TestPrincipal;
 import org.springframework.http.HttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
@@ -34,6 +35,15 @@ class StandardWebSocketSessionTests {
 
 	private final Map<String, Object> attributes = new HashMap<>();
 
+
+	@Test // gh-37969
+	void handshakeHeadersAreCopied() {
+		this.headers.add("abc", "1");
+		WebSocketSession session = new StandardWebSocketSession(this.headers, this.attributes, null, null);
+		this.headers.set("abc", "2");
+
+		assertThat(session.getHandshakeHeaders().getFirst("abc")).isEqualTo("1");
+	}
 
 	@Test
 	@SuppressWarnings("resource")
