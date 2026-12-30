@@ -20,6 +20,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
 /**
  * Tests for {@link HttpRequestValues}.
@@ -52,6 +53,22 @@ class HttpRequestValuesTests {
 		assertThat((MultiValueMap<String, String>) body).hasSize(2)
 				.containsEntry("param1", List.of("1st value"))
 				.containsEntry("param2", List.of("2nd value A", "2nd value B"));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void formDataWithCharset() {
+
+		HttpRequestValues requestValues = HttpRequestValues.builder().setHttpMethod(HttpMethod.POST)
+				.setUriTemplate("/path")
+				.setContentType(MediaType.parseMediaType("application/x-www-form-urlencoded;charset=UTF-8"))
+				.addRequestParameter("param1", "1st value")
+				.build();
+
+		assertThat(requestValues.getUriTemplate()).isEqualTo("/path");
+		assertThat(requestValues.getUriVariables()).isEmpty();
+		assertThat((MultiValueMap<String, String>) requestValues.getBodyValue())
+				.containsExactly(entry("param1", List.of("1st value")));
 	}
 
 	@Test

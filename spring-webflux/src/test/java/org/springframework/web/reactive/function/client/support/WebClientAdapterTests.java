@@ -182,6 +182,18 @@ class WebClientAdapterTests {
 		assertThat(request.getBody().utf8()).isEqualTo("param1=value+1&param2=value+2");
 	}
 
+	@Test
+	void formDataWithCharset() throws Exception {
+		prepareResponse(response -> response.code(201));
+
+		initService(Service.class).postFormWithCharset("valu\u00e9 1");
+
+		RecordedRequest request = this.server.takeRequest();
+		assertThat(request.getHeaders().get("Content-Type")).isEqualTo("application/x-www-form-urlencoded;charset=UTF-8");
+		assertThat(request.getTarget()).isEqualTo("/form");
+		assertThat(request.getBody().utf8()).isEqualTo("param1=valu%C3%A9+1");
+	}
+
 	@Test // gh-30342
 	void multipart() throws InterruptedException {
 		prepareResponse(response -> response.code(201));
@@ -343,6 +355,9 @@ class WebClientAdapterTests {
 
 		@PostExchange(contentType = "application/x-www-form-urlencoded")
 		void postForm(@RequestParam MultiValueMap<String, String> params);
+
+		@PostExchange(url = "/form", contentType = "application/x-www-form-urlencoded;charset=UTF-8")
+		void postFormWithCharset(@RequestParam String param1);
 
 		@PostExchange
 		void postMultipart(MultipartFile file, @RequestPart String anotherPart);
