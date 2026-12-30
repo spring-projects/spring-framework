@@ -371,6 +371,16 @@ class RestClientAdapterTests {
 		assertThat(request.getBody().utf8()).isEqualTo("param1=value+1&param2=value+2");
 	}
 
+	@ParameterizedAdapterTest
+	void postFormDataWithCharset(MockWebServer server, Service service) throws Exception {
+		service.postFormWithCharset("valu\u00e9 1");
+
+		RecordedRequest request = server.takeRequest();
+		assertThat(request.getHeaders().get("Content-Type")).isEqualTo("application/x-www-form-urlencoded;charset=UTF-8");
+		assertThat(request.getTarget()).isEqualTo("/form");
+		assertThat(request.getBody().utf8()).isEqualTo("param1=valu%C3%A9+1");
+	}
+
 	@ParameterizedAdapterTest // gh-30342
 	void postMultipart(MockWebServer server, Service service) throws Exception {
 		MultipartFile file = new MockMultipartFile(
@@ -544,6 +554,9 @@ class RestClientAdapterTests {
 
 		@PostExchange(contentType = "application/x-www-form-urlencoded")
 		void postForm(@RequestParam MultiValueMap<String, String> params);
+
+		@PostExchange(url = "/form", contentType = "application/x-www-form-urlencoded;charset=UTF-8")
+		void postFormWithCharset(@RequestParam String param1);
 
 		@PostExchange
 		void postMultipart(MultipartFile file, @RequestPart String anotherPart);
