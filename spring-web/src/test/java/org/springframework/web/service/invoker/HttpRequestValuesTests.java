@@ -55,7 +55,7 @@ class HttpRequestValuesTests {
 				.containsEntry("param2", List.of("2nd value A", "2nd value B"));
 	}
 
-	@Test
+	@Test  // gh-37956
 	@SuppressWarnings("unchecked")
 	void formDataWithCharset() {
 

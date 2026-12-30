@@ -580,7 +580,8 @@ public class HttpRequestValues {
 
 		private boolean hasFormDataContentType() {
 			MediaType contentType = getContentType();
-			return (contentType != null && contentType.equalsTypeAndSubtype(MediaType.APPLICATION_FORM_URLENCODED));
+			return (contentType != null &&
+					contentType.equalsTypeAndSubtype(MediaType.APPLICATION_FORM_URLENCODED));
 		}
 
 		private String appendQueryParams(

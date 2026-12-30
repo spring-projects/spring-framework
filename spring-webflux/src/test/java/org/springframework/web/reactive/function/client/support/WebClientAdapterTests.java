@@ -182,7 +182,7 @@ class WebClientAdapterTests {
 		assertThat(request.getBody().utf8()).isEqualTo("param1=value+1&param2=value+2");
 	}
 
-	@Test
+	@Test  // gh-37956
 	void formDataWithCharset() throws Exception {
 		prepareResponse(response -> response.code(201));
 
