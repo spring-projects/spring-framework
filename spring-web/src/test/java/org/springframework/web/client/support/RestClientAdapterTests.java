@@ -371,7 +371,7 @@ class RestClientAdapterTests {
 		assertThat(request.getBody().utf8()).isEqualTo("param1=value+1&param2=value+2");
 	}
 
-	@ParameterizedAdapterTest
+	@ParameterizedAdapterTest  // gh-37956
 	void postFormDataWithCharset(MockWebServer server, Service service) throws Exception {
 		service.postFormWithCharset("valu\u00e9 1");
 
