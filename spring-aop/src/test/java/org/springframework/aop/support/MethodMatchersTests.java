@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.aop.ClassFilter;
+import org.springframework.aop.IntroductionAwareMethodMatcher;
 import org.springframework.aop.MethodMatcher;
 import org.springframework.beans.testfixture.beans.IOther;
 import org.springframework.beans.testfixture.beans.ITestBean;
@@ -120,6 +121,30 @@ class MethodMatchersTests {
 	}
 
 	@Test
+	void dynamicIntroductionAwareMethodMatcherUnion() {
+		// Dynamic, introduction-aware part only matches statically if there are introductions
+		MethodMatcher union = MethodMatchers.union(
+				new TestDynamicIntroductionAwareMethodMatcher(), new StartsWithMatcher("get"));
+		assertDynamicIntroductionAwareUnionMatches(union);
+
+		union = MethodMatchers.union(
+				new StartsWithMatcher("get"), ClassFilter.TRUE,
+				new TestDynamicIntroductionAwareMethodMatcher(), ClassFilter.TRUE);
+		assertDynamicIntroductionAwareUnionMatches(union);
+	}
+
+	private void assertDynamicIntroductionAwareUnionMatches(MethodMatcher union) {
+		assertThat(union).isInstanceOf(IntroductionAwareMethodMatcher.class);
+		assertThat(union.isRuntime()).as("Union is a dynamic matcher").isTrue();
+		assertThat(MethodMatchers.matches(union, ITESTBEAN_SETAGE, TestBean.class, false))
+				.as("Didn't match setAge method without introductions").isFalse();
+		assertThat(MethodMatchers.matches(union, ITESTBEAN_SETAGE, TestBean.class, true))
+				.as("Matched setAge method with introductions").isTrue();
+		assertThat(union.matches(ITESTBEAN_SETAGE, TestBean.class, 5)).as("Matched setAge method").isTrue();
+		assertThat(union.matches(ITESTBEAN_GETAGE, TestBean.class)).as("Matched getAge method").isTrue();
+	}
+
+	@Test
 	void unionEquals() {
 		MethodMatcher first = MethodMatchers.union(MethodMatcher.TRUE, MethodMatcher.TRUE);
 		MethodMatcher second = new ComposablePointcut(MethodMatcher.TRUE).union(new ComposablePointcut(MethodMatcher.TRUE)).getMethodMatcher();
@@ -216,6 +241,21 @@ class MethodMatchersTests {
 		@Override
 		public boolean matches(Method m, @Nullable Class<?> targetClass) {
 			return m.getName().startsWith("get");
+		}
+	}
+
+
+	private static class TestDynamicIntroductionAwareMethodMatcher extends TestDynamicMethodMatcherWhichMatches
+			implements IntroductionAwareMethodMatcher {
+
+		@Override
+		public boolean matches(Method m, @Nullable Class<?> targetClass) {
+			return matches(m, targetClass, false);
+		}
+
+		@Override
+		public boolean matches(Method m, @Nullable Class<?> targetClass, boolean hasIntroductions) {
+			return hasIntroductions;
 		}
 	}
 

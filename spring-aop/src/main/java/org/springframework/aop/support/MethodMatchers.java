@@ -152,7 +152,14 @@ public abstract class MethodMatchers {
 		private static boolean matchesAtRuntime(
 				MethodMatcher mm, Method method, Class<?> targetClass, @Nullable Object... args) {
 
-			return (mm.matches(method, targetClass) && (!mm.isRuntime() || mm.matches(method, targetClass, args)));
+			if (mm.isRuntime()) {
+				// It is unknown at this point whether the target class is the subject of
+				// introductions, so we assume that it is for an introduction-aware part
+				// and leave the actual decision to its 3-arg matches method.
+				return (MethodMatchers.matches(mm, method, targetClass, true) &&
+						mm.matches(method, targetClass, args));
+			}
+			return mm.matches(method, targetClass);
 		}
 
 		@Override
