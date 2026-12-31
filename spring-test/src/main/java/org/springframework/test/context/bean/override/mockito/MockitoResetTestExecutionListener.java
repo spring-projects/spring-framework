@@ -81,14 +81,14 @@ public class MockitoResetTestExecutionListener extends AbstractTestExecutionList
 
 	@Override
 	public void beforeTestMethod(TestContext testContext) {
-		if (isEnabled() && testContext.hasApplicationContext()) {
+		if (testContext.hasApplicationContext() && isEnabled()) {
 			resetMocks(testContext.getApplicationContext(), MockReset.BEFORE);
 		}
 	}
 
 	@Override
 	public void afterTestMethod(TestContext testContext) {
-		if (isEnabled() && testContext.hasApplicationContext()) {
+		if (testContext.hasApplicationContext() && isEnabled()) {
 			resetMocks(testContext.getApplicationContext(), MockReset.AFTER);
 		}
 	}
@@ -152,7 +152,8 @@ public class MockitoResetTestExecutionListener extends AbstractTestExecutionList
 	 * @see #mockitoInitialized
 	 */
 	private static boolean isEnabled() {
-		if (!MOCKITO_PRESENT) {
+		// Do not initialize Mockito unless there may be a mock to reset.
+		if (!MOCKITO_PRESENT || !MockReset.hasBeenApplied()) {
 			return false;
 		}
 		Boolean enabled = mockitoInitialized;
