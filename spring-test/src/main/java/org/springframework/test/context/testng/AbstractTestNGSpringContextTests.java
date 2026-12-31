@@ -25,6 +25,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestContext;
 import org.springframework.test.context.TestContextManager;
 import org.springframework.test.context.TestExecutionListeners;
+import org.springframework.util.Assert;
 
 /**
  * Abstract base test class which integrates the <em>Spring TestContext Framework</em>
@@ -127,6 +128,7 @@ public abstract class AbstractTestNGSpringContextTests implements IHookable, App
 	@Override
 	public void run(IHookCallBack callBack, ITestResult testResult) {
 		Method testMethod = testResult.getMethod().getConstructorOrMethod().getMethod();
+		Assert.state(testMethod != null, "Test method must not be null");
 		boolean beforeCallbacksExecuted = false;
 		Throwable currentException = null;
 
