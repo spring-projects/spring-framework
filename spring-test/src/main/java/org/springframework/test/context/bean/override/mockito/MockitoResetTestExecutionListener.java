@@ -148,8 +148,12 @@ public class MockitoResetTestExecutionListener extends AbstractTestExecutionList
 
 	/**
 	 * Determine if this listener is enabled in the current environment.
+	 * <p>This listener is enabled if Mockito is present and usable and a
+	 * {@link MockReset} strategy has been applied in the current JVM. Mockito is
+	 * not initialized until such a strategy has been applied.
 	 * @see #MOCKITO_PRESENT
 	 * @see #mockitoInitialized
+	 * @see MockReset#hasBeenApplied()
 	 */
 	private static boolean isEnabled() {
 		// Do not initialize Mockito unless there may be a mock to reset.

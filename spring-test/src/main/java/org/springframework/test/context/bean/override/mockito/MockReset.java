@@ -46,8 +46,14 @@ public enum MockReset {
 
 
 	/**
-	 * Boolean flag which tracks whether a reset strategy has been applied to any
-	 * {@link MockSettings}. Until then, there cannot be any mock to reset.
+	 * Boolean flag which tracks whether a reset strategy other than {@link #NONE}
+	 * has been applied to any {@link MockSettings} in the current JVM.
+	 * <p>Until then, there cannot be any mock to reset.
+	 * <p>This flag is static, since the static methods in this class can be used
+	 * to configure a mock without access to an {@code ApplicationContext}, and it
+	 * is never set back to {@code false}, since such a mock may reside in a cached
+	 * {@code ApplicationContext}.
+	 * @see #hasBeenApplied()
 	 */
 	private static volatile boolean applied;
 
@@ -96,7 +102,11 @@ public enum MockReset {
 	}
 
 	/**
-	 * Determine if a reset strategy other than {@link #NONE} has been applied.
+	 * Determine if a reset strategy other than {@link #NONE} has been applied to
+	 * any {@link MockSettings} in the current JVM.
+	 * @return {@code true} if there may be a mock to reset
+	 * @since 7.1.2
+	 * @see #apply(MockReset, MockSettings)
 	 */
 	static boolean hasBeenApplied() {
 		return applied;
