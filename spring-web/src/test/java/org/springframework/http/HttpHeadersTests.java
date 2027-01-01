@@ -856,6 +856,9 @@ class HttpHeadersTests {
 			assertThat(headers.getValuesAsList("Quux")).containsExactly("Corge", "Grault");
 			assertThat(headers.getValuesAsList("Garply")).containsExactly("Waldo \"Fred\\!\"", "\tPlugh, Xyzzy! ");
 			assertThat(headers.getValuesAsList("Example-Dates")).containsExactly("Sat, 04 May 1996", "Wed, 14 Sep 2005");
+
+			headers.add("Unquoted", "Baz, Qux Quux");
+			assertThat(headers.getValuesAsList("Unquoted")).containsExactly("Baz", "Qux Quux");
 		}
 
 	}

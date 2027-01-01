@@ -1689,7 +1689,7 @@ public class HttpHeaders implements Serializable {
 			else if (ch == ',' && !quoted) {
 				addToken(builder, tokens, trim);
 				builder.setLength(0);
-				trim = false;
+				trim = true;
 			}
 			else if (quoted || (!builder.isEmpty() && trim) || !Character.isWhitespace(ch)) {
 				builder.append(ch);
