@@ -82,6 +82,23 @@ class ResponseCookieTests {
 						.hasMessageContaining("Invalid cookie SameSite char"));
 	}
 
+	@Test
+	void equalsWithSameNameDomainAndPath() {
+		ResponseCookie cookie1 = ResponseCookie.from("a", "1").domain("abc.org").path("/").build();
+		ResponseCookie cookie2 = ResponseCookie.from("a", "1").domain("abc.org").path("/").build();
+
+		assertThat(cookie1).isEqualTo(cookie2);
+		assertThat(cookie1).hasSameHashCodeAs(cookie2);
+	}
+
+	@Test
+	void equalsIsCaseSensitiveForName() {
+		ResponseCookie cookie1 = ResponseCookie.from("A", "1").domain("abc.org").path("/").build();
+		ResponseCookie cookie2 = ResponseCookie.from("a", "1").domain("abc.org").path("/").build();
+
+		assertThat(cookie1).isNotEqualTo(cookie2);
+	}
+
 	@Test // gh-24663
 	void domainWithEmptyDoubleQuotes() {
 
