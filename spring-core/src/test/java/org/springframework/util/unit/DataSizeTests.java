@@ -120,6 +120,12 @@ class DataSizeTests {
 		assertThat(DataSize.parse("-1", DataUnit.KILOBYTES)).isEqualTo(DataSize.ofKilobytes(-1));
 	}
 
+	@Test
+	void parseWithInternalWhitespaceInAmountFails() {
+		assertThatIllegalArgumentException().isThrownBy(() -> DataSize.parse("1 2KB"));
+		assertThatIllegalArgumentException().isThrownBy(() -> DataSize.parse("- 5MB"));
+	}
+
 	@ParameterizedTest(name = "[{index}] text = ''{0}''")
 	@ValueSource(strings = {
 		"1024B",

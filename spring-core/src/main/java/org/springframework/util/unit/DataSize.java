@@ -174,7 +174,10 @@ public final class DataSize implements Comparable<DataSize>, Serializable {
 	public static DataSize parse(CharSequence text, @Nullable DataUnit defaultUnit) {
 		Assert.notNull(text, "Text must not be null");
 		try {
-			CharSequence trimmedText = StringUtils.trimAllWhitespace(text);
+			// Trim leading/trailing whitespace and allow it between the amount
+			// and the unit, but do not merge digit groups such as "1 2KB".
+			CharSequence trimmedText = text.toString().strip()
+					.replaceAll("(?<=\\d)\\s+(?=[a-zA-Z]{1,2}$)", "");
 			Matcher matcher = DataSizeUtils.PATTERN.matcher(trimmedText);
 			Assert.state(matcher.matches(), () -> "'" + text + "' does not match data size pattern");
 			DataUnit unit = DataSizeUtils.determineDataUnit(matcher.group(2), defaultUnit);
