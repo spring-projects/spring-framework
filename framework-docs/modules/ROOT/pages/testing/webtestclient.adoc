@@ -146,7 +146,7 @@ Java::
 
 		@BeforeEach
 		void setUp() {
-			client = MockMvcWebTestClient.bindToApplicationContext(this.wac).build(); // <3>
+			client = MockMvcWebTestClient.bindToApplicationContext(wac).build(); // <3>
 		}
 	}
 ----
@@ -172,7 +172,7 @@ Kotlin::
 		lateinit var client: WebTestClient
 
 		@BeforeEach
-		fun setUp() { // <2>
+		fun setUp() {
 			client = MockMvcWebTestClient.bindToApplicationContext(wac).build() // <3>
 		}
 	}
@@ -210,8 +210,28 @@ Kotlin::
 ----
 ======
 
-For Spring MVC there are currently no options to test
-xref:web/webmvc-functional.adoc[WebMvc functional endpoints].
+For Spring MVC, use the following to test
+xref:web/webmvc-functional.adoc[WebMvc functional endpoints] with
+xref:testing/mockmvc.adoc[MockMvc]:
+
+[tabs]
+======
+Java::
++
+[source,java,indent=0,subs="verbatim,quotes"]
+----
+	RouterFunction<?> route = ...
+	client = MockMvcWebTestClient.bindToRouterFunction(route).build();
+----
+
+Kotlin::
++
+[source,kotlin,indent=0,subs="verbatim,quotes"]
+----
+	val route: RouterFunction<*> = ...
+	val client = MockMvcWebTestClient.bindToRouterFunction(route).build()
+----
+======
 
 [[webtestclient-server-config]]
 === Bind to Server
@@ -253,7 +273,7 @@ Java::
 	client = WebTestClient.bindToController(new TestController())
 			.configureClient()
 			.baseUrl("/test")
-			.apiVersionInserter(ApiVersionInserter.fromHeader("API-Version").build())
+			.apiVersionInserter(ApiVersionInserter.useHeader("API-Version"))
 			.build();
 ----
 
@@ -264,7 +284,7 @@ Kotlin::
 	client = WebTestClient.bindToController(TestController())
 			.configureClient()
 			.baseUrl("/test")
-			.apiVersionInserter(ApiVersionInserter.fromHeader("API-Version").build())
+			.apiVersionInserter(ApiVersionInserter.useHeader("API-Version"))
 			.build()
 ----
 ======
@@ -432,6 +452,9 @@ Java::
 			.expectStatus().isOk()
 			.expectBody(Person.class)
 			.returnResult();
+
+	Person person = result.getResponseBody();
+	HttpHeaders responseHeaders = result.getResponseHeaders();
 ----
 
 Kotlin::
@@ -442,9 +465,12 @@ Kotlin::
 
 	val result = client.get().uri("/persons/1")
 			.exchange()
-			.expectStatus().isOk
+			.expectStatus().isOk()
 			.expectBody<Person>()
 			.returnResult()
+
+	val person: Person? = result.responseBody
+	val responseHeaders = result.responseHeaders
 ----
 ======
 
@@ -467,7 +493,7 @@ Java::
 [source,java,indent=0,subs="verbatim,quotes"]
 ----
 	client.post().uri("/persons")
-			.body(personMono, Person.class)
+			.bodyValue(person)
 			.exchange()
 			.expectStatus().isCreated()
 			.expectBody().isEmpty();
@@ -506,11 +532,13 @@ Kotlin::
 ----
 	client.get().uri("/persons/123")
 			.exchange()
-			.expectStatus().isNotFound
-			.expectBody<Unit>()
+			.expectStatus().isNotFound()
+			.expectBody<Void>()
 ----
 ======
 
+NOTE: Consuming the response body (for example, with `expectBody`) is required if your tests are running with
+leak detection for pooled buffers. Without that, the tool will report buffers being leaked.
 
 
 [[webtestclient-json]]
@@ -532,7 +560,7 @@ Java::
 			.exchange()
 			.expectStatus().isOk()
 			.expectBody()
-			.json("{\"name\":\"Jane\"}")
+			.json("{\"name\":\"Jane\"}");
 ----
 
 Kotlin::
@@ -715,7 +743,7 @@ Kotlin::
 			. // ...
 			.returnResult()
 
-	val response = WebTestClientResponse.from(spec)
+	val response = WebTestClientResponse.from(result)
 	assertThat(response).hasStatusOk()
 	assertThat(response).hasContentTypeCompatibleWith(MediaType.TEXT_PLAIN)
 	// ...
@@ -790,6 +818,6 @@ Kotlin::
 ----
 	MockMvcWebTestClient.resultActionsFor(result)
 			.andExpect(model().attribute("integer", 3))
-			.andExpect(model().attribute("string", "a string value"));
+			.andExpect(model().attribute("string", "a string value"))
 ----
 ======

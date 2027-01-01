@@ -7,7 +7,6 @@ package org.springframework.docs.testing.resttestclient.nocontent
 
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.client.RestTestClient
-import org.springframework.test.web.servlet.client.expectBody
 
 class NoContentTests {
 
@@ -23,17 +22,6 @@ class NoContentTests {
 			.expectStatus().isCreated()
 			.expectBody().isEmpty()
 		// end::emptyBody[]
-	}
-
-	@Test
-	fun ignoreBody() {
-		val person = Person("Jane")
-		// tag::ignoreBody[]
-		client.get().uri("/persons/123")
-			.exchange()
-			.expectStatus().isNotFound
-			.expectBody<Unit>()
-		// end::ignoreBody[]
 	}
 
 	data class Person(val name: String)

@@ -192,14 +192,6 @@ If the response is not expected to have content, you can assert that as follows:
 
 include-code::./NoContentTests[tag=emptyBody,indent=0]
 
-If you want to ignore the response content, the following releases the content without any assertions:
-
-include-code::./NoContentTests[tag=ignoreBody,indent=0]
-
-NOTE: Consuming the response body (for example, with `expectBody`) is required if your tests are running with
-leak detection for pooled buffers. Without that, the tool will report buffers being leaked.
-
-
 [[resttestclient.json]]
 ==== JSON Content
 
