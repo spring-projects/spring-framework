@@ -109,7 +109,8 @@ public @interface DurationFormat {
 		/**
 		 * Seconds ({@code "s"}).
 		 */
-		SECONDS(ChronoUnit.SECONDS, "s", Duration::toSeconds),
+		SECONDS(ChronoUnit.SECONDS, "s",
+				duration -> duration.truncatedTo(ChronoUnit.SECONDS).toSeconds()),
 
 		/**
 		 * Minutes ({@code "m"}).
