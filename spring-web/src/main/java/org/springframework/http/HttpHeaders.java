@@ -559,7 +559,7 @@ public class HttpHeaders implements Serializable {
 	 */
 	public void setAcceptLanguage(List<Locale.LanguageRange> languages) {
 		Assert.notNull(languages, "LanguageRange List must not be null");
-		DecimalFormat decimal = new DecimalFormat("0.0", DECIMAL_FORMAT_SYMBOLS);
+		DecimalFormat decimal = new DecimalFormat("0.0##", DECIMAL_FORMAT_SYMBOLS);
 		List<String> values = languages.stream()
 				.map(range ->
 						range.getWeight() == Locale.LanguageRange.MAX_WEIGHT ?

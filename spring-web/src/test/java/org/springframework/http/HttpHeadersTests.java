@@ -544,6 +544,13 @@ class HttpHeadersTests {
 				Locale.forLanguageTag("en"),
 				Locale.forLanguageTag("de"));
 
+		headers.setAcceptLanguage(List.of(
+				new Locale.LanguageRange("en", 0.001),
+				new Locale.LanguageRange("de", 0.85),
+				new Locale.LanguageRange("fr", 0.8)));
+		assertThat(headers.getFirst(HttpHeaders.ACCEPT_LANGUAGE))
+				.isEqualTo("en;q=0.001, de;q=0.85, fr;q=0.8");
+
 		headers.setAcceptLanguageAsLocales(Collections.singletonList(Locale.FRANCE));
 		assertThat(headers.getAcceptLanguageAsLocales()).first().isEqualTo(Locale.FRANCE);
 	}
