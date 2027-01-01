@@ -29,4 +29,16 @@ class DefaultApiVersionInsertersTests {
 		assertThat(result.toString()).isEqualTo("/path?q=%20&version=1");
 	}
 
+	@Test // gh-37987
+	void insertVersionViaPathPreservesTrailingSlash() {
+		URI result = ApiVersionInserter.usePathSegment(0).insertVersion("1", URI.create("/path/"));
+		assertThat(result.toString()).isEqualTo("/1/path/");
+	}
+
+	@Test // gh-37987
+	void insertVersionViaPathPreservesEncodedTrailingSlash() {
+		URI result = ApiVersionInserter.usePathSegment(0).insertVersion("1", URI.create("/path%2F"));
+		assertThat(result.toString()).isEqualTo("/1/path%2F");
+	}
+
 }
