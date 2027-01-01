@@ -1247,12 +1247,25 @@ public class HttpHeaders implements Serializable {
 
 		String host = null;
 		int port = 0;
-		int separator = (value.startsWith("[") ? value.indexOf(':', value.indexOf(']')) : value.lastIndexOf(':'));
+		int separator = -1;
+		if (value.startsWith("[")) {
+			int closingBracket = value.indexOf(']');
+			if (closingBracket != -1 && closingBracket + 1 < value.length() &&
+					value.charAt(closingBracket + 1) == ':') {
+				separator = closingBracket + 1;
+			}
+		}
+		else if (value.indexOf(':') == value.lastIndexOf(':')) {
+			separator = value.lastIndexOf(':');
+		}
 		if (separator != -1) {
 			host = value.substring(0, separator);
 			String portString = value.substring(separator + 1);
 			try {
 				port = Integer.parseInt(portString);
+				if (port < 0 || port > 65535) {
+					port = 0;
+				}
 			}
 			catch (NumberFormatException ignored) {
 			}
