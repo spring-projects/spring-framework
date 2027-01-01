@@ -41,6 +41,8 @@ class InitDestroyAnnotationBeanPostProcessorTests {
 		RootBeanDefinition mergedBeanDefinition = getMergedBeanDefinition();
 		assertThat(mergedBeanDefinition.getInitMethodNames()).isNull();
 		assertThat(mergedBeanDefinition.getDestroyMethodNames()).isNull();
+		assertThat(mergedBeanDefinition.getAotInitMethodNames()).isEmpty();
+		assertThat(mergedBeanDefinition.getAotDestroyMethodNames()).isEmpty();
 	}
 
 	@Test
@@ -48,30 +50,33 @@ class InitDestroyAnnotationBeanPostProcessorTests {
 		RootBeanDefinition beanDefinition = new RootBeanDefinition(InitDestroyBean.class);
 		processAheadOfTime(beanDefinition);
 		RootBeanDefinition mergedBeanDefinition = getMergedBeanDefinition();
-		assertThat(mergedBeanDefinition.getInitMethodNames()).containsExactly("initMethod");
-		assertThat(mergedBeanDefinition.getDestroyMethodNames()).containsExactly("destroyMethod");
+		assertThat(mergedBeanDefinition.getAotInitMethodNames()).containsExactly("initMethod");
+		assertThat(mergedBeanDefinition.getAotDestroyMethodNames()).containsExactly("destroyMethod");
 	}
 
 	@Test
-	void processAheadOfTimeWhenHasInitDestroyAnnotationsAndCustomDefinedMethodNamesAddsMethodNames() {
+	void processAheadOfTimeKeepsAnnotatedAndConfiguredMethodsSeparate() {
 		RootBeanDefinition beanDefinition = new RootBeanDefinition(InitDestroyBean.class);
 		beanDefinition.setInitMethodName("customInitMethod");
 		beanDefinition.setDestroyMethodNames("customDestroyMethod");
 		processAheadOfTime(beanDefinition);
 		RootBeanDefinition mergedBeanDefinition = getMergedBeanDefinition();
-		assertThat(mergedBeanDefinition.getInitMethodNames()).containsExactly("initMethod", "customInitMethod");
-		assertThat(mergedBeanDefinition.getDestroyMethodNames()).containsExactly("destroyMethod", "customDestroyMethod");
+		assertThat(mergedBeanDefinition.getAotInitMethodNames()).containsExactly("initMethod");
+		assertThat(mergedBeanDefinition.getAotDestroyMethodNames()).containsExactly("destroyMethod");
+		assertThat(mergedBeanDefinition.getInitMethodNames()).containsExactly("customInitMethod");
+		assertThat(mergedBeanDefinition.getDestroyMethodNames()).containsExactly("customDestroyMethod");
 	}
 
 	@Test
-	void processAheadOfTimeWhenHasInitDestroyAnnotationsAndOverlappingCustomDefinedMethodNamesFiltersDuplicates() {
+	void processAheadOfTimeTwiceAddsEachAnnotatedMethodOnce() {
 		RootBeanDefinition beanDefinition = new RootBeanDefinition(InitDestroyBean.class);
-		beanDefinition.setInitMethodName("initMethod");
-		beanDefinition.setDestroyMethodNames("destroyMethod");
-		processAheadOfTime(beanDefinition);
+		RegisteredBean registeredBean = registerBean(beanDefinition);
+		InitDestroyAnnotationBeanPostProcessor processor = createAotBeanPostProcessor();
+		processor.processAheadOfTime(registeredBean);
+		processor.processAheadOfTime(registeredBean);
 		RootBeanDefinition mergedBeanDefinition = getMergedBeanDefinition();
-		assertThat(mergedBeanDefinition.getInitMethodNames()).containsExactly("initMethod");
-		assertThat(mergedBeanDefinition.getDestroyMethodNames()).containsExactly("destroyMethod");
+		assertThat(mergedBeanDefinition.getAotInitMethodNames()).containsExactly("initMethod");
+		assertThat(mergedBeanDefinition.getAotDestroyMethodNames()).containsExactly("destroyMethod");
 	}
 
 	@Test
@@ -99,8 +104,8 @@ class InitDestroyAnnotationBeanPostProcessorTests {
 		RootBeanDefinition beanDefinition = new RootBeanDefinition(MultiInitDestroyBean.class);
 		processAheadOfTime(beanDefinition);
 		RootBeanDefinition mergedBeanDefinition = getMergedBeanDefinition();
-		assertThat(mergedBeanDefinition.getInitMethodNames()).containsExactly("initMethod", "anotherInitMethod");
-		assertThat(mergedBeanDefinition.getDestroyMethodNames()).containsExactly("anotherDestroyMethod", "destroyMethod");
+		assertThat(mergedBeanDefinition.getAotInitMethodNames()).containsExactly("initMethod", "anotherInitMethod");
+		assertThat(mergedBeanDefinition.getAotDestroyMethodNames()).containsExactly("anotherDestroyMethod", "destroyMethod");
 	}
 
 	@Test
@@ -117,18 +122,16 @@ class InitDestroyAnnotationBeanPostProcessorTests {
 		processAheadOfTime(beanDefinition);
 		RootBeanDefinition mergedBeanDefinition = getMergedBeanDefinition();
 		assertSoftly(softly -> {
-			softly.assertThat(mergedBeanDefinition.getInitMethodNames()).containsExactly(
+			softly.assertThat(mergedBeanDefinition.getAotInitMethodNames()).containsExactly(
 					CustomAnnotatedPrivateInitDestroyBean.class.getName() + ".privateInit", // fully-qualified private method
-					CustomAnnotatedPrivateSameNameInitDestroyBean.class.getName() + ".privateInit", // fully-qualified private method
-					"afterPropertiesSet",
-					"customInit"
+					CustomAnnotatedPrivateSameNameInitDestroyBean.class.getName() + ".privateInit" // fully-qualified private method
 				);
-			softly.assertThat(mergedBeanDefinition.getDestroyMethodNames()).containsExactly(
+			softly.assertThat(mergedBeanDefinition.getAotDestroyMethodNames()).containsExactly(
 					CustomAnnotatedPrivateSameNameInitDestroyBean.class.getName() + ".privateDestroy", // fully-qualified private method
-					CustomAnnotatedPrivateInitDestroyBean.class.getName() + ".privateDestroy", // fully-qualified private method
-					"destroy",
-					"customDestroy"
+					CustomAnnotatedPrivateInitDestroyBean.class.getName() + ".privateDestroy" // fully-qualified private method
 				);
+			softly.assertThat(mergedBeanDefinition.getInitMethodNames()).containsExactly("afterPropertiesSet", "customInit");
+			softly.assertThat(mergedBeanDefinition.getDestroyMethodNames()).containsExactly("destroy", "customDestroy");
 		});
 	}
 

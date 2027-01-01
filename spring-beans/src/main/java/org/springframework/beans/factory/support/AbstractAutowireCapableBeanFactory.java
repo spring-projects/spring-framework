@@ -1857,24 +1857,51 @@ public abstract class AbstractAutowireCapableBeanFactory extends AbstractBeanFac
 			throws Throwable {
 
 		boolean isInitializingBean = (bean instanceof InitializingBean);
-		if (isInitializingBean && (mbd == null || !mbd.hasAnyExternallyManagedInitMethod("afterPropertiesSet"))) {
-			if (logger.isTraceEnabled()) {
-				logger.trace("Invoking afterPropertiesSet() on bean with name '" + beanName + "'");
+		boolean invokeInitializingBean = (isInitializingBean &&
+				(mbd == null || !mbd.hasAnyExternallyManagedInitMethod("afterPropertiesSet")));
+		if (mbd != null && bean.getClass() != NullBean.class) {
+			for (String initMethodName : mbd.getAotInitMethodNames()) {
+				if (invokeInitializingBean && "afterPropertiesSet".equals(initMethodName)) {
+					invokeAfterPropertiesSet(beanName, (InitializingBean) bean);
+					invokeInitializingBean = false;
+				}
+				else {
+					invokeCustomInitMethodIfNecessary(beanName, bean, mbd, initMethodName, isInitializingBean);
+				}
 			}
-			((InitializingBean) bean).afterPropertiesSet();
+		}
+		if (invokeInitializingBean) {
+			invokeAfterPropertiesSet(beanName, (InitializingBean) bean);
 		}
 
 		if (mbd != null && bean.getClass() != NullBean.class) {
+			List<String> annotatedNames = mbd.getAotInitMethodNames();
 			String[] initMethodNames = mbd.getInitMethodNames();
+			if (!annotatedNames.isEmpty()) {
+				initMethodNames = RootBeanDefinition.mergeAotMethodNames(annotatedNames, initMethodNames);
+			}
 			if (initMethodNames != null) {
-				for (String initMethodName : initMethodNames) {
-					if (StringUtils.hasLength(initMethodName) &&
-							!(isInitializingBean && "afterPropertiesSet".equals(initMethodName)) &&
-							!mbd.hasAnyExternallyManagedInitMethod(initMethodName)) {
-						invokeCustomInitMethod(beanName, bean, mbd, initMethodName);
-					}
+				for (int index = annotatedNames.size(); index < initMethodNames.length; index++) {
+					invokeCustomInitMethodIfNecessary(beanName, bean, mbd, initMethodNames[index], isInitializingBean);
 				}
 			}
+		}
+	}
+
+	private void invokeAfterPropertiesSet(String beanName, InitializingBean bean) throws Exception {
+		if (logger.isTraceEnabled()) {
+			logger.trace("Invoking afterPropertiesSet() on bean with name '" + beanName + "'");
+		}
+		bean.afterPropertiesSet();
+	}
+
+	private void invokeCustomInitMethodIfNecessary(String beanName, Object bean, RootBeanDefinition mbd,
+			String initMethodName, boolean isInitializingBean) throws Throwable {
+
+		if (StringUtils.hasLength(initMethodName) &&
+				!(isInitializingBean && "afterPropertiesSet".equals(initMethodName)) &&
+				!mbd.hasAnyExternallyManagedInitMethod(initMethodName)) {
+			invokeCustomInitMethod(beanName, bean, mbd, initMethodName);
 		}
 	}
 
