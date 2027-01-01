@@ -17,6 +17,7 @@ import org.springframework.util.AutoPopulatingList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.InstanceOfAssertFactories.LIST;
 
 /**
  * @author Keith Donald
@@ -352,6 +353,28 @@ class BeanWrapperAutoGrowingTests {
 	}
 
 	@Test
+	void getPropertyValueAutoGrowNestedListElementNoDefaultConstructor() {
+		assertThatExceptionOfType(NullValueInNestedPathException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("nestedNoConstructorList[0][1]"))
+				.satisfies(ex -> assertThat(ex.getPropertyName()).isEqualTo("nestedNoConstructorList[0]"));
+		assertThat(bean.getNestedNoConstructorList()).singleElement().asInstanceOf(LIST).isEmpty();
+	}
+
+	@Test
+	void getPropertyValueAutoGrowNestedNestedListElementNoDefaultConstructor() {
+		assertThatExceptionOfType(NullValueInNestedPathException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("nestedNestedNoConstructorList[1][0][2]"))
+				.satisfies(ex -> assertThat(ex.getPropertyName()).isEqualTo("nestedNestedNoConstructorList[1][0]"));
+	}
+
+	@Test
+	void getPropertyValueAutoGrow2dArrayElementNoDefaultConstructor() {
+		assertThatExceptionOfType(NullValueInNestedPathException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("nestedNoConstructorArray[0][1]"))
+				.satisfies(ex -> assertThat(ex.getPropertyName()).isEqualTo("nestedNoConstructorArray[0]"));
+	}
+
+	@Test
 	void getPropertyValueAutoGrowRawList() {
 		assertThatExceptionOfType(InvalidPropertyException.class)
 				.isThrownBy(() -> wrapper.getPropertyValue("rawList[0]"))
@@ -410,6 +433,12 @@ class BeanWrapperAutoGrowingTests {
 		private List<List<List<Bean>>> nestedNestedList;
 
 		private List rawList;
+
+		private List<List<NestedNoDefaultConstructor>> nestedNoConstructorList;
+
+		private List<List<List<NestedNoDefaultConstructor>>> nestedNestedNoConstructorList;
+
+		private NestedNoDefaultConstructor[][] nestedNoConstructorArray;
 
 		private Map<String, Bean> map;
 
@@ -487,6 +516,32 @@ class BeanWrapperAutoGrowingTests {
 
 		public void setNestedNestedList(List<List<List<Bean>>> nestedNestedList) {
 			this.nestedNestedList = nestedNestedList;
+		}
+
+		public List<List<NestedNoDefaultConstructor>> getNestedNoConstructorList() {
+			return nestedNoConstructorList;
+		}
+
+		public void setNestedNoConstructorList(List<List<NestedNoDefaultConstructor>> nestedNoConstructorList) {
+			this.nestedNoConstructorList = nestedNoConstructorList;
+		}
+
+		public List<List<List<NestedNoDefaultConstructor>>> getNestedNestedNoConstructorList() {
+			return nestedNestedNoConstructorList;
+		}
+
+		public void setNestedNestedNoConstructorList(
+				List<List<List<NestedNoDefaultConstructor>>> nestedNestedNoConstructorList) {
+
+			this.nestedNestedNoConstructorList = nestedNestedNoConstructorList;
+		}
+
+		public NestedNoDefaultConstructor[][] getNestedNoConstructorArray() {
+			return nestedNoConstructorArray;
+		}
+
+		public void setNestedNoConstructorArray(NestedNoDefaultConstructor[][] nestedNoConstructorArray) {
+			this.nestedNoConstructorArray = nestedNoConstructorArray;
 		}
 
 		public NestedNoDefaultConstructor getNestedNoConstructor() {
