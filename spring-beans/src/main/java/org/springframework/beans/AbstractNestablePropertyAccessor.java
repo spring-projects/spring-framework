@@ -621,7 +621,6 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 										"property path '" + propertyName + "': returned null");
 					}
 				}
-				StringBuilder indexedPropertyName = new StringBuilder(tokens.actualName);
 				// apply indexes and map keys
 				for (int i = 0; i < tokens.keys.length; i++) {
 					String key = tokens.keys[i];
@@ -632,12 +631,12 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 					}
 					else if (value.getClass().isArray()) {
 						int index = Integer.parseInt(key);
-						value = growArrayIfNecessary(value, index, indexedPropertyName.toString());
+						value = growArrayIfNecessary(value, index, tokens, i);
 						value = Array.get(value, index);
 					}
 					else if (value instanceof List list) {
 						int index = Integer.parseInt(key);
-						growCollectionIfNecessary(list, index, indexedPropertyName.toString(), ph, i + 1);
+						growCollectionIfNecessary(list, index, tokens, i, ph, i + 1);
 						// Reject an out-of-bounds index unless auto-growing is enabled and the index
 						// is within the limit, in which case the List may create the element on demand.
 						if (index < 0 || (index >= list.size() &&
@@ -689,7 +688,6 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 										"' is neither an array nor a List/Set/Collection/Iterable nor a Map; " +
 										"returned value was [" + value + "]");
 					}
-					indexedPropertyName.append(PROPERTY_KEY_PREFIX).append(key).append(PROPERTY_KEY_SUFFIX);
 				}
 			}
 			return value;
@@ -753,12 +751,21 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 	protected abstract NotWritablePropertyException createNotWritablePropertyException(String propertyName);
 
 
-	private Object growArrayIfNecessary(Object array, int index, String name) {
+	/**
+	 * Grow the given array if necessary, so that it contains the given index.
+	 * @param array the array which the key at {@code keyIndex} applies to
+	 * @param index the index which that key denotes
+	 * @param tokens the tokens of the property which is being navigated
+	 * @param keyIndex the position of the key within the keys of the tokens
+	 * @return the array to use, which is a new array if it had to be grown
+	 */
+	private Object growArrayIfNecessary(Object array, int index, PropertyTokenHolder tokens, int keyIndex) {
 		if (!isAutoGrowNestedPaths()) {
 			return array;
 		}
 		int length = Array.getLength(array);
 		if (index >= length && index < this.autoGrowCollectionLimit) {
+			String name = indexedPropertyName(tokens, keyIndex);
 			Class<?> componentType = array.getClass().componentType();
 			Object newArray = Array.newInstance(componentType, index + 1);
 			System.arraycopy(array, 0, newArray, 0, length);
@@ -775,8 +782,17 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 		}
 	}
 
-	private void growCollectionIfNecessary(Collection<Object> collection, int index, String name,
-			PropertyHandler ph, int nestingLevel) {
+	/**
+	 * Grow the given collection if necessary, so that it contains the given index.
+	 * @param collection the collection which the key at {@code keyIndex} applies to
+	 * @param index the index which that key denotes
+	 * @param tokens the tokens of the property which is being navigated
+	 * @param keyIndex the position of the key within the keys of the tokens
+	 * @param ph the handler for the property which the tokens refer to
+	 * @param nestingLevel the nesting level of the collection within that property
+	 */
+	private void growCollectionIfNecessary(Collection<Object> collection, int index,
+			PropertyTokenHolder tokens, int keyIndex, PropertyHandler ph, int nestingLevel) {
 
 		if (!isAutoGrowNestedPaths()) {
 			return;
@@ -785,11 +801,30 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 		if (index >= size && index < this.autoGrowCollectionLimit) {
 			Class<?> elementType = ph.getResolvableType().getNested(nestingLevel).asCollection().resolveGeneric();
 			if (elementType != null) {
+				String name = indexedPropertyName(tokens, keyIndex);
 				for (int i = collection.size(); i < index + 1; i++) {
 					collection.add(newValue(elementType, null, name));
 				}
 			}
 		}
+	}
+
+	/**
+	 * Build the name of the array or collection which the key at the given
+	 * position applies to: the actual name of the property, followed by the
+	 * keys before that position.
+	 * <p>Only needed if the array or collection has to be grown, and therefore
+	 * not built while navigating the keys of a property.
+	 */
+	private static String indexedPropertyName(PropertyTokenHolder tokens, int keyIndex) {
+		String[] keys = tokens.keys;
+		StringBuilder name = new StringBuilder(tokens.actualName);
+		if (keys != null) {
+			for (int i = 0; i < keyIndex; i++) {
+				name.append(PROPERTY_KEY_PREFIX).append(keys[i]).append(PROPERTY_KEY_SUFFIX);
+			}
+		}
+		return name.toString();
 	}
 
 	/**
