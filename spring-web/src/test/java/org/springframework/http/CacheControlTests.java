@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 
@@ -112,6 +113,15 @@ class CacheControlTests {
 	void staleWhileRevalidate_duration() {
 		CacheControl cc = CacheControl.maxAge(Duration.ofHours(1)).staleWhileRevalidate(2, TimeUnit.HOURS);
 		assertThat(cc.getHeaderValue()).isEqualTo("max-age=3600, stale-while-revalidate=7200");
+	}
+
+	@Test
+	void negativeDurationsRejected() {
+		assertThatIllegalArgumentException().isThrownBy(() -> CacheControl.maxAge(Duration.ofSeconds(-5)));
+		assertThatIllegalArgumentException().isThrownBy(() -> CacheControl.maxAge(-5, TimeUnit.SECONDS));
+		assertThatIllegalArgumentException().isThrownBy(() -> CacheControl.empty().sMaxAge(Duration.ofSeconds(-1)));
+		assertThatIllegalArgumentException().isThrownBy(() -> CacheControl.empty().staleWhileRevalidate(Duration.ofSeconds(-1)));
+		assertThatIllegalArgumentException().isThrownBy(() -> CacheControl.empty().staleIfError(Duration.ofSeconds(-1)));
 	}
 
 	@Test
