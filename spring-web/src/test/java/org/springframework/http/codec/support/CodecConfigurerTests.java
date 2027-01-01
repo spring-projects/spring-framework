@@ -59,6 +59,8 @@ import org.springframework.http.codec.smile.JacksonSmileDecoder;
 import org.springframework.http.codec.smile.JacksonSmileEncoder;
 import org.springframework.http.codec.xml.JacksonXmlDecoder;
 import org.springframework.http.codec.xml.JacksonXmlEncoder;
+import org.springframework.http.codec.yaml.JacksonYamlDecoder;
+import org.springframework.http.codec.yaml.JacksonYamlEncoder;
 import org.springframework.util.MimeTypeUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,7 +83,7 @@ class CodecConfigurerTests {
 	@Test
 	void defaultReaders() {
 		List<HttpMessageReader<?>> readers = this.configurer.getReaders();
-		assertThat(readers).hasSize(19);
+		assertThat(readers).hasSize(20);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(ByteArrayDecoder.class);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(ByteBufferDecoder.class);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(DataBufferDecoder.class);
@@ -99,6 +101,7 @@ class CodecConfigurerTests {
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(KotlinSerializationCborDecoder.class);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(JacksonCborDecoder.class);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(JacksonXmlDecoder.class);
+		assertThat(getNextDecoder(readers).getClass()).isEqualTo(JacksonYamlDecoder.class);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(KotlinSerializationProtobufDecoder.class);
 		assertStringDecoder(getNextDecoder(readers), false);
 	}
@@ -106,7 +109,7 @@ class CodecConfigurerTests {
 	@Test
 	void defaultWriters() {
 		List<HttpMessageWriter<?>> writers = this.configurer.getWriters();
-		assertThat(writers).hasSize(18);
+		assertThat(writers).hasSize(19);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(ByteArrayEncoder.class);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(ByteBufferEncoder.class);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(DataBufferEncoder.class);
@@ -123,6 +126,7 @@ class CodecConfigurerTests {
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(KotlinSerializationCborEncoder.class);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(JacksonCborEncoder.class);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(JacksonXmlEncoder.class);
+		assertThat(getNextEncoder(writers).getClass()).isEqualTo(JacksonYamlEncoder.class);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(KotlinSerializationProtobufEncoder.class);
 		assertStringEncoder(getNextEncoder(writers), false);
 	}
@@ -149,7 +153,7 @@ class CodecConfigurerTests {
 
 		List<HttpMessageReader<?>> readers = this.configurer.getReaders();
 
-		assertThat(readers).hasSize(23);
+		assertThat(readers).hasSize(24);
 		assertThat(getNextDecoder(readers)).isSameAs(customDecoder1);
 		assertThat(readers.get(this.index.getAndIncrement())).isSameAs(customReader1);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(ByteArrayDecoder.class);
@@ -171,6 +175,7 @@ class CodecConfigurerTests {
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(KotlinSerializationCborDecoder.class);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(JacksonCborDecoder.class);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(JacksonXmlDecoder.class);
+		assertThat(getNextDecoder(readers).getClass()).isEqualTo(JacksonYamlDecoder.class);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(KotlinSerializationProtobufDecoder.class);
 		assertThat(getNextDecoder(readers).getClass()).isEqualTo(StringDecoder.class);
 	}
@@ -197,7 +202,7 @@ class CodecConfigurerTests {
 
 		List<HttpMessageWriter<?>> writers = this.configurer.getWriters();
 
-		assertThat(writers).hasSize(22);
+		assertThat(writers).hasSize(23);
 		assertThat(getNextEncoder(writers)).isSameAs(customEncoder1);
 		assertThat(writers.get(this.index.getAndIncrement())).isSameAs(customWriter1);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(ByteArrayEncoder.class);
@@ -218,6 +223,7 @@ class CodecConfigurerTests {
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(KotlinSerializationCborEncoder.class);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(JacksonCborEncoder.class);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(JacksonXmlEncoder.class);
+		assertThat(getNextEncoder(writers).getClass()).isEqualTo(JacksonYamlEncoder.class);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(KotlinSerializationProtobufEncoder.class);
 		assertThat(getNextEncoder(writers).getClass()).isEqualTo(CharSequenceEncoder.class);
 	}
@@ -294,6 +300,8 @@ class CodecConfigurerTests {
 		ProtobufEncoder protobufEncoder = new ProtobufEncoder();
 		JacksonXmlEncoder jacksonXmlEncoder = new JacksonXmlEncoder();
 		JacksonXmlDecoder jacksonXmlDecoder = new JacksonXmlDecoder();
+		JacksonYamlEncoder jacksonYamlEncoder = new JacksonYamlEncoder();
+		JacksonYamlDecoder jacksonYamlDecoder = new JacksonYamlDecoder();
 
 		this.configurer.defaultCodecs().jacksonJsonDecoder(jacksonDecoder);
 		this.configurer.defaultCodecs().jacksonJsonEncoder(jacksonEncoder);
@@ -303,15 +311,19 @@ class CodecConfigurerTests {
 		this.configurer.defaultCodecs().protobufEncoder(protobufEncoder);
 		this.configurer.defaultCodecs().jacksonXmlDecoder(jacksonXmlDecoder);
 		this.configurer.defaultCodecs().jacksonXmlEncoder(jacksonXmlEncoder);
+		this.configurer.defaultCodecs().jacksonYamlDecoder(jacksonYamlDecoder);
+		this.configurer.defaultCodecs().jacksonYamlEncoder(jacksonYamlEncoder);
 
 		assertDecoderInstance(jacksonDecoder);
 		assertDecoderInstance(smileDecoder);
 		assertDecoderInstance(protobufDecoder);
 		assertDecoderInstance(jacksonXmlDecoder);
+		assertDecoderInstance(jacksonYamlDecoder);
 		assertEncoderInstance(jacksonEncoder);
 		assertEncoderInstance(smileEncoder);
 		assertEncoderInstance(protobufEncoder);
 		assertEncoderInstance(jacksonXmlEncoder);
+		assertEncoderInstance(jacksonYamlEncoder);
 	}
 
 	@Test
@@ -360,6 +372,8 @@ class CodecConfigurerTests {
 		JacksonJsonEncoder jacksonEncoder = new JacksonJsonEncoder();
 		JacksonXmlDecoder jacksonXmlDecoder = new JacksonXmlDecoder();
 		JacksonXmlEncoder jacksonXmlEncoder = new JacksonXmlEncoder();
+		JacksonYamlDecoder jacksonYamlDecoder = new JacksonYamlDecoder();
+		JacksonYamlEncoder jacksonYamlEncoder = new JacksonYamlEncoder();
 		ProtobufDecoder protoDecoder = new ProtobufDecoder();
 		ProtobufEncoder protoEncoder = new ProtobufEncoder();
 
@@ -367,6 +381,8 @@ class CodecConfigurerTests {
 		clone.defaultCodecs().jacksonJsonEncoder(jacksonEncoder);
 		clone.defaultCodecs().jacksonXmlDecoder(jacksonXmlDecoder);
 		clone.defaultCodecs().jacksonXmlEncoder(jacksonXmlEncoder);
+		clone.defaultCodecs().jacksonYamlDecoder(jacksonYamlDecoder);
+		clone.defaultCodecs().jacksonYamlEncoder(jacksonYamlEncoder);
 		clone.defaultCodecs().protobufDecoder(protoDecoder);
 		clone.defaultCodecs().protobufEncoder(protoEncoder);
 
@@ -382,8 +398,8 @@ class CodecConfigurerTests {
 				.map(reader -> ((EncoderHttpMessageWriter<?>) reader).getEncoder())
 				.collect(Collectors.toList());
 
-		assertThat(decoders).contains(jacksonDecoder, jacksonXmlDecoder, protoDecoder);
-		assertThat(encoders).contains(jacksonEncoder, jacksonXmlEncoder, protoEncoder);
+		assertThat(decoders).contains(jacksonDecoder, jacksonXmlDecoder, jacksonYamlDecoder, protoDecoder);
+		assertThat(encoders).contains(jacksonEncoder, jacksonXmlEncoder, jacksonYamlEncoder, protoEncoder);
 
 		// Original does not have the customizations
 
@@ -397,8 +413,8 @@ class CodecConfigurerTests {
 				.map(reader -> ((EncoderHttpMessageWriter<?>) reader).getEncoder())
 				.collect(Collectors.toList());
 
-		assertThat(decoders).doesNotContain(jacksonDecoder, jacksonXmlDecoder, protoDecoder);
-		assertThat(encoders).doesNotContain(jacksonEncoder, jacksonXmlEncoder, protoEncoder);
+		assertThat(decoders).doesNotContain(jacksonDecoder, jacksonXmlDecoder, jacksonYamlDecoder, protoDecoder);
+		assertThat(encoders).doesNotContain(jacksonEncoder, jacksonXmlEncoder, jacksonYamlEncoder, protoEncoder);
 	}
 
 	private Decoder<?> getNextDecoder(List<HttpMessageReader<?>> readers) {
