@@ -7,6 +7,7 @@ package org.springframework.test.context.bean.override.mockito;
 
 import org.junit.jupiter.api.Test;
 
+import org.springframework.core.test.tools.CompileWithForkedClassLoader;
 import org.springframework.test.context.TestContext;
 
 import static org.mockito.Mockito.mock;
@@ -44,6 +45,18 @@ class MockitoResetTestExecutionListenerTests {
 		new MockitoResetTestExecutionListener().afterTestMethod(testContext);
 
 		verify(testContext).hasApplicationContext();
+		verify(testContext, never()).getApplicationContext();
+	}
+
+	@Test
+	@CompileWithForkedClassLoader  // other tests in this JVM may have applied a MockReset
+	void isNoOpWhenMockResetHasNotBeenApplied() {
+		when(testContext.hasApplicationContext()).thenReturn(true);
+
+		MockitoResetTestExecutionListener listener = new MockitoResetTestExecutionListener();
+		listener.beforeTestMethod(testContext);
+		listener.afterTestMethod(testContext);
+
 		verify(testContext, never()).getApplicationContext();
 	}
 
