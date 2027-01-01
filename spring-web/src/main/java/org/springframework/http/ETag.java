@@ -34,7 +34,7 @@ public record ETag(String tag, boolean weak) {
 	 * Whether this a wildcard tag matching to any entity tag value.
 	 */
 	public boolean isWildcard() {
-		return (this == WILDCARD);
+		return ("*".equals(this.tag) && !this.weak);
 	}
 
 	/**
@@ -97,7 +97,10 @@ public record ETag(String tag, boolean weak) {
 		if (weak) {
 			rawValue = rawValue.substring(2);
 		}
-		if (rawValue.length() > 2 && rawValue.startsWith("\"") && rawValue.endsWith("\"")) {
+		if ("*".equals(rawValue)) {
+			return WILDCARD;
+		}
+		if (rawValue.length() >= 2 && rawValue.startsWith("\"") && rawValue.endsWith("\"")) {
 			rawValue = rawValue.substring(1, rawValue.length() - 1);
 		}
 		return new ETag(rawValue, weak);
