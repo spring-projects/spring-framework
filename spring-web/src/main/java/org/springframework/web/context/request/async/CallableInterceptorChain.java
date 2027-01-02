@@ -32,6 +32,8 @@ class CallableInterceptorChain {
 
 	private volatile @Nullable Future<?> taskFuture;
 
+	private volatile boolean taskCancelled;
+
 
 	public CallableInterceptorChain(List<CallableProcessingInterceptor> interceptors) {
 		this.interceptors = interceptors;
@@ -96,7 +98,12 @@ class CallableInterceptorChain {
 		return CallableProcessingInterceptor.RESULT_NONE;
 	}
 
+	public boolean isTaskCancelled() {
+		return this.taskCancelled;
+	}
+
 	private void cancelTask() {
+		this.taskCancelled = true;
 		Future<?> future = this.taskFuture;
 		if (future != null) {
 			try {

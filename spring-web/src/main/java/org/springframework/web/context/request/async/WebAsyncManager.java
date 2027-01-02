@@ -359,7 +359,9 @@ public final class WebAsyncManager {
 				finally {
 					result = interceptorChain.applyPostProcess(this.asyncWebRequest, callable, result);
 				}
-				setConcurrentResultAndDispatch(result);
+				if (!interceptorChain.isTaskCancelled()) {
+					setConcurrentResultAndDispatch(result);
+				}
 			});
 			interceptorChain.setTaskFuture(future);
 		}
