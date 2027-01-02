@@ -18,6 +18,7 @@ import java.util.function.Predicate;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
+import reactor.core.Exceptions;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -539,7 +540,13 @@ public abstract class AbstractReactiveTransactionManager
 				if (status.isDebug()) {
 					logger.debug("Initiating transaction rollback");
 				}
-				this.transactionExecutionListeners.forEach(listener -> listener.beforeRollback(status));
+				try {
+					this.transactionExecutionListeners.forEach(listener -> listener.beforeRollback(status));
+				}
+				catch (Throwable ex) {
+					Exceptions.throwIfFatal(ex);
+					return doRollback(synchronizationManager, status).then(Mono.error(ex));
+				}
 				return doRollback(synchronizationManager, status);
 			}
 			else {
