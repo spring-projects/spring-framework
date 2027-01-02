@@ -1181,6 +1181,48 @@ class RestClientIntegrationTests {
 	}
 
 	@ParameterizedRestClientTest
+	void requestCookieHeaderKeptWithDefaultCookie(ClientHttpRequestFactory requestFactory) throws IOException {
+		startServer(requestFactory);
+
+		prepareResponse(builder ->
+				builder.setHeader("Content-Type", "text/plain").body("Hello Spring!"));
+
+		RestClient client = this.restClient.mutate()
+				.defaultCookie("session", "s1")
+				.build();
+
+		client.get()
+				.uri("/greeting")
+				.headers(headers -> headers.add(HttpHeaders.COOKIE, "token=abc; lang=en"))
+				.retrieve()
+				.body(String.class);
+
+		expectRequest(request -> assertThat(request.getHeaders().get(HttpHeaders.COOKIE))
+				.isEqualTo("token=abc; lang=en; session=s1"));
+	}
+
+	@ParameterizedRestClientTest
+	void requestCookieHeaderKeepsSameName(ClientHttpRequestFactory requestFactory) throws IOException {
+		startServer(requestFactory);
+
+		prepareResponse(builder ->
+				builder.setHeader("Content-Type", "text/plain").body("Hello Spring!"));
+
+		RestClient client = this.restClient.mutate()
+				.defaultCookie("session", "s1")
+				.build();
+
+		client.get()
+				.uri("/greeting")
+				.header(HttpHeaders.COOKIE, "session=from-browser")
+				.retrieve()
+				.body(String.class);
+
+		expectRequest(request -> assertThat(request.getHeaders().get(HttpHeaders.COOKIE))
+				.isEqualTo("session=from-browser"));
+	}
+
+	@ParameterizedRestClientTest
 	void cookiesCanRemoveCookie(ClientHttpRequestFactory requestFactory) throws IOException {
 		startServer(requestFactory);
 
