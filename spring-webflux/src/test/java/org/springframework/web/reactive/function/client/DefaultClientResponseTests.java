@@ -5,6 +5,7 @@
 
 package org.springframework.web.reactive.function.client;
 
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.codec.ByteArrayDecoder;
@@ -44,6 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.web.reactive.function.BodyExtractors.toMono;
 
 /**
@@ -353,6 +357,47 @@ class DefaultClientResponseTests {
 
 		WebClientResponseException ex = defaultClientResponse.createException().block();
 		assertThat(ex.getResponseBodyAs(Map.class)).isNull();
+	}
+
+	@Test
+	void createExceptionAndDecodeContentWithCharset() {
+		byte[] bytes = "caf\u00e9".getBytes(StandardCharsets.ISO_8859_1);
+		DataBuffer buffer = DefaultDataBufferFactory.sharedInstance.wrap(bytes);
+
+		httpHeaders.setContentType(new MediaType("text", "plain", StandardCharsets.ISO_8859_1));
+		when(mockResponse.getStatusCode()).thenReturn(HttpStatus.NOT_FOUND);
+		when(mockResponse.getBody()).thenReturn(Flux.just(buffer));
+
+		when(mockExchangeStrategies.messageReaders()).thenReturn(List.of(
+				new DecoderHttpMessageReader<>(new ByteArrayDecoder()),
+				new DecoderHttpMessageReader<>(StringDecoder.textPlainOnly())));
+
+		WebClientResponseException ex = defaultClientResponse.createException().block();
+		assertThat(ex.getResponseBodyAs(String.class)).isEqualTo("caf\u00e9");
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void createExceptionAndDecodeContentWithRegisteredMapper() {
+		byte[] bytes = "{\"amount\":1.5}".getBytes(StandardCharsets.UTF_8);
+		DataBuffer buffer = DefaultDataBufferFactory.sharedInstance.wrap(bytes);
+
+		httpHeaders.setContentType(MediaType.APPLICATION_JSON);
+		when(mockResponse.getStatusCode()).thenReturn(HttpStatus.NOT_FOUND);
+		when(mockResponse.getBody()).thenReturn(Flux.just(buffer));
+
+		JsonMapper mapper = JsonMapper.builder()
+				.enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+				.build();
+		JacksonJsonDecoder decoder = new JacksonJsonDecoder();
+		decoder.registerMappersForType(Map.class, map -> map.put(MediaType.APPLICATION_JSON, mapper));
+
+		when(mockExchangeStrategies.messageReaders()).thenReturn(List.of(
+				new DecoderHttpMessageReader<>(new ByteArrayDecoder()),
+				new DecoderHttpMessageReader<>(decoder)));
+
+		WebClientResponseException ex = defaultClientResponse.createException().block();
+		assertThat(ex.getResponseBodyAs(Map.class)).containsExactly(entry("amount", new BigDecimal("1.5")));
 	}
 
 	@Test

@@ -237,7 +237,7 @@ class DefaultClientResponse implements ClientResponse {
 			}
 			Assert.state(decoder != null, "No suitable decoder");
 			DataBuffer buffer = DefaultDataBufferFactory.sharedInstance.wrap(body);
-			return decoder.decode(buffer, targetType, null, Collections.emptyMap());
+			return decoder.decode(buffer, targetType, contentType, Collections.emptyMap());
 		};
 	}
 
