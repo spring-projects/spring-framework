@@ -263,6 +263,18 @@ class UriComponentsBuilderTests {
 				UriComponentsBuilder.fromUriString("https://[1abc:2abc:3abc::5ABC:6abc]resource", parserType));
 	}
 
+	@ParameterizedTest
+	@EnumSource
+	void fromUriStringIPv6HostWithQueryOrFragment(ParserType parserType) {
+		UriComponents result = UriComponentsBuilder.fromUriString("http://[::1]?q=1", parserType).build();
+		assertThat(result.getHost()).isEqualTo("[::1]");
+		assertThat(result.getQuery()).isEqualTo("q=1");
+
+		result = UriComponentsBuilder.fromUriString("http://[::1]#frag", parserType).build();
+		assertThat(result.getHost()).isEqualTo("[::1]");
+		assertThat(result.getFragment()).isEqualTo("frag");
+	}
+
 	@ParameterizedTest // gh-37743
 	@EnumSource
 	void fromUriStringWithColonsInUserInfo(ParserType parserType) {

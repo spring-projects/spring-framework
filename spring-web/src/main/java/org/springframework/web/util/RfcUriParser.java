@@ -200,6 +200,9 @@ abstract class RfcUriParser {
 							else if (next == '/') {
 								parser.advanceTo(PATH, i);
 							}
+							else if (next == '?' || next == '#') {
+								parser.advanceTo((next == '?' ? QUERY : FRAGMENT), i + 1);
+							}
 							else {
 								fail(parser, "Bad authority");
 							}
