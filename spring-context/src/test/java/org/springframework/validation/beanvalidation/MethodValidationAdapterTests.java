@@ -130,6 +130,18 @@ class MethodValidationAdapterTests {
 	}
 
 	@Test
+	void validateArgumentsFieldValues() {
+		MyService target = new MyService();
+		Method method = getMethod(target, "addStudent");
+
+		testArgs(target, method, new Object[] {faustino1234, new Person("Joe", List.of()), 1}, ex -> {
+			ParameterErrors errors = ex.getBeanResults().get(0);
+			assertThat(errors.getFieldValue("name")).isEqualTo("Faustino1234");
+			assertThat(errors.getFieldValue("hobbies")).isEqualTo(List.of("Working on Spring"));
+		});
+	}
+
+	@Test
 	void validateReturnValue() {
 		MyService target = new MyService();
 

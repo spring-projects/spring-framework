@@ -185,7 +185,7 @@ public class ParameterErrors extends ParameterValidationResult implements Errors
 
 	@Override
 	public @Nullable Object getFieldValue(String field) {
-		return this.errors.getFieldError(field);
+		return this.errors.getFieldValue(field);
 	}
 
 	@Override
