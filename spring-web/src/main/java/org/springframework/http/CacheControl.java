@@ -122,6 +122,7 @@ public class CacheControl {
 	 */
 	public static CacheControl maxAge(Duration maxAge) {
 		CacheControl cc = new CacheControl();
+		Assert.isTrue(!maxAge.isNegative(), "'maxAge' must not be negative");
 		cc.maxAge = maxAge;
 		return cc;
 	}
@@ -270,6 +271,7 @@ public class CacheControl {
 	 * @see <a href="https://tools.ietf.org/html/rfc7234#section-5.2.2.9">rfc7234 section 5.2.2.9</a>
 	 */
 	public CacheControl sMaxAge(Duration sMaxAge) {
+		Assert.isTrue(!sMaxAge.isNegative(), "'sMaxAge' must not be negative");
 		this.sMaxAge = sMaxAge;
 		return this;
 	}
@@ -304,6 +306,8 @@ public class CacheControl {
 	 * @see <a href="https://tools.ietf.org/html/rfc5861#section-3">rfc5861 section 3</a>
 	 */
 	public CacheControl staleWhileRevalidate(Duration staleWhileRevalidate) {
+		Assert.isTrue(!staleWhileRevalidate.isNegative(),
+				"'staleWhileRevalidate' must not be negative");
 		this.staleWhileRevalidate = staleWhileRevalidate;
 		return this;
 	}
@@ -332,6 +336,7 @@ public class CacheControl {
 	 * @see <a href="https://tools.ietf.org/html/rfc5861#section-4">rfc5861 section 4</a>
 	 */
 	public CacheControl staleIfError(Duration staleIfError) {
+		Assert.isTrue(!staleIfError.isNegative(), "'staleIfError' must not be negative");
 		this.staleIfError = staleIfError;
 		return this;
 	}
