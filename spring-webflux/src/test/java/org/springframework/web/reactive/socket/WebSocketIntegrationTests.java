@@ -143,6 +143,47 @@ class WebSocketIntegrationTests extends AbstractReactiveWebSocketIntegrationTest
 		assertThat(headerRef.get()).isEqualTo("my-header:my-value");
 	}
 
+	@ParameterizedWebSocketTest // gh-37988
+	void customHeaderUnchanged(WebSocketClient client, HttpServer server, Class<?> serverConfigClass) throws Exception {
+		startServer(client, server, serverConfigClass);
+
+		String value = "\"a b\",c d";
+		HttpHeaders headers = new HttpHeaders();
+		headers.add("my-header", value);
+		AtomicReference<Object> headerRef = new AtomicReference<>();
+
+		this.client.execute(getUrl("/custom-header"), headers,
+				session -> session.receive()
+						.map(WebSocketMessage::getPayloadAsText)
+						.doOnNext(headerRef::set)
+						.doOnError(headerRef::set)
+						.then())
+				.block(TIMEOUT);
+
+		assertThat(headerRef.get()).isEqualTo("my-header:" + value);
+	}
+
+	@ParameterizedWebSocketTest
+	void customHeaderWithEmpty(WebSocketClient client, HttpServer server, Class<?> serverConfigClass) throws Exception {
+		startServer(client, server, serverConfigClass);
+
+		HttpHeaders headers = new HttpHeaders();
+		headers.add("my-header", "my-value");
+		headers.add("my-header", "");
+		AtomicReference<Object> headerRef = new AtomicReference<>();
+
+		this.client.execute(getUrl("/custom-header"), headers,
+				session -> session.receive()
+						.map(WebSocketMessage::getPayloadAsText)
+						.doOnNext(headerRef::set)
+						.doOnError(headerRef::set)
+						.then())
+				.block(TIMEOUT);
+
+		// some clients send the empty value too
+		assertThat(headerRef.get()).asString().startsWith("my-header:my-value");
+	}
+
 	@ParameterizedWebSocketTest
 	void sessionClosing(WebSocketClient client, HttpServer server, Class<?> serverConfigClass) throws Exception {
 		startServer(client, server, serverConfigClass);

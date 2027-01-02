@@ -23,6 +23,7 @@ import reactor.core.publisher.Sinks;
 import org.springframework.context.Lifecycle;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.util.StringUtils;
 import org.springframework.web.reactive.socket.HandshakeInfo;
 import org.springframework.web.reactive.socket.WebSocketHandler;
 import org.springframework.web.reactive.socket.adapter.JettyWebSocketHandlerAdapter;
@@ -81,7 +82,9 @@ public class JettyWebSocketClient implements WebSocketClient, Lifecycle {
 		ClientUpgradeRequest upgradeRequest = new ClientUpgradeRequest(url);
 		upgradeRequest.setSubProtocols(handler.getSubProtocols());
 		if (headers != null) {
-			headers.headerNames().forEach(header -> upgradeRequest.setHeader(header, headers.getValuesAsList(header)));
+			// Jetty rejects blank elements in a list of values
+			headers.forEach((name, values) ->
+					upgradeRequest.setHeader(name, values.stream().filter(StringUtils::hasText).toList()));
 		}
 
 		final AtomicReference<HandshakeInfo> handshakeInfo = new AtomicReference<>();
