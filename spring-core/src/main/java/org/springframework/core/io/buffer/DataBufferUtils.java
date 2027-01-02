@@ -658,6 +658,14 @@ public abstract class DataBufferUtils extends DataBuffers {
 
 		private final AtomicReference<State> state = new AtomicReference<>(State.IDLE);
 
+		/**
+		 * Whether to use heap buffers because the channel rejected a direct buffer.
+		 * <p>JDK 25 does so on Windows for buffers backed by a shared {@code Arena},
+		 * as allocated by Netty 4.2, see
+		 * <a href="https://bugs.openjdk.org/browse/JDK-8357847">JDK-8357847</a>.
+		 */
+		private volatile boolean useHeapBuffer;
+
 		public ReadCompletionHandler(AsynchronousFileChannel channel,
 				FluxSink<DataBuffer> sink, long position, DataBufferFactory dataBufferFactory, int bufferSize) {
 
@@ -699,13 +707,25 @@ public abstract class DataBufferUtils extends DataBuffers {
 			DataBuffer dataBuffer = this.dataBufferFactory.allocateBuffer(this.bufferSize);
 			DataBuffer.ByteBufferIterator iterator = dataBuffer.writableByteBuffers();
 			Assert.state(iterator.hasNext(), "No ByteBuffer available");
-			ByteBuffer byteBuffer = iterator.next();
-			Attachment attachment = new Attachment(dataBuffer, iterator);
+			read(iterator.next(), dataBuffer, iterator);
+		}
+
+		private void read(ByteBuffer byteBuffer, DataBuffer dataBuffer, DataBuffer.ByteBufferIterator iterator) {
+			ByteBuffer heapBuffer = (this.useHeapBuffer && byteBuffer.isDirect() ?
+					ByteBuffer.allocate(byteBuffer.remaining()) : null);
+			Attachment attachment = new Attachment(dataBuffer, iterator, heapBuffer);
 			try {
-				this.channel.read(byteBuffer, this.position.get(), attachment, this);
+				this.channel.read((heapBuffer != null ? heapBuffer : byteBuffer),
+						this.position.get(), attachment, this);
 			}
 			catch (Throwable ex) {
 				Exceptions.throwIfFatal(ex);
+				if (ex instanceof UnsupportedOperationException && heapBuffer == null && byteBuffer.isDirect()) {
+					// Rejected before the read was started, try again with a heap buffer
+					this.useHeapBuffer = true;
+					read(byteBuffer, dataBuffer, iterator);
+					return;
+				}
 				// If the exception escapes, route it to the failure handler
 				failed(ex, attachment);
 			}
@@ -735,7 +755,13 @@ public abstract class DataBufferUtils extends DataBuffers {
 			}
 
 			this.position.addAndGet(read);
-			dataBuffer.writePosition(read);
+			ByteBuffer heapBuffer = attachment.heapBuffer();
+			if (heapBuffer != null) {
+				dataBuffer.write(heapBuffer.flip());
+			}
+			else {
+				dataBuffer.writePosition(read);
+			}
 			this.sink.next(dataBuffer);
 
 			// Stay in READING mode if there is demand
@@ -768,11 +794,13 @@ public abstract class DataBufferUtils extends DataBuffers {
 			IDLE, READING, DISPOSED
 		}
 
-		private record Attachment(
-				DataBuffer dataBuffer, DataBuffer.ByteBufferIterator iterator, AtomicBoolean handled) {
+		private record Attachment(DataBuffer dataBuffer, DataBuffer.ByteBufferIterator iterator,
+				@Nullable ByteBuffer heapBuffer, AtomicBoolean handled) {
 
-			Attachment(DataBuffer dataBuffer, DataBuffer.ByteBufferIterator iterator) {
-				this(dataBuffer, iterator, new AtomicBoolean());
+			Attachment(DataBuffer dataBuffer, DataBuffer.ByteBufferIterator iterator,
+					@Nullable ByteBuffer heapBuffer) {
+
+				this(dataBuffer, iterator, heapBuffer, new AtomicBoolean());
 			}
 
 			/**
@@ -857,6 +885,14 @@ public abstract class DataBufferUtils extends DataBuffers {
 
 		private final AtomicLong position;
 
+		/**
+		 * Whether to use heap buffers because the channel rejected a direct buffer.
+		 * <p>JDK 25 does so on Windows for buffers backed by a shared {@code Arena},
+		 * as allocated by Netty 4.2, see
+		 * <a href="https://bugs.openjdk.org/browse/JDK-8357847">JDK-8357847</a>.
+		 */
+		private volatile boolean useHeapBuffer;
+
 		public WriteCompletionHandler(
 				FluxSink<DataBuffer> sink, AsynchronousFileChannel channel, long position) {
 
@@ -939,11 +975,21 @@ public abstract class DataBufferUtils extends DataBuffers {
 		}
 
 		private void write(ByteBuffer byteBuffer, long pos, Attachment attachment) {
+			if (this.useHeapBuffer && byteBuffer.isDirect()) {
+				byteBuffer = ByteBuffer.allocate(byteBuffer.remaining()).put(byteBuffer).flip();
+				attachment = new Attachment(byteBuffer, attachment.dataBuffer(), attachment.iterator());
+			}
 			try {
 				this.channel.write(byteBuffer, pos, attachment, this);
 			}
 			catch (Throwable ex) {
 				Exceptions.throwIfFatal(ex);
+				if (ex instanceof UnsupportedOperationException && byteBuffer.isDirect()) {
+					// Rejected before the write was started, try again with a heap buffer
+					this.useHeapBuffer = true;
+					write(byteBuffer, pos, attachment);
+					return;
+				}
 				// If the exception escapes, route it to the failure handler
 				failed(ex, attachment);
 			}
