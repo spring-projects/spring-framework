@@ -93,7 +93,36 @@ class CaffeineCacheTests extends AbstractValueAdaptingCacheTests<CaffeineCache> 
 				.buildAsync(key -> value), true);
 		CompletableFuture<?> cacheValue = loadingCache.retrieve(new Object());
 		assertThat(cacheValue).isNotNull();
+		assertThat(cacheValue.join()).isInstanceOfSatisfying(ValueWrapper.class,
+				wrapper -> assertThat(wrapper.get()).isSameAs(value));
+	}
+
+	@Test
+	void loadingCacheGetAsyncWithoutNullValues() {
+		Object value = new Object();
+		CaffeineCache loadingCache = new CaffeineCache(CACHE_NAME_NO_NULL, Caffeine.newBuilder()
+				.buildAsync(key -> value), false);
+		CompletableFuture<?> cacheValue = loadingCache.retrieve(new Object());
+		assertThat(cacheValue).isNotNull();
 		assertThat(cacheValue.join()).isSameAs(value);
+	}
+
+	@Test
+	void loadingCacheGetAsyncWithCachedNullValue() {
+		Object key = new Object();
+		CaffeineCache loadingCache = new CaffeineCache(CACHE_NAME, Caffeine.newBuilder()
+				.buildAsync(k -> null), true);
+
+		// Not cached and not provided by the loader: late-determined cache miss
+		CompletableFuture<?> cacheValue = loadingCache.retrieve(key);
+		assertThat(cacheValue).isNotNull();
+		assertThat(cacheValue.join()).isNull();
+
+		loadingCache.put(key, null);
+		cacheValue = loadingCache.retrieve(key);
+		assertThat(cacheValue).isNotNull();
+		assertThat(cacheValue.join()).isInstanceOfSatisfying(ValueWrapper.class,
+				wrapper -> assertThat(wrapper.get()).isNull());
 	}
 
 	@Test

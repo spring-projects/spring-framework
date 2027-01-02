@@ -325,7 +325,8 @@ class CaffeineCacheManagerTests {
 		Cache cache1 = cm.getCache("c1");
 		CompletableFuture<?> value = cache1.retrieve("ping");
 		assertThat(value).isNotNull();
-		assertThat(value.join()).isEqualTo("pong");
+		assertThat(value.join()).isInstanceOfSatisfying(Cache.ValueWrapper.class,
+				wrapper -> assertThat(wrapper.get()).isEqualTo("pong"));
 
 		assertThatIllegalArgumentException().isThrownBy(() -> assertThat(cache1.retrieve("foo").join()))
 				.withMessageContaining("I only know ping");

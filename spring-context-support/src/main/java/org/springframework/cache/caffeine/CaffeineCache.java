@@ -135,10 +135,8 @@ public class CaffeineCache extends AbstractValueAdaptingCache {
 	@Override
 	public @Nullable CompletableFuture<?> retrieve(Object key) {
 		AsyncCache<Object, Object> asyncCache = getAsyncCache();
-		if (asyncCache instanceof AsyncLoadingCache<Object, Object> loadingCache) {
-			return loadingCache.get(key);
-		}
-		CompletableFuture<?> result = asyncCache.getIfPresent(key);
+		CompletableFuture<?> result = (asyncCache instanceof AsyncLoadingCache<Object, Object> loadingCache ?
+				loadingCache.get(key) : asyncCache.getIfPresent(key));
 		if (result != null && isAllowNullValues()) {
 			result = result.thenApply(this::toValueWrapper);
 		}
