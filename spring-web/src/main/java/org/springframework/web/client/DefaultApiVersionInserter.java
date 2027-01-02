@@ -69,6 +69,10 @@ final class DefaultApiVersionInserter implements ApiVersionInserter {
 			pathSegments.add(this.pathSegmentIndex, formattedVersion);
 			builder.replacePath(null);
 			pathSegments.forEach(builder::pathSegment);
+			String path = uri.getRawPath();
+			if (path != null && path.endsWith("/")) {
+				builder.path("/");
+			}
 		}
 		return builder.build(true).toUri();
 	}
