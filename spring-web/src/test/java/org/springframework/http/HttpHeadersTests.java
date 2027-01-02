@@ -229,6 +229,27 @@ class HttpHeadersTests {
 		assertThat(headers.getFirst("Host")).as("Invalid Host header").isEqualTo("[::1]");
 	}
 
+	@Test
+	void hostWithOutOfRangePort() {
+		headers.set("Host", "example.com:99999");
+		assertThat(headers.getHost()).isEqualTo(InetSocketAddress.createUnresolved("example.com", 0));
+
+		headers.set("Host", "example.com:-1");
+		assertThat(headers.getHost()).isEqualTo(InetSocketAddress.createUnresolved("example.com", 0));
+	}
+
+	@Test
+	void hostWithMalformedPort() {
+		headers.set("Host", "example.com:junk");
+		assertThat(headers.getHost()).isEqualTo(InetSocketAddress.createUnresolved("example.com", 0));
+
+		headers.set("Host", "[::1]junk:80");
+		assertThat(headers.getHost()).isEqualTo(InetSocketAddress.createUnresolved("[::1]junk:80", 0));
+
+		headers.set("Host", "::1");
+		assertThat(headers.getHost()).isEqualTo(InetSocketAddress.createUnresolved("::1", 0));
+	}
+
 	@Test // gh-33716
 	void hostDeletion() {
 		InetSocketAddress host = InetSocketAddress.createUnresolved("localhost", 8080);
