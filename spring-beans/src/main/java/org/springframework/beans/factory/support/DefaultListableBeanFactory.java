@@ -31,6 +31,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -1109,6 +1110,8 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 		// While this may not be part of the regular factory bootstrap, it does otherwise work fine.
 		List<String> beanNames = new ArrayList<>(this.beanDefinitionNames);
 
+		introspectBeanClassesInBackground(beanNames);
+
 		// Trigger initialization of all non-lazy singleton beans...
 		this.preInstantiationThread.set(PreInstantiation.MAIN);
 		if (this.mainThreadPrefix == null) {
@@ -1148,6 +1151,50 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 				smartSingleton.afterSingletonsInstantiated();
 				smartInitialize.end();
 			}
+		}
+	}
+
+	/**
+	 * Load and introspect the classes of non-lazy singleton beans on the bootstrap
+	 * executor, if any, ahead of their creation in the current thread. This does not
+	 * run any static initializers. It is purely an optimization: failures are ignored
+	 * here since they will resurface on regular bean creation.
+	 */
+	private void introspectBeanClassesInBackground(List<String> beanNames) {
+		Executor executor = getBootstrapExecutor();
+		if (executor == null) {
+			return;
+		}
+		Set<String> classNames = new LinkedHashSet<>();
+		for (String beanName : beanNames) {
+			RootBeanDefinition mbd = getMergedLocalBeanDefinition(beanName);
+			String className = mbd.getBeanClassName();
+			if (className != null && mbd.getFactoryMethodName() == null && mbd.getInstanceSupplier() == null &&
+					!mbd.isAbstract() && mbd.isSingleton() && !mbd.isLazyInit()) {
+				classNames.add(className);
+			}
+		}
+		if (classNames.isEmpty()) {
+			return;
+		}
+		ClassLoader classLoader = getBeanClassLoader();
+		try {
+			executor.execute(() -> {
+				for (String className : classNames) {
+					try {
+						Class<?> beanClass = ClassUtils.forName(className, classLoader);
+						beanClass.getDeclaredConstructors();
+						beanClass.getDeclaredFields();
+						ReflectionUtils.doWithLocalMethods(beanClass, method -> {});
+					}
+					catch (ClassNotFoundException | IllegalStateException | LinkageError ex) {
+						// Will be reported on regular bean creation.
+					}
+				}
+			});
+		}
+		catch (RejectedExecutionException ex) {
+			// Bean classes will be introspected on regular bean creation.
 		}
 	}
 

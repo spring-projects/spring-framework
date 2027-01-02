@@ -24,6 +24,8 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -4028,6 +4030,67 @@ class DefaultListableBeanFactoryTests {
 	}
 
 	private static class ProxiedStringTemplate implements ProxiedTemplate<String> {
+	}
+
+	@Test
+	void introspectBeanClassesOnBootstrapExecutor() {
+		List<Runnable> tasks = new ArrayList<>();
+		lbf.setBootstrapExecutor(tasks::add);
+		lbf.registerBeanDefinition("bean", definitionByName(IntrospectedBean.class.getName(), true));
+		lbf.registerBeanDefinition("lazy", definitionByName(IntrospectedBean.class.getName(), false));
+		lbf.preInstantiateSingletons();
+
+		assertThat(tasks).hasSize(1);
+		assertThatNoException().isThrownBy(tasks.get(0)::run);
+		assertThat(lbf.containsSingleton("bean")).isTrue();
+		assertThat(lbf.containsSingleton("lazy")).isFalse();
+	}
+
+	@Test
+	void backgroundIntrospectionDoesNotInitializeOrHideFailures() {
+		AtomicBoolean initializedInBackground = new AtomicBoolean();
+		introspectedBeanInitialized = false;
+		lbf.setBootstrapExecutor(task -> {
+			task.run();
+			initializedInBackground.set(introspectedBeanInitialized);
+		});
+		lbf.registerBeanDefinition("bean", definitionByName(UninitializedBean.class.getName(), true));
+		lbf.registerBeanDefinition("missing", definitionByName("com.example.Missing", true));
+
+		assertThatExceptionOfType(CannotLoadBeanClassException.class).isThrownBy(lbf::preInstantiateSingletons)
+				.withMessageContaining("com.example.Missing");
+		assertThat(initializedInBackground).isFalse();
+		assertThat(introspectedBeanInitialized).isTrue();
+	}
+
+	@Test
+	void backgroundIntrospectionToleratesRejection() {
+		lbf.setBootstrapExecutor(task -> {
+			throw new RejectedExecutionException();
+		});
+		lbf.registerBeanDefinition("bean", definitionByName(IntrospectedBean.class.getName(), true));
+		lbf.preInstantiateSingletons();
+
+		assertThat(lbf.containsSingleton("bean")).isTrue();
+	}
+
+	private static RootBeanDefinition definitionByName(String className, boolean eager) {
+		RootBeanDefinition bd = new RootBeanDefinition();
+		bd.setBeanClassName(className);
+		bd.setLazyInit(!eager);
+		return bd;
+	}
+
+	private static boolean introspectedBeanInitialized;
+
+	static class IntrospectedBean {
+	}
+
+	static class UninitializedBean {
+
+		static {
+			introspectedBeanInitialized = true;
+		}
 	}
 
 }
