@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import io.reactivex.rxjava3.core.BackpressureStrategy;
@@ -95,6 +96,23 @@ class RequestBodyMethodArgumentResolverTests {
 		String body = resolveValueWithEmptyBody(param);
 
 		assertThat(body).isNull();
+	}
+
+	@Test
+	void emptyBodyWithOptional() {
+		MethodParameter param = this.testMethod.annot(requestBody()).arg(Optional.class, String.class);
+		Optional<String> body = resolveValueWithEmptyBody(param);
+
+		assertThat(body).isEmpty();
+	}
+
+	@Test
+	void optionalStringBody() {
+		MethodParameter param = this.testMethod.annot(requestBody()).arg(Optional.class, String.class);
+		ServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.post("/path").body("line1"));
+		Mono<Object> result = this.resolver.resolveArgument(param, new BindingContext(), exchange);
+
+		assertThat(result.block(Duration.ofSeconds(5))).isEqualTo(Optional.of("line1"));
 	}
 
 	@Test // SPR-15758
@@ -252,6 +270,7 @@ class RequestBodyMethodArgumentResolverTests {
 			@RequestBody Maybe<String> maybe,
 			@RequestBody Observable<String> observable,
 			@RequestBody CompletableFuture<String> future,
+			@RequestBody Optional<String> optional,
 			@RequestBody(required = false) String stringNotRequired,
 			@RequestBody(required = false) Mono<String> monoNotRequired,
 			@RequestBody(required = false) Flux<String> fluxNotRequired,
