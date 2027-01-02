@@ -189,12 +189,12 @@ public class JettyWebSocketSession extends AbstractWebSocketSession<Session> {
 
 	@Override
 	protected void sendTextMessage(TextMessage message) throws IOException {
-		useSession((session, callback) -> session.sendText(message.getPayload(), callback));
+		useSession((session, callback) -> session.sendPartialText(message.getPayload(), message.isLast(), callback));
 	}
 
 	@Override
 	protected void sendBinaryMessage(BinaryMessage message) throws IOException {
-		useSession((session, callback) -> session.sendBinary(message.getPayload(), callback));
+		useSession((session, callback) -> session.sendPartialBinary(message.getPayload(), message.isLast(), callback));
 	}
 
 	@Override
