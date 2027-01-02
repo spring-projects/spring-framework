@@ -120,6 +120,19 @@ class AnnotationConfigApplicationContextTests {
 	}
 
 	@Test
+	void registerAndRefreshWithFullyQualifiedBeanNameAndLaterExplicitBeanName() {
+		AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
+		context.setBeanNameGenerator(FullyQualifiedConfigurationBeanNameGenerator.INSTANCE);
+		context.setAllowBeanDefinitionOverriding(false);
+		context.register(NameConfig.class, ExplicitNameConfig.class);
+		context.refresh();
+
+		assertThat(context.getBean(NameConfig.class.getName() + ".name")).isEqualTo("foo");
+		assertThat(context.getBean("name")).isEqualTo("explicit");
+		assertThat(context.isAlias("name")).isFalse();
+	}
+
+	@Test
 	void getBeansWithAnnotation() {
 		AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
 		context.register(Config.class, NameConfig.class, UntypedFactoryBean.class);
@@ -648,6 +661,12 @@ class AnnotationConfigApplicationContextTests {
 		@Bean String name() { return "fooX"; }
 
 		@Bean(autowireCandidate = false) String prefixName() { return "barX" + name(); }
+	}
+
+	@Configuration
+	static class ExplicitNameConfig {
+
+		@Bean("name") String explicitName() { return "explicit"; }
 	}
 
 	@Configuration
