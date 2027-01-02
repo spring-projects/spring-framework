@@ -18,10 +18,12 @@ import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
+import reactor.util.retry.RetryBackoffSpec;
 
 import org.springframework.aop.ProxyMethodInvocation;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.ApplicationEventPublisherAware;
+import org.springframework.core.KotlinDetector;
 import org.springframework.core.ReactiveAdapter;
 import org.springframework.core.ReactiveAdapterRegistry;
 import org.springframework.core.retry.RetryException;
@@ -81,6 +83,17 @@ public abstract class AbstractRetryInterceptor implements MethodInterceptor, App
 
 		if (spec == null) {
 			return invocation.proceed();
+		}
+
+		if (this.reactiveAdapterRegistry != null && KotlinDetector.isSuspendingFunction(method)) {
+			// A suspending function is invoked as a deferred Mono or Flux.
+			Object result = invocation.proceed();
+			ReactiveAdapter adapter = (result != null ?
+					this.reactiveAdapterRegistry.getAdapter(result.getClass()) : null);
+			if (result == null || adapter == null) {
+				return result;
+			}
+			return new ReactorDelegate().adaptReactiveResult(invocation, result, adapter, spec);
 		}
 
 		if (this.reactiveAdapterRegistry != null && !Future.class.isAssignableFrom(method.getReturnType())) {
@@ -168,11 +181,15 @@ public abstract class AbstractRetryInterceptor implements MethodInterceptor, App
 				MethodInvocation invocation, Object result, ReactiveAdapter adapter, MethodRetrySpec spec) {
 
 			Publisher<?> publisher = adapter.toPublisher(result);
-			Retry retry = Retry.backoff(spec.maxRetries(), spec.delay())
+			RetryBackoffSpec retry = Retry.backoff(spec.maxRetries(), spec.delay())
 					.jitter(calculateJitterFactor(spec))
 					.multiplier(spec.multiplier())
 					.maxBackoff(spec.maxDelay())
 					.filter(spec.combinedPredicate().forMethod(invocation.getMethod()));
+			if (KotlinDetector.isSuspendingFunction(invocation.getMethod())) {
+				// Propagate the original exception, as for any other imperative method.
+				retry = retry.onRetryExhaustedThrow((backoffSpec, signal) -> signal.failure());
+			}
 
 			Duration timeout = spec.timeout();
 			boolean timeoutIsPositive = (!timeout.isNegative() && !timeout.isZero());
