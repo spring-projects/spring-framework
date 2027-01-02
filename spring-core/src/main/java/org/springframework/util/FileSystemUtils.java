@@ -7,6 +7,7 @@ package org.springframework.util;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.lang.Contract;
 
 import static java.nio.file.FileVisitOption.FOLLOW_LINKS;
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 /**
  * Utility methods for working with the file system.
@@ -62,6 +64,8 @@ public abstract class FileSystemUtils {
 	/**
 	 * Delete the supplied {@link Path} &mdash; for directories,
 	 * recursively delete any nested directories or files as well.
+	 * <p>Symbolic links and Windows junctions are deleted without following
+	 * them, leaving their targets alone.
 	 * @param root the root {@code Path} to delete
 	 * @return {@code true} if the {@code Path} existed and was deleted,
 	 * or {@code false} if it did not exist
@@ -79,9 +83,32 @@ public abstract class FileSystemUtils {
 
 		Files.walkFileTree(root, new SimpleFileVisitor<>() {
 			@Override
+			public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attr) throws IOException {
+				// A junction on Windows is a directory that is also reported as "other"
+				if (attr.isOther()) {
+					try {
+						Files.delete(dir);
+						return FileVisitResult.SKIP_SUBTREE;
+					}
+					catch (DirectoryNotEmptyException ex) {
+						// Not a junction but an actual directory with a different kind of reparse point
+					}
+				}
+				return FileVisitResult.CONTINUE;
+			}
+			@Override
 			public FileVisitResult visitFile(Path file, BasicFileAttributes attr) throws IOException {
 				Files.delete(file);
 				return FileVisitResult.CONTINUE;
+			}
+			@Override
+			public FileVisitResult visitFileFailed(Path file, IOException ex) throws IOException {
+				// A junction cannot be opened if its target does not exist anymore
+				if (Files.readAttributes(file, BasicFileAttributes.class, NOFOLLOW_LINKS).isOther()) {
+					Files.delete(file);
+					return FileVisitResult.CONTINUE;
+				}
+				throw ex;
 			}
 			@Override
 			public FileVisitResult postVisitDirectory(Path dir, IOException ex) throws IOException {
