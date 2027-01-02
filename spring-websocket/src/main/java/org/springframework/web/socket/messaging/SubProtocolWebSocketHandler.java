@@ -533,8 +533,8 @@ public class SubProtocolWebSocketHandler
 		}
 		if (this.sessions.remove(session.getId()) != null) {
 			this.stats.decrementSessionCount(session);
+			findProtocolHandler(session).afterSessionEnded(session, closeStatus, this.clientInboundChannel);
 		}
-		findProtocolHandler(session).afterSessionEnded(session, closeStatus, this.clientInboundChannel);
 	}
 
 
