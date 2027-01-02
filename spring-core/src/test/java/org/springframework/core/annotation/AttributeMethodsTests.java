@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Tests for {@link AttributeMethods}.
@@ -88,6 +89,18 @@ class AttributeMethodsTests {
 	void canThrowTypeNotPresentExceptionWhenHasNonEnumArrayAttributeReturnsFalse() {
 		AttributeMethods methods = AttributeMethods.forAnnotationType(StringArrayValue.class);
 		assertThat(methods.canThrowTypeNotPresentException(0)).isFalse();
+	}
+
+	@Test
+	void canThrowTypeNotPresentExceptionWhenHasAnnotationAttributeReturnsTrue() {
+		AttributeMethods methods = AttributeMethods.forAnnotationType(NestedValue.class);
+		assertThat(methods.canThrowTypeNotPresentException(0)).isTrue();
+	}
+
+	@Test
+	void canThrowTypeNotPresentExceptionWhenHasAnnotationArrayAttributeReturnsTrue() {
+		AttributeMethods methods = AttributeMethods.forAnnotationType(NestedArrayValue.class);
+		assertThat(methods.canThrowTypeNotPresentException(0)).isTrue();
 	}
 
 	@Test
@@ -174,6 +187,117 @@ class AttributeMethodsTests {
 		attributes.validate(annotation);
 	}
 
+	@Test
+	void isValidWhenNestedAnnotationHasEnumConstantNotPresentExceptionReturnsFalse() {
+		EnumValueInner inner = mockBrokenEnumValueInner();
+		NestedValue annotation = mockAnnotation(NestedValue.class);
+		when(annotation.value()).thenReturn(inner);
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThat(attributes.canLoad(annotation, getClass())).isFalse();
+	}
+
+	@Test
+	void isValidWhenNestedAnnotationDoesNotHaveEnumConstantNotPresentExceptionReturnsTrue() {
+		EnumValueInner inner = mockHealthyEnumValueInner();
+		NestedValue annotation = mockAnnotation(NestedValue.class);
+		when(annotation.value()).thenReturn(inner);
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThat(attributes.canLoad(annotation, getClass())).isTrue();
+	}
+
+	@Test
+	void validateWhenNestedAnnotationHasEnumConstantNotPresentExceptionThrowsException() {
+		EnumValueInner inner = mockBrokenEnumValueInner();
+		NestedValue annotation = mockAnnotation(NestedValue.class);
+		when(annotation.value()).thenReturn(inner);
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThatIllegalStateException().isThrownBy(() -> attributes.validate(annotation))
+				.withMessageContaining("EnumValueInner")
+				.withCauseInstanceOf(EnumConstantNotPresentException.class);
+	}
+
+	@Test
+	void validateWhenNestedAnnotationDoesNotHaveEnumConstantNotPresentExceptionThrowsNothing() {
+		EnumValueInner inner = mockHealthyEnumValueInner();
+		NestedValue annotation = mockAnnotation(NestedValue.class);
+		when(annotation.value()).thenReturn(inner);
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		attributes.validate(annotation);
+	}
+
+	@Test
+	void isValidWhenNestedAnnotationArrayHasEnumConstantNotPresentExceptionReturnsFalse() {
+		EnumValueInner inner = mockBrokenEnumValueInner();
+		NestedArrayValue annotation = mockAnnotation(NestedArrayValue.class);
+		when(annotation.value()).thenReturn(new EnumValueInner[] {inner});
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThat(attributes.canLoad(annotation, getClass())).isFalse();
+	}
+
+	@Test
+	void isValidWhenNestedAnnotationArrayDoesNotHaveEnumConstantNotPresentExceptionReturnsTrue() {
+		EnumValueInner inner = mockHealthyEnumValueInner();
+		NestedArrayValue annotation = mockAnnotation(NestedArrayValue.class);
+		when(annotation.value()).thenReturn(new EnumValueInner[] {inner});
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThat(attributes.canLoad(annotation, getClass())).isTrue();
+	}
+
+	@Test
+	void isValidWhenNestedAnnotationArrayIsEmptyReturnsTrue() {
+		NestedArrayValue annotation = mockAnnotation(NestedArrayValue.class);
+		when(annotation.value()).thenReturn(new EnumValueInner[0]);
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThat(attributes.canLoad(annotation, getClass())).isTrue();
+	}
+
+	@Test
+	void validateWhenNestedAnnotationArrayHasEnumConstantNotPresentExceptionThrowsException() {
+		EnumValueInner inner = mockBrokenEnumValueInner();
+		NestedArrayValue annotation = mockAnnotation(NestedArrayValue.class);
+		when(annotation.value()).thenReturn(new EnumValueInner[] {inner});
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThatIllegalStateException().isThrownBy(() -> attributes.validate(annotation))
+				.withMessageContaining("EnumValueInner")
+				.withCauseInstanceOf(EnumConstantNotPresentException.class);
+	}
+
+	@Test
+	void isValidWhenDeeplyNestedAnnotationHasEnumConstantNotPresentExceptionReturnsFalse() {
+		EnumValueInner inner = mockBrokenEnumValueInner();
+		NestedValue nested = mockAnnotation(NestedValue.class);
+		when(nested.value()).thenReturn(inner);
+		DeepNestedValue annotation = mockAnnotation(DeepNestedValue.class);
+		when(annotation.value()).thenReturn(nested);
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThat(attributes.canLoad(annotation, getClass())).isFalse();
+	}
+
+	@Test
+	void validateWhenDeeplyNestedAnnotationHasEnumConstantNotPresentExceptionThrowsException() {
+		EnumValueInner inner = mockBrokenEnumValueInner();
+		NestedValue nested = mockAnnotation(NestedValue.class);
+		when(nested.value()).thenReturn(inner);
+		DeepNestedValue annotation = mockAnnotation(DeepNestedValue.class);
+		when(annotation.value()).thenReturn(nested);
+		AttributeMethods attributes = AttributeMethods.forAnnotationType(annotation.annotationType());
+		assertThatIllegalStateException().isThrownBy(() -> attributes.validate(annotation))
+				.withMessageContaining("EnumValueInner")
+				.withCauseInstanceOf(EnumConstantNotPresentException.class);
+	}
+
+	private EnumValueInner mockBrokenEnumValueInner() {
+		EnumValueInner inner = mockAnnotation(EnumValueInner.class);
+		when(inner.value()).thenThrow(new EnumConstantNotPresentException(ExampleEnum.class, "MISSING"));
+		return inner;
+	}
+
+	private EnumValueInner mockHealthyEnumValueInner() {
+		EnumValueInner inner = mockAnnotation(EnumValueInner.class);
+		when(inner.value()).thenReturn(ExampleEnum.ONE);
+		return inner;
+	}
+
 	private List<Method> getAll(AttributeMethods attributes) {
 		List<Method> result = new ArrayList<>(attributes.size());
 		for (int i = 0; i < attributes.size(); i++) {
@@ -252,6 +376,34 @@ class AttributeMethodsTests {
 	@interface StringArrayValue {
 
 		String[] value();
+
+	}
+
+	@Retention(RetentionPolicy.RUNTIME)
+	@interface EnumValueInner {
+
+		ExampleEnum value();
+
+	}
+
+	@Retention(RetentionPolicy.RUNTIME)
+	@interface NestedValue {
+
+		EnumValueInner value();
+
+	}
+
+	@Retention(RetentionPolicy.RUNTIME)
+	@interface NestedArrayValue {
+
+		EnumValueInner[] value();
+
+	}
+
+	@Retention(RetentionPolicy.RUNTIME)
+	@interface DeepNestedValue {
+
+		NestedValue value();
 
 	}
 
