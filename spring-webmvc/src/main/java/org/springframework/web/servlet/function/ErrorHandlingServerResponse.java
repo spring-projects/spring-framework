@@ -19,6 +19,7 @@ import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.util.Assert;
+import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.servlet.ModelAndView;
 
 /**
@@ -57,6 +58,26 @@ abstract class ErrorHandlingServerResponse implements ServerResponse {
 		}
 		else {
 			throw new ServletException(t);
+		}
+	}
+
+	final void handleAsyncError(Throwable ex, HttpServletRequest request, DeferredResult<ServerResponse> result) {
+		if (result.isSetOrExpired()) {
+			return;
+		}
+		ServerResponse response;
+		try {
+			response = errorResponse(ex, request);
+		}
+		catch (Throwable handlerFailure) {
+			result.setErrorResult(handlerFailure);
+			return;
+		}
+		if (response != null) {
+			result.setResult(response);
+		}
+		else {
+			result.setErrorResult(ex);
 		}
 	}
 
