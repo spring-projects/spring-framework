@@ -138,6 +138,9 @@ public class SQLStateSQLExceptionTranslator extends AbstractFallbackSQLException
 				}
 				return new PessimisticLockingFailureException(buildMessage(task, sql, sqlEx), ex);
 			}
+			else if (indicatesCannotAcquireLock(sqlState)) {  // PostgreSQL: lock not available
+				return new CannotAcquireLockException(buildMessage(task, sql, sqlEx), ex);
+			}
 			else if (DATA_ACCESS_RESOURCE_FAILURE_CODES.contains(classCode)) {
 				if (indicatesQueryTimeout(sqlState)) {
 					return new QueryTimeoutException(buildMessage(task, sql, sqlEx), ex);
@@ -206,11 +209,11 @@ public class SQLStateSQLExceptionTranslator extends AbstractFallbackSQLException
 
 	/**
 	 * Check whether the given SQL state indicates a {@link CannotAcquireLockException},
-	 * with SQL state 40001 as a specific indication.
+	 * with SQL state 40001 or 55P03 (PostgreSQL) as a specific indication.
 	 * @param sqlState the SQL state value
 	 */
 	static boolean indicatesCannotAcquireLock(@Nullable String sqlState) {
-		return "40001".equals(sqlState);
+		return ("40001".equals(sqlState) || "55P03".equals(sqlState));
 	}
 
 	/**
