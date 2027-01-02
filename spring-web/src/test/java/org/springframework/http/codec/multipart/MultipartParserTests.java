@@ -6,6 +6,7 @@
 package org.springframework.http.codec.multipart;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -97,6 +98,29 @@ class MultipartParserTests extends AbstractLeakCheckingTests {
 		assertThat(receivedBuffers).allSatisfy(received ->
 				assertThat(((PooledDataBuffer) received).isAllocated()).isTrue());
 		receivedBuffers.forEach(DataBufferUtils::release);
+	}
+
+	@Test  // gh-37957
+	void splitAtEveryPositionReadsAllParts() {
+		byte[] boundary = "limit".getBytes(UTF_8);
+		byte[] content = ("--limit\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nhello\r\n--limit--\r\n")
+				.getBytes(UTF_8);
+		for (int cut = 1; cut < content.length; cut++) {
+			DataBuffer first = this.bufferFactory.wrap(Arrays.copyOfRange(content, 0, cut));
+			DataBuffer second = this.bufferFactory.wrap(Arrays.copyOfRange(content, cut, content.length));
+			StringBuilder body = new StringBuilder();
+			List<DataBuffer> bodyBuffers = new ArrayList<>();
+			MultipartParser.parse(Flux.just(first, second), boundary, 8192, UTF_8)
+					.toIterable()
+					.forEach(token -> {
+						if (token instanceof MultipartParser.BodyToken bodyToken) {
+							bodyBuffers.add(bodyToken.buffer());
+							body.append(bodyToken.buffer().toString(UTF_8));
+						}
+					});
+			assertThat(body.toString()).as("cut at %d", cut).isEqualTo("hello");
+			bodyBuffers.forEach(DataBufferUtils::release);
+		}
 	}
 
 }

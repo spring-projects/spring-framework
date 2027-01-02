@@ -307,6 +307,8 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 
 		private final DataBufferMatcher firstBoundary;
 
+		private @Nullable DataBuffer previous;
+
 
 		public PreambleState() {
 			this.firstBoundary = DataBufferUtils.matcher(boundaryVariants(
@@ -322,16 +324,29 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 		public void onNext(DataBuffer buf) {
 			int endIdx = this.firstBoundary.match(buf);
 			if (endIdx != -1) {
+				if (endIdx == 0 && this.previous != null) {
+					// the boundary ended at the first byte of this buffer, so the byte
+					// before it is the last byte of the previous buffer: put it back in front
+					DataBuffer previous = this.previous;
+					this.previous = null;
+					DataBuffer head = previous.split(previous.readableByteCount() - 1 + previous.readPosition());
+					DataBufferUtils.release(head);
+					buf = buf.factory().join(List.of(previous, buf));
+					endIdx = 1;
+				}
 				if (logger.isTraceEnabled()) {
 					logger.trace("First boundary found @" + endIdx + " in " + buf);
 				}
 				DataBuffer preambleBuffer = buf.split(endIdx - 1);
 				DataBufferUtils.release(preambleBuffer);
+				DataBufferUtils.release(this.previous);
+				this.previous = null;
 
 				changeState(this, new HeadersState(), buf);
 			}
 			else {
-				DataBufferUtils.release(buf);
+				DataBufferUtils.release(this.previous);
+				this.previous = buf;
 				requestBuffer();
 			}
 		}
@@ -341,6 +356,12 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 			if (changeState(this, DisposedState.INSTANCE, null)) {
 				emitError(new DecodingException("Could not find first boundary"));
 			}
+		}
+
+		@Override
+		public void dispose() {
+			DataBufferUtils.release(this.previous);
+			this.previous = null;
 		}
 
 		@Override
@@ -570,6 +591,20 @@ final class MultipartParser extends BaseSubscriber<DataBuffer> {
 		public void onNext(DataBuffer buffer) {
 			int endIdx = this.boundary.match(buffer);
 			if (endIdx != -1) {
+				if (endIdx == 0) {
+					// the boundary ended at the first byte of this buffer, so the byte
+					// before it is the last byte of the previous buffer: put it back in front
+					DataBuffer previous = this.queue.pollLast();
+					if (previous != null) {
+						DataBuffer head = previous.split(previous.readableByteCount() - 1 + previous.readPosition());
+						this.queue.addLast(head);
+						buffer = buffer.factory().join(List.of(previous, buffer));
+						endIdx = 1;
+					}
+					else {
+						endIdx = 1;
+					}
+				}
 				DataBuffer boundaryBuffer = buffer.split(endIdx - 1);
 				if (logger.isTraceEnabled()) {
 					logger.trace("Boundary found @" + endIdx + " in " + buffer);
